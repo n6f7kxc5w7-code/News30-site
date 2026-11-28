@@ -3726,10 +3726,19 @@ function Player({ story, list, index, onNavIndex, onClose, user, userData, dispa
 
   React.useEffect(() => {
     const onKey = (e) => {
+      /* Typing (Ask AI box, any field) or a shortcut chord: not ours.
+         No preventDefault, so the key does what it normally does. */
+      const t = e.target;
+      if (t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || "") || t.isContentEditable)) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === "ArrowDown") { e.preventDefault(); next(); }
       else if (e.key === "ArrowUp") { e.preventDefault(); prev(); }
-      else if (e.key === " ") { e.preventDefault(); setPlaying((p) => !p); setPpKey((k) => k + 1); }
-      else if ((e.key === "m" || e.key === "M") && hasVideo && !/^(INPUT|TEXTAREA)$/.test((e.target && e.target.tagName) || "")) {
+      else if (e.key === " ") {
+        // Focus on a button or link: Space presses it, as normal.
+        if (t && t.closest && t.closest('button, a[href], [role="button"], summary')) return;
+        e.preventDefault(); setPlaying((p) => !p); setPpKey((k) => k + 1);
+      }
+      else if ((e.key === "m" || e.key === "M") && hasVideo) {
         if (muted) unmute("key"); else setMuted(true);
       }
       else if (e.key === "Escape") { if (panel) setPanel(null); else onClose(); }
