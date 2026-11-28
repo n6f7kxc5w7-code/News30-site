@@ -3465,6 +3465,20 @@ function WatchSide({ story, list, index, onJump, progress, quiz, quizUnlocked, o
   );
 }
 
+/* Whether the element that has focus got it from a pointer (mouse, touch,
+   pen) rather than the keyboard. Installed once, on first player open. */
+const focusOrigin = { pointerAt: 0, viaPointer: false, installed: false };
+function trackFocusOrigin() {
+  if (focusOrigin.installed || typeof document === "undefined") return;
+  focusOrigin.installed = true;
+  document.addEventListener("pointerdown", () => { focusOrigin.pointerAt = Date.now(); }, true);
+  // Any key (Tab, arrows…) means focus that follows it is keyboard focus.
+  document.addEventListener("keydown", () => { focusOrigin.pointerAt = 0; }, true);
+  document.addEventListener("focusin", () => {
+    focusOrigin.viaPointer = Date.now() - focusOrigin.pointerAt < 800;
+  }, true);
+}
+
 /* Once the visitor has turned sound on, every later video this visit
    starts with sound too (the page has had a user gesture by then, so
    browsers allow it). */
@@ -3725,6 +3739,7 @@ function Player({ story, list, index, onNavIndex, onClose, user, userData, dispa
   const resumeAfterChat = () => { if (resumeRef.current) setPlaying(true); resumeRef.current = false; };
 
   React.useEffect(() => {
+    trackFocusOrigin();
     const onKey = (e) => {
       /* Typing (Ask AI box, any field) or a shortcut chord: not ours.
          No preventDefault, so the key does what it normally does. */
@@ -3734,9 +3749,21 @@ function Player({ story, list, index, onNavIndex, onClose, user, userData, dispa
       if (e.key === "ArrowDown") { e.preventDefault(); next(); }
       else if (e.key === "ArrowUp") { e.preventDefault(); prev(); }
       else if (e.key === " ") {
-        // Focus on a button or link: Space presses it, as normal.
-        if (t && t.closest && t.closest('button, a[href], [role="button"], summary')) return;
-        e.preventDefault(); setPlaying((p) => !p); setPpKey((k) => k + 1);
+        /* A button or link focused BY KEYBOARD: Space presses it, as normal.
+           One focused by a click (e.g. Like) keeps focus on Windows
+           browsers; there Space still means pause/play. :focus-visible
+           alone can't tell the two apart here: Chromium starts matching it
+           on a click-focused button as soon as a key is pressed, so how
+           focus arrived is tracked too (see trackFocusOrigin). */
+        let kbFocused = false;
+        if (t && t.closest && t.closest('button, a[href], [role="button"], summary') && !focusOrigin.viaPointer) {
+          try { kbFocused = t.matches(":focus-visible"); }
+          catch (err) { kbFocused = true; } // no :focus-visible support: origin check decides
+        }
+        if (kbFocused) return;
+        e.preventDefault(); // also stops a click-focused button being pressed
+        if (e.repeat) return; // held down: toggle once, not on every repeat
+        setPlaying((p) => !p); setPpKey((k) => k + 1);
       }
       else if ((e.key === "m" || e.key === "M") && hasVideo) {
         if (muted) unmute("key"); else setMuted(true);
@@ -3838,7 +3865,9 @@ const isSaved = userData.engagement.savedIds.includes(story.id);
           {hasVideo && muted && (
             <button className="pl-sound" onPointerUp={soundUp} onClick={soundClick} aria-label="Turn sound on">
               <Icon name="volumeOff" size={17} stroke={2.2} />{" "}
-              {soundBlocked ? "Tap the video for sound" : wide && !coarse ? "Click for sound" : "Tap for sound"}
+              {wide && !coarse
+                ? (soundBlocked ? "Click the video for sound" : "Click for sound")
+                : (soundBlocked ? "Tap the video for sound" : "Tap for sound")}
             </button>
           )}
           <div className={cls("pl-topline", !chromeVisible && "pl-fade")}>
