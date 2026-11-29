@@ -15,6 +15,13 @@
 //   alter table published_stories
 //     add column if not exists youtube_title text,
 //     add column if not exists entities jsonb;
+//   alter table published_stories
+//     add column if not exists youtube_publish_at timestamptz;
+//   notify pgrst, 'reload schema';
+//
+// youtube_publish_at is written by scripts/upload.js and read by
+// api/seo.js, which only embeds a YouTube copy
+// once it is public.
 
 export function isMissingColumn(error, columns) {
   if (!error) return false;
@@ -23,6 +30,11 @@ export function isMissingColumn(error, columns) {
   const columnError = code === "PGRST204" || code === "42703" || /column/i.test(msg);
   return columnError && columns.some((c) => msg.includes(c));
 }
+
+/** For callers that throw a plain Error carrying PostgREST's message
+    (e.g. api/seo.js's REST helper): same test as isMissingColumn. */
+export const isMissingColumnError = (e, columns) =>
+  isMissingColumn({ message: String((e && e.message) || e) }, columns);
 
 /** update(values).eq("id", id); on a missing optional column, retries
     without the optional keys. Resolves to the final { error }. */

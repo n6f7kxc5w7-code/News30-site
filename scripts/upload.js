@@ -63,7 +63,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { buildSnippet } from "./youtube-metadata.js";
 import { makeYouTubeVersion, createCtaClipLoader } from "./youtube-cta.js";
-import { isMissingColumn } from "../api/_optional-columns.js";
+import { isMissingColumn, updateWithOptional } from "../api/_optional-columns.js";
 
 // Six is the hard quota ceiling (6 × 1600 = 9600 of 10000). Lower it if
 // you also want to spend quota on anything else that day.
@@ -275,14 +275,16 @@ async function main() {
     try {
       const { id: youtubeId, publishAt } = await uploadOne(story, accessToken);
 
-      await supabase
-        .from("published_stories")
-        .update({
-          youtube_id: youtubeId,
-          youtube_uploaded_at: new Date().toISOString(),
-          youtube_error: null,
-        })
-        .eq("id", story.id);
+      // youtube_publish_at: when YouTube makes it public. api/seo.js only
+      // embeds the YouTube copy on a story page after this time. Optional
+      // column, so an upload never fails before the migration is run.
+      const { error: saveErr } = await updateWithOptional(supabase, "published_stories", story.id, {
+        youtube_id: youtubeId,
+        youtube_uploaded_at: new Date().toISOString(),
+        youtube_publish_at: publishAt,
+        youtube_error: null,
+      }, ["youtube_publish_at"]);
+      if (saveErr) console.error("[upload] could not save YouTube id:", saveErr.message || saveErr);
 
       uploaded++;
       console.log("[upload] ✅ uploaded (private): https://studio.youtube.com/video/" + youtubeId + "/edit");

@@ -21,6 +21,7 @@
 
 import { storyPath, uuidFromSlug } from "../src/slug.js";
 import { storyCategory } from "../src/category.js";
+import { isMissingColumnError } from "./_optional-columns.js";
 
 const SITE_URL = (process.env.SITE_URL || "https://www.news30.live").replace(/\/+$/, "");
 const SITE_NAME = "News30";
@@ -145,6 +146,11 @@ async function sbSelect(query, { from, to, key: keyOverride } = {}) {
 const LIST_COLS = "id,headline,category,source,created_at";
 const STORY_COLS =
   "id,headline,script,category,source,article_url,article_published,created_at,thumbnail_url,video_url,duration_seconds,quiz";
+// YouTube copy of the story (scripts/upload.js). youtube_publish_at needs
+// the migration in api/_optional-columns.js; until it exists the page
+// is built without it (see findStory).
+const YOUTUBE_COLS = "youtube_id,youtube_uploaded_at,youtube_publish_at";
+const YOUTUBE_OPTIONAL = ["youtube_publish_at", "youtube_id", "youtube_uploaded_at"];
 
 // Latest ready stories (light columns), memoised briefly per instance.
 let latestMemo = { at: 0, rows: null };
@@ -230,6 +236,7 @@ const STATIC_CSS = `<link rel="stylesheet" href="https://fonts.googleapis.com/cs
 .n30s h2{font:600 20px/1.3 var(--serif);margin:32px 0 12px}
 .n30s .hero{position:relative;width:min(100%,360px);aspect-ratio:9/16;margin:8px auto 20px;border-radius:6px;overflow:hidden;background:#0d1b1f}
 .n30s .hero video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#0d1b1f}
+.n30s .hero iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#0d1b1f}
 .n30s .hero .t-click{display:none}
 @media(min-width:1024px) and (pointer:fine){.n30s .hero .t-tap{display:none}.n30s .hero .t-click{display:inline}}
 .n30s .hero .sound{position:absolute;top:12px;left:12px;display:inline-flex;align-items:center;gap:7px;border:0;border-radius:3px;padding:7px 13px;background:rgba(13,27,31,.72);color:var(--txt);font:600 13px/1 "IBM Plex Sans",system-ui,sans-serif;cursor:pointer}
@@ -488,8 +495,21 @@ function storyRequest(req) {
    policy hiding the row from anon must not 404 a story the sitemap lists.
    Only status='ready' rows are ever rendered, whichever key found them. */
 async function findStory(uuid) {
-  const query = "select=" + STORY_COLS + ",status&id=eq." + uuid + "&limit=1";
-  let rows = await sbSelect(query);
+  const queryFor = (cols) => "select=" + cols + ",status&id=eq." + uuid + "&limit=1";
+  /* Before the youtube_publish_at migration: retry without it (the publish
+     time then falls back to upload time + YT_FALLBACK_PUBLISH_HOURS), and
+     without any YouTube column if even youtube_id is missing. */
+  let query, rows;
+  for (const cols of [STORY_COLS + "," + YOUTUBE_COLS, STORY_COLS + ",youtube_id,youtube_uploaded_at", STORY_COLS]) {
+    query = queryFor(cols);
+    try {
+      rows = await sbSelect(query);
+      break;
+    } catch (e) {
+      if (cols === STORY_COLS || !isMissingColumnError(e, YOUTUBE_OPTIONAL)) throw e;
+      console.warn("[seo] published_stories is missing a YouTube column — run the migration in api/_optional-columns.js");
+    }
+  }
   const service = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!rows.length && service && service !== supabaseConfig().key) {
     rows = await sbSelect(query, { key: service });
@@ -567,6 +587,75 @@ function storyHandoff(row) {
   );
 }
 
+/* ─── YouTube copy, for stories whose own video has expired ───────────
+   Our video files are deleted after 3 days (RETENTION_DAYS in
+   api/cron/ingest.js), usually before Google has processed them. The
+   YouTube copy stays, so once it is public it becomes the page's video:
+   embedded as the hero, and the VideoObject points at it. */
+const YT_ID_RE = /^[A-Za-z0-9_-]{11}$/;
+// Without a stored publish time (rows uploaded before youtube_publish_at
+// existed), assume public this long after upload. The oEmbed check below
+// still has the final say.
+const YT_FALLBACK_PUBLISH_HOURS = 24;
+
+function youtubePublishTime(row) {
+  const at = Date.parse(row.youtube_publish_at);
+  if (Number.isFinite(at)) return at;
+  const up = Date.parse(row.youtube_uploaded_at);
+  return Number.isFinite(up) ? up + YT_FALLBACK_PUBLISH_HOURS * 3600000 : null;
+}
+
+/* Is the video really public and embeddable right now? A video stopped in
+   review stays private after its publishAt. YouTube's oEmbed endpoint
+   answers 200 for a public (or unlisted) embeddable video and 401/403/404
+   otherwise, with no API key or quota. A timeout or network error doesn't
+   veto the embed: the publish time already passed. Memoised per instance. */
+const ytPublicMemo = new Map(); // id → { ok, until }
+async function youtubeIsPublic(id) {
+  const hit = ytPublicMemo.get(id);
+  if (hit && hit.until > Date.now()) return hit.ok;
+  let ok = true, ttl = 600000;
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 2500);
+  try {
+    const r = await fetch(
+      "https://www.youtube.com/oembed?format=json&url=" + encodeURIComponent("https://www.youtube.com/watch?v=" + id),
+      { signal: ctl.signal }
+    );
+    if (r.ok) ttl = 6 * 3600000;
+    else if (r.status === 401 || r.status === 403 || r.status === 404) ok = false;
+  } catch (e) {
+    ttl = 60000; // unknown: retry soon
+  } finally {
+    clearTimeout(timer);
+  }
+  ytPublicMemo.set(id, { ok, until: Date.now() + ttl });
+  return ok;
+}
+
+/** The YouTube id to embed, or null (not uploaded, not public yet, pulled). */
+async function publicYouTubeId(row) {
+  const id = String(row.youtube_id || "");
+  if (!YT_ID_RE.test(id)) return null;
+  const at = youtubePublishTime(row);
+  if (at == null || Date.now() < at) return null;
+  return (await youtubeIsPublic(id)) ? id : null;
+}
+
+/* Same place and size as heroVideo: the YouTube player is the page's
+   main content. referrerpolicy matters: YouTube refuses embeds that send
+   no referrer. */
+function heroYouTube(id, headline) {
+  return (
+    '<div class="hero">' +
+    '<iframe src="https://www.youtube-nocookie.com/embed/' + id + '?rel=0&amp;playsinline=1"' +
+    ' title="' + esc("Video: " + (headline || "News story")) + '" width="720" height="1280"' +
+    ' allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"' +
+    ' referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>' +
+    "</div>"
+  );
+}
+
 async function storyPage(req, res) {
   const { segment, uuid } = storyRequest(req);
   if (!uuid) return notFound(req, res);
@@ -605,8 +694,12 @@ async function storyPage(req, res) {
   const src = sourceName(row.source);
   const articleUrl = safeHttpUrl(row.article_url);
   const videoUrl = safeHttpUrl(row.video_url);
+  // Our own video first, always. Only once it has expired: the YouTube copy.
+  const ytId = videoUrl ? null : await publicYouTubeId(row).catch(() => null);
+  const ytThumb = ytId ? "https://i.ytimg.com/vi/" + ytId + "/hqdefault.jpg" : null;
+  const hasVideo = !!(videoUrl || ytId);
   const image = liveThumb(row);       // real thumbnail, or null once expired
-  const metaImage = image || DEFAULT_IMAGE;
+  const metaImage = image || ytThumb || DEFAULT_IMAGE;
   const script = String(row.script || "").trim();
   const words = wordCount(script);
   const thin = words < THIN_WORDS;
@@ -621,10 +714,10 @@ async function storyPage(req, res) {
      The headline is capped shorter so the suffix survives Google's
      ~60-70 character cut more often. Expired-video pages keep the
      original title and description. */
-  const title = videoUrl
+  const title = hasVideo
     ? truncate(row.headline || "News story", 70) + " — 30-second video"
     : truncate(row.headline || "News story", 90) + " | " + SITE_NAME;
-  const description = videoUrl ? "Watch: " + truncate(summary, 151) : summary;
+  const description = hasVideo ? "Watch: " + truncate(summary, 151) : summary;
 
   const article = {
     "@type": "NewsArticle",
@@ -646,7 +739,7 @@ async function storyPage(req, res) {
     citation: articleUrl ? { "@type": "CreativeWork", url: articleUrl, publisher: { "@type": "Organization", name: src } } : undefined,
   };
   const graph = [article, orgLd()];
-  if (videoUrl) {
+  if (hasVideo) {
     /* Google's video result needs name, thumbnailUrl and uploadDate, and
        uses duration + contentUrl for the duration badge and key moments.
        All four are always set here: uploadDate falls back to the
@@ -657,10 +750,13 @@ async function storyPage(req, res) {
       "@id": canonical + "#video",
       name: row.headline || "News story",
       description: summary,
-      thumbnailUrl: [metaImage],
+      // YouTube copy: its own thumbnail is always there, even after ours
+      // has been swept; embedUrl and no contentUrl (the file is YouTube's).
+      thumbnailUrl: ytId ? [ytThumb] : [metaImage],
       uploadDate: published || originalPublished || new Date().toISOString(),
       duration: isoDuration(row.duration_seconds),
-      contentUrl: videoUrl,
+      contentUrl: videoUrl || undefined,
+      embedUrl: ytId ? "https://www.youtube.com/embed/" + ytId : undefined,
       transcript: script || undefined,
       publisher: { "@id": SITE_URL + "/#organization" },
       inLanguage: "en",
@@ -699,11 +795,13 @@ async function storyPage(req, res) {
       ? ' (originally reported <time datetime="' + originalPublished + '">' + esc(humanDate(row.article_published)) + "</time>)"
       : "") +
     "</p>" +
-    (videoUrl ? heroVideo(videoUrl, image, row.headline) : "") +
+    (videoUrl ? heroVideo(videoUrl, image, row.headline) : ytId ? heroYouTube(ytId, row.headline) : "") +
     '<p class="note">This is an AI-condensed summary of reporting by ' + sourceLink +
     ". Read the original article for the full story.</p>" +
-    watchShelf(watchRows, { lazy: false }) +
-    (!videoUrl && image ? '<img class="thumb" src="' + esc(image) + '" alt="' + esc(row.headline || "") + '" width="1280" height="720" />' : "") +
+    // With the YouTube player as the hero, nothing else video-like sits
+    // above the transcript: the shelf stays at the bottom only.
+    (ytId ? "" : watchShelf(watchRows, { lazy: false })) +
+    (!hasVideo && image ? '<img class="thumb" src="' + esc(image) + '" alt="' + esc(row.headline || "") + '" width="1280" height="720" />' : "") +
     (script ? "<h2>Transcript</h2>\n" + scriptParagraphs(script) : "") +
     (articleUrl
       ? '<p><a href="' + esc(articleUrl) + '" rel="noopener" target="_blank">Read the original article at ' + esc(src) + "</a></p>"
@@ -714,8 +812,9 @@ async function storyPage(req, res) {
     "</main>" + siteFooter() + "</div>" +
     (videoUrl ? storyHandoff(row) : "");
 
-  // data-video="0": the video has been deleted — main.jsx leaves this
-  // page as-is instead of mounting the feed over the transcript.
+  // data-video="0": our video has been deleted — main.jsx leaves this
+  // page as-is instead of mounting the feed over the transcript (and over
+  // the YouTube embed, when there is one).
   const rootAttrs = ' data-story="pub-' + row.id + '" data-video="' + (videoUrl ? "1" : "0") + '"';
   send(res, 200, videoUrl ? CACHE.story : CACHE.storyExpired, render(template, { head, body, rootAttrs }));
 }
