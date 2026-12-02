@@ -326,7 +326,13 @@ const siteHeader = () =>
 const siteFooter = () =>
   "<footer><p>News30 stories are AI-condensed summaries of reporting by the credited news outlets. " +
   "Each story links to its original source.</p>" +
-  '<p><a href="/privacy">Privacy</a><a href="/terms">Terms</a></p></footer>';
+  '<p><a href="/privacy">Privacy</a><a href="/terms">Terms</a>' +
+  // Reopens the Google Analytics consent banner (src/consent.js), only when
+  // GA is configured for this deployment.
+  (/^(G|GTM)-[A-Z0-9]+$/i.test(String(process.env.VITE_GA_MEASUREMENT_ID || "").trim())
+    ? '<a href="#cookie-settings" data-n30-cookies>Cookie settings</a>'
+    : "") +
+  "</p></footer>";
 
 function storyList(rows) {
   if (!rows.length) return "<p>No stories yet — check back soon.</p>";

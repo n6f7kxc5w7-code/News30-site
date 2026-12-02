@@ -19,6 +19,7 @@ import { createPortal, flushSync } from "react-dom";
 import { createClient } from "@supabase/supabase-js";
 import { Analytics } from '@vercel/analytics/react';
 import { storyPath, uuidFromSlug } from "./slug.js";
+import { isBot, consentEnabled, openConsent, storyView } from "./consent.js";
 import { storyCategory } from "./category.js";
 
 /* ════════════════════════ 1 · CONFIG ═══════════════════════════════ */
@@ -108,7 +109,7 @@ const analytics = {
 
   log(event, payload) {
     try {
-      if (!supabase) return;
+      if (!supabase || isBot()) return;
       const p = payload && typeof payload === "object" ? payload : {};
       // story_id is a uuid column: only pipeline stories ("pub-<uuid>") fit.
       const rawStory = String(p.storyId || "").replace(/^pub-/, "");
@@ -1283,7 +1284,7 @@ input,textarea{font-family:var(--font);color:var(--txt);background:none;border:0
 .pf-row:hover{background:var(--hover)}
 
 /* ── sidebar / drawer / bottom nav ── */
-.sb{position:fixed;top:var(--hd-h);left:0;bottom:0;width:var(--sb-w);padding:12px;overflow-y:auto;background:var(--bg);z-index:50}
+.sb{position:fixed;top:var(--hd-h);left:0;bottom:var(--consent-h,0px);width:var(--sb-w);padding:12px;overflow-y:auto;background:var(--bg);z-index:50}
 .sb-item{display:flex;align-items:center;gap:24px;height:40px;padding:0 12px;border-radius:var(--r-ctl);font-size:14px;cursor:pointer;transition:background .12s;white-space:nowrap;width:100%;text-align:left}
 .sb-item:hover{background:var(--raised)}
 .sb-item.on{background:var(--raised);font-weight:600;box-shadow:inset 3px 0 0 var(--txt)}
@@ -1296,7 +1297,7 @@ input,textarea{font-family:var(--font);color:var(--txt);background:none;border:0
 .scrim{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:80;animation:fade .2s;border:0}
 .drawer{position:fixed;top:0;left:0;bottom:0;width:250px;background:var(--bg);z-index:81;padding:0 12px 12px;overflow-y:auto;animation:slide-r .2s ease}
 .drawer-h{display:flex;align-items:center;gap:6px;height:56px;margin:0 -12px 6px;padding:0 12px}
-.bnav{position:fixed;left:0;right:0;bottom:0;height:56px;background:var(--bg);border-top:1px solid var(--line2);display:flex;z-index:62}
+.bnav{position:fixed;left:0;right:0;bottom:var(--consent-h,0px);height:56px;background:var(--bg);border-top:1px solid var(--line2);display:flex;z-index:62}
 .bnav button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:10px;color:var(--txt2)}
 .bnav button.on{color:var(--txt)}
 
@@ -1345,7 +1346,7 @@ input,textarea{font-family:var(--font);color:var(--txt);background:none;border:0
 /* ═══════════════════════ 6 · STYLES (part 2) ═══════════════════════ */
 const CSS2 = `
 /* ── player ── */
-.player{position:fixed;left:0;right:0;top:var(--hd-h);bottom:0;background:var(--bg);z-index:55;display:flex;align-items:center;justify-content:center;animation:fade .18s}
+.player{position:fixed;left:0;right:0;top:var(--hd-h);bottom:var(--consent-h,0px);background:var(--bg);z-index:55;display:flex;align-items:center;justify-content:center;animation:fade .18s}
 .pl-stage{position:relative;height:calc(100% - 40px);max-height:840px;display:flex;align-items:stretch;gap:0;transition:transform .24s ease}
 .player.panel-open .pl-stage{transform:translateX(-208px)}
 .pl-video{position:relative;height:100%;aspect-ratio:9/16;border-radius:var(--r);overflow:hidden;background:var(--stage);box-shadow:0 10px 44px rgba(0,0,0,.45)}
@@ -1586,7 +1587,7 @@ const CSS2 = `
 
 
 /* ── toasts ── */
-.toasts{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;z-index:100;align-items:center;pointer-events:none}
+.toasts{position:fixed;left:50%;bottom:calc(26px + var(--consent-h,0px));transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;z-index:100;align-items:center;pointer-events:none}
 .toast{background:var(--txt);color:var(--bg);font-size:14px;font-weight:500;border-radius:var(--r-ctl);padding:10px 18px;box-shadow:0 8px 24px rgba(0,0,0,.4);animation:toast-in .25s;display:flex;align-items:center;gap:9px;max-width:88vw}
 
 /* ── keyframes ── */
@@ -1640,7 +1641,7 @@ const CSS2 = `
   .player.panel-open .pl-stage{height:calc(var(--sheet-top) - var(--hd-h))}
   .player.panel-open .pl-vid{object-fit:contain}
   .player.panel-open .pl-rail,.player.panel-open .pl-info,.player.panel-open .pl-grad,.player.panel-open .pl-topline{display:none}
-  .pnl{top:var(--sheet-top);bottom:0;left:0;right:0;position:fixed;width:auto;max-width:none;border-radius:var(--r) var(--r) 0 0;border-width:1px 0 0;animation:slide-up .24s ease}
+  .pnl{top:var(--sheet-top);bottom:var(--consent-h,0px);left:0;right:0;position:fixed;width:auto;max-width:none;border-radius:var(--r) var(--r) 0 0;border-width:1px 0 0;animation:slide-up .24s ease}
 
   .player.panel-open .pl-stage{transform:none}
   .aiv{padding:16px 0}
@@ -1655,7 +1656,7 @@ const CSS2 = `
   .page.aiv-kb .aiv-scroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:12px 0}
   .page.aiv-kb .aiv-in{position:static;margin:0;padding:8px 0}
   .page.aiv-kb .chat-hint{display:none}
-  .toasts{bottom:76px}
+  .toasts{bottom:calc(76px + var(--consent-h,0px))}
 }
 `;
 const CSS = CSS1 + CSS2;
@@ -1947,6 +1948,17 @@ function SidebarItems({ active, onNav, mini }) {
   );
 }
 
+/* Reopens the Google Analytics consent banner (only when GA is set up). */
+function CookieSettingsLink() {
+  if (!consentEnabled()) return null;
+  return (
+    <React.Fragment>
+      <br />
+      <a href="#cookie-settings" onClick={(e) => { e.preventDefault(); openConsent(); }}>Cookie settings</a>
+    </React.Fragment>
+  );
+}
+
 function Sidebar({ mode, active, onNav }) {
   if (mode === "hidden") return null;
   const mini = mode === "mini";
@@ -1959,6 +1971,7 @@ function Sidebar({ mode, active, onNav }) {
         <br />
         <br />© 2026 News30
         <br /><a href="/privacy">Privacy</a>&emsp;<a href="/terms">Terms</a>
+        <CookieSettingsLink />
       </div>
     </aside>
   );
@@ -1980,7 +1993,7 @@ function Drawer({ open, active, onNav, onClose }) {
         </div>
         <SidebarItems active={active} onNav={(id) => { onNav(id); onClose(); }} />
         <div className="sb-sep" />
-        <div className="sb-note">The day's news, 30 seconds a story.<br /><br />© 2026 News30<br /><a href="/privacy">Privacy</a>&emsp;<a href="/terms">Terms</a></div>
+        <div className="sb-note">The day's news, 30 seconds a story.<br /><br />© 2026 News30<br /><a href="/privacy">Privacy</a>&emsp;<a href="/terms">Terms</a><CookieSettingsLink /></div>
       </aside>
     </React.Fragment>
   );
@@ -3673,6 +3686,22 @@ function Player({ story, list, index, onNavIndex, onClose, user, userData, dispa
     analytics.log("video_open", { storyId: story.id, category: story.category });
   }, [story.id, story.category]);
 
+  /* Google Analytics (with consent only): the URL doesn't change per
+     story, so count each story shown as a page_view of its own URL.
+     consent.js skips a repeat of the path it last counted. */
+  React.useEffect(() => {
+    const id = String(story.id || "");
+    if (!id.startsWith("pub-")) return;
+    // Same title as the server-rendered story page (api/seo.js truncate).
+    let h = String(story.headline || "News story").replace(/\s+/g, " ").trim();
+    if (h.length > 70) {
+      const cut = h.slice(0, 69), sp = cut.lastIndexOf(" ");
+      h = (sp > 42 ? cut.slice(0, sp) : cut).replace(/[\s,;:.-]+$/, "") + "…";
+    }
+    storyView(storyPath(id.slice(4), story.headline), h + " — 30-second video");
+  }, [story.id, story.headline]);
+  React.useEffect(() => () => storyView(null), []);
+
   /* 📊 video_25 / video_50 / video_75 (once each per open) and
      🔌 VIDEO_WATCHED at 90% (once per story; it unlocks the quiz and
      counts toward "Videos watched", so it must reflect real viewing).
@@ -4307,8 +4336,8 @@ is restored when the player closes. */
             setPlayer(null);
             /* Leaving a deep-linked story: drop its URL so a refresh lands on the feed. */
             if (window.location.pathname.startsWith("/story/")) {
+              document.title = HOME_TITLE; // before the URL change, so GA's history page_view gets it
               window.history.replaceState(null, "", "/");
-              document.title = HOME_TITLE;
             }
           }}
           user={user}

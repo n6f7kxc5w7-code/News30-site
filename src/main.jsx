@@ -2,6 +2,7 @@ import React from "react";
 import { createRoot } from "react-dom/client";
 import { inject } from "@vercel/analytics";
 import App, { analytics } from "./App.jsx";
+import { initConsent } from "./consent.js";
 
 /* Legacy share links were #/story/pub-<uuid>. The fragment never reaches
    the server, so hop to /story/<uuid>; api/seo.js 301s that to the
@@ -10,6 +11,10 @@ const legacy = window.location.hash.match(
   /^#\/story\/(?:pub-)?([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i
 );
 const rootEl = document.getElementById("root");
+
+/* Google Analytics: banner / consented load. Does nothing without
+   VITE_GA_MEASUREMENT_ID or for bots. */
+if (!legacy) initConsent();
 
 if (legacy) {
   window.location.replace("/story/" + legacy[1].toLowerCase());
