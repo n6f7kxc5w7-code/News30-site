@@ -40,6 +40,8 @@ if (legacy) {
         row: JSON.parse(json.textContent),
         time: hero && Number.isFinite(hero.currentTime) ? hero.currentTime : 0,
         muted: hero ? hero.muted : true,
+        // Set by the page's inline script once sound really came on.
+        soundVia: (hero && !hero.muted && hero.getAttribute("data-sound-via")) || null,
       };
       /* Release it completely, not just pause it: a detached element that
          still holds its media is a second live media session next to the

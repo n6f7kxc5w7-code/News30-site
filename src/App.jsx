@@ -1383,6 +1383,11 @@ const CSS2 = `
 .pl-nav .ibtn:disabled:hover{background:var(--raised)}
 .pl-sound{position:absolute;top:14px;left:0;right:0;margin:0 auto;width:max-content;z-index:4;touch-action:manipulation;display:inline-flex;align-items:center;gap:7px;border:0;border-radius:var(--r-ctl);padding:8px 14px 8px 11px;background:rgba(13,27,31,.72);backdrop-filter:blur(4px);color:var(--txt);font:600 13px/1 var(--font);cursor:pointer;animation:snd-in .3s ease,snd-pulse 2.4s ease-in-out .6s 3}
 .pl-sound:hover{background:rgba(13,27,31,.88)}
+/* Big centred prompt for the first seconds of muted playback; the same
+   button then shrinks to the pill above. */
+.pl-sound{transition:top .35s ease,margin-top .35s ease,padding .35s ease,font-size .35s ease,background-color .35s ease,color .35s ease}
+.pl-sound.big{top:50%;margin-top:-32px;padding:20px 30px 20px 24px;gap:12px;font-size:20px;background:var(--clock);color:var(--stage);backdrop-filter:none;box-shadow:0 10px 32px rgba(0,0,0,.4);animation:snd-in .3s ease}
+.pl-sound.big:hover{background:#f5b75a}
 @keyframes snd-in{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
 @keyframes snd-pulse{0%,100%{box-shadow:0 0 0 0 rgba(255,255,255,.35)}50%{box-shadow:0 0 0 7px rgba(255,255,255,0)}}
 /* ── desktop watch layout (.pl-wide: player ≥1024px wide, set from JS so
@@ -3497,22 +3502,23 @@ function trackFocusOrigin() {
    browsers allow it). */
 let soundOnThisVisit = false;
 
-/* Muted autoplay is the only kind every browser allows on arrival (for
-   example from a Google result), and the captions are burned in, so the
-   video reads without sound. Start with sound only when the page has
-   already had a tap/click (opening a card from the feed). Browsers
-   without navigator.userActivation try with sound and fall back to
-   muted if play() is refused. */
+/* Always try sound first. Browsers refuse autoplay with sound unless
+   the page has had a tap/click (opening a card from the feed) or the
+   visitor often watches this site with sound (Chrome's Media Engagement
+   Index). If play() is refused, the player drops to muted autoplay at
+   once, before the first frame (see the play effect), so it never
+   flickers. The captions are burned in, so a muted video still reads.
+   Exceptions: a video handed over from the server-rendered page keeps
+   the state that page reached (it already tried sound), and bots stay
+   muted exactly as before. */
 function initialMuted(resume, storyId) {
-  if (soundOnThisVisit) return false;
-  if (resume && resume.id === storyId) return !!resume.muted;
-  try {
-    const ua = typeof navigator !== "undefined" && navigator.userActivation;
-    return ua ? !ua.hasBeenActive : false;
-  } catch (e) {
-    return true;
-  }
+  if (resume && resume.id === storyId && !soundOnThisVisit) return !!resume.muted;
+  if (isBot()) return true;
+  return false;
 }
+/* How long the big centred sound prompt shows before it shrinks to the
+   small pill at the top. */
+const BIG_SOUND_PROMPT_MS = 5000;
 
 function Player({ story, list, index, onNavIndex, onClose, user, userData, dispatch, toast, resume }) {
   const [playing, setPlaying] = React.useState(true);
@@ -3544,6 +3550,39 @@ function Player({ story, list, index, onNavIndex, onClose, user, userData, dispa
   // Set when a tap tried to turn sound on and the browser kept it muted.
   const [soundBlocked, setSoundBlocked] = React.useState(false);
   const lastUnmuteRef = React.useRef(0);
+  /* Sound prompt: big and centred for the first few seconds of muted
+     playback of each story, then the small pill at the top. Gone as soon
+     as sound is really on (it renders only while the element is muted). */
+  const [bigDone, setBigDone] = React.useState(null); // story id whose big prompt has shrunk
+  const promptBig = bigDone !== story.id && !isBot(); // bots: small pill as before
+  React.useEffect(() => {
+    if (!(hasVideo && muted && playing) || bigDone === story.id) return;
+    const sid = story.id;
+    const t = setTimeout(() => setBigDone(sid), BIG_SOUND_PROMPT_MS);
+    return () => clearTimeout(t);
+  }, [story.id, hasVideo, muted, playing, bigDone]);
+
+  /* Sound reached the visitor: remember it for the visit and log it once
+     per element (several paths can report the same success). */
+  const soundLoggedRef = React.useRef(null);
+  const soundIsOn = (v, via, extra) => {
+    soundOnThisVisit = true;
+    setSoundBlocked(false);
+    setMuted(false);
+    if (!v || soundLoggedRef.current === v) return;
+    soundLoggedRef.current = v;
+    analytics.log("sound_on", { storyId: story.id, via, ...(extra || {}) });
+  };
+
+  /* Sound turned on on the server-rendered page before the app took
+     over (main.jsx passes how): log it here, where analytics lives. */
+  React.useEffect(() => {
+    if (!resume || resume.id !== story.id || !resume.soundVia || resume.muted) return;
+    if (soundLoggedRef.current === "handoff") return;
+    soundLoggedRef.current = "handoff";
+    soundOnThisVisit = true;
+    analytics.log("sound_on", { storyId: story.id, via: resume.soundVia, page: "server" });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* The <video> actually on screen. videoRef normally is it; the lookup
      is a guard so a gesture can never act on a detached element (e.g.
@@ -3595,9 +3634,20 @@ function Player({ story, list, index, onNavIndex, onClose, user, userData, dispa
     const v = videoRef.current;
     if (!v) return;
     if (playing) {
-      v.play().catch(() => {
-        // Refused with sound → retry muted (with the "Tap for sound"
-        // hint). Refused even muted (e.g. data saver) → paused, and the
+      const withSound = !v.muted;
+      const firstSound = withSound && !soundOnThisVisit;
+      let hadGesture = null;
+      try { hadGesture = navigator.userActivation ? navigator.userActivation.hasBeenActive : null; } catch (e) { /* ignore */ }
+      v.play().then(() => {
+        // Sound autoplay worked: on a first visit after a tap (opening a
+        // card) or, with no tap at all, thanks to Chrome's engagement score.
+        if (withSound && !v.muted && v.isConnected && firstSound) soundIsOn(v, "autoplay", { gesture: hadGesture });
+        else if (withSound && !v.muted) soundOnThisVisit = true;
+      }).catch((err) => {
+        if (!v.isConnected || (err && err.name === "AbortError")) return; // replaced by the next story
+        // Refused with sound → straight to muted autoplay (the element
+        // hasn't shown a frame yet, so nothing flickers) with the sound
+        // prompt. Refused even muted (e.g. data saver) → paused, and the
         // tap overlay starts it.
         if (!v.muted) {
           v.muted = true;
@@ -3612,29 +3662,34 @@ function Player({ story, list, index, onNavIndex, onClose, user, userData, dispa
 
   /* Unmute inside the tap itself — browsers only allow sound from within
      a user gesture, so this must not wait for an effect. */
+  /* 📊 sound_on is logged only once sound is really on: the element is
+     unmuted and playing. Until then the prompt stays. One tap can call
+     unmute() twice (pointerup + click); soundIsOn logs once. */
   const unmute = (via) => {
     const v = getVideo();
-    /* 📊 sound_on — only when this actually turns sound on. One tap can
-       call unmute() twice (pointerup + click); the element is already
-       unmuted by the second call, so it's logged once. */
-    if (v && v.muted) analytics.log("sound_on", { storyId: story.id, via });
     lastUnmuteRef.current = Date.now();
-    soundOnThisVisit = true;
-    setMuted(false);
-    if (v) {
-      v.muted = false;
-      if (v.paused) v.play().catch(() => {});
-      // If the browser kept it muted (or stopped it), say so plainly and
-      // let the next tap on the video itself try again.
-      setTimeout(() => {
-        const el = getVideo();
-        if (!el) return;
-        if (el.muted) { setMuted(true); setSoundBlocked(true); }
-        else setSoundBlocked(false);
-        if (el.paused) setPlaying(false);
-      }, 400);
-    }
+    if (!v) return;
+    const blocked = () => {
+      const el = getVideo();
+      if (el !== v) return;
+      if (!v.muted) v.muted = true;
+      setMuted(true);
+      setSoundBlocked(true);
+      if (v.paused) v.play().catch(() => setPlaying(false));
+    };
+    v.muted = false;
+    if (v.muted) { blocked(); return; } // the browser kept it muted
     setPlaying(true);
+    if (v.paused) {
+      v.play().then(() => { if (!v.muted) soundIsOn(v, via); else blocked(); }, blocked);
+    } else {
+      soundIsOn(v, via);
+    }
+    // Some browsers accept the unmute and then stop the video instead.
+    setTimeout(() => {
+      if (getVideo() !== v) return;
+      if (v.muted || v.paused) blocked();
+    }, 400);
   };
   /* Touch: act on pointerup (a user-activation event in every browser)
      rather than waiting for the synthesized click, which iPadOS can
@@ -3884,7 +3939,13 @@ const isSaved = userData.engagement.savedIds.includes(story.id);
               onEnded={() => setProgress(story.id, 1)}
               onPlay={onVideoPlay}
               onPause={onVideoPause}
-              onVolumeChange={(e) => setMuted(e.currentTarget.muted)}
+              onVolumeChange={(e) => {
+                // Muted → show the prompt. Unmuted counts only while it's
+                // actually playing; a pending play() is settled by unmute().
+                const el = e.currentTarget;
+                if (el.muted) setMuted(true);
+                else if (!el.paused) setMuted(false);
+              }}
             />
           ) : (
             <ThumbArt story={story} variant="video" paused={!playing} />
@@ -3892,8 +3953,8 @@ const isSaved = userData.engagement.savedIds.includes(story.id);
           <div className="pl-grad" />
           <button className="pl-tap" onPointerUp={tapUp} onClick={togglePlay} aria-label={hasVideo && muted ? "Turn sound on" : playing ? "Pause" : "Play"} />
           {hasVideo && muted && (
-            <button className="pl-sound" onPointerUp={soundUp} onClick={soundClick} aria-label="Turn sound on">
-              <Icon name="volumeOff" size={17} stroke={2.2} />{" "}
+            <button className={cls("pl-sound", promptBig && "big")} onPointerUp={soundUp} onClick={soundClick} aria-label="Turn sound on">
+              <Icon name="volumeOff" size={promptBig ? 26 : 17} stroke={2.2} />{" "}
               {wide && !coarse
                 ? (soundBlocked ? "Click the video for sound" : "Click for sound")
                 : (soundBlocked ? "Tap the video for sound" : "Tap for sound")}
@@ -4036,7 +4097,7 @@ function App({ handoff } = {}) {
     const row = handoff && handoff.row;
     if (!row || !row.id || !row.video_url) return null;
     const s = mapPublishedStory(row);
-    return { list: [s], index: 0, resume: { id: s.id, time: handoff.time || 0, muted: handoff.muted !== false } };
+    return { list: [s], index: 0, resume: { id: s.id, time: handoff.time || 0, muted: handoff.muted !== false, soundVia: handoff.soundVia || null } };
   }); // { list, index, resume? }
   const handedOffRef = React.useRef(!!(handoff && handoff.row && handoff.row.video_url));
   const [fresh, setFresh] = React.useState([]);     // breaking stories prepended to feed

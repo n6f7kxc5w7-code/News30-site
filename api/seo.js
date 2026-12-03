@@ -239,7 +239,13 @@ const STATIC_CSS = `<link rel="stylesheet" href="https://fonts.googleapis.com/cs
 .n30s .hero iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#0d1b1f}
 .n30s .hero .t-click{display:none}
 @media(min-width:1024px) and (pointer:fine){.n30s .hero .t-tap{display:none}.n30s .hero .t-click{display:inline}}
-.n30s .hero .sound{position:absolute;top:12px;left:12px;display:inline-flex;align-items:center;gap:7px;border:0;border-radius:3px;padding:7px 13px;background:rgba(13,27,31,.72);color:var(--txt);font:600 13px/1 "IBM Plex Sans",system-ui,sans-serif;cursor:pointer}
+.n30s .hero .sound{position:absolute;top:12px;left:12px;display:inline-flex;align-items:center;gap:7px;border:0;border-radius:3px;padding:7px 13px;background:rgba(13,27,31,.72);color:var(--txt);font:600 13px/1 "IBM Plex Sans",system-ui,sans-serif;cursor:pointer;transition:top .35s ease,left .35s ease,transform .35s ease,padding .35s ease,font-size .35s ease,background-color .35s ease,color .35s ease}
+.n30s .hero .sound[hidden]{display:none}
+.n30s .hero .sound svg{width:17px;height:17px;flex:none;transition:width .35s ease,height .35s ease}
+.n30s .hero .sound.big{top:50%;left:50%;transform:translate(-50%,-50%);padding:18px 26px 18px 22px;gap:11px;font-size:19px;background:#f2a93b;color:#0d1b1f;box-shadow:0 10px 32px rgba(0,0,0,.4);white-space:nowrap}
+.n30s .hero .sound.big svg{width:25px;height:25px}
+.n30s .hero .sound .bl{display:none}
+.n30s .hero .sound.blocked .bl{display:inline}
 .n30s .meta,.n30s .note,.n30s time{color:var(--txt2);font-size:14px}
 .n30s time{font-family:var(--mono);font-size:13px}
 .n30s .note{border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:10px 0}
@@ -560,20 +566,48 @@ function watchShelf(rows, { lazy }) {
   );
 }
 
-/* The video, first thing on the page and playing before any JavaScript:
-   muted autoplay is the only kind browsers allow on arrival, and the
-   captions are burned in, so it reads without sound. The button
-   unmutes it. main.jsx then hands the same video (and its playback
-   position) to the app's player, which takes over the page. */
+/* The video, first thing on the page. The HTML starts it muted (muted
+   autoplay is the only kind every browser allows, and the captions are
+   burned in, so it reads without sound and works without JavaScript).
+   The inline script right after it then tries sound first, before the
+   first frame: Chrome allows it for visitors who often watch the site
+   with sound. Refused → straight back to muted autoplay, with a big
+   centred "Tap for sound" that shrinks to the small one after 5 s. The
+   prompt goes only once play() has succeeded unmuted. Bots are left
+   exactly as before (muted, small prompt). main.jsx then hands the same
+   video (playback position, sound state, and how sound came on, in
+   data-sound-via) to the app's player, which takes over the page. */
+const SOUND_ICON =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+  '<path d="M11 5 6 9H3v6h3l5 4zM22 9l-6 6M16 9l6 6"/></svg>';
+const HERO_SOUND_SCRIPT = `(function(){
+var s=document.currentScript,h=s&&s.previousElementSibling;if(!h)return;
+var v=h.querySelector("video"),b=h.querySelector(".sound");if(!v||!b)return;
+if(navigator.webdriver||/bot|crawler|spider|crawling|googlebot|headlesschrome|lighthouse|slurp|facebookexternalhit/i.test(navigator.userAgent||""))return;
+var big=0,last=0;
+function done(via){if(!v.isConnected)return;v.setAttribute("data-sound-via",via);b.remove();}
+function prompt(blocked){if(!v.isConnected)return;b.hidden=false;if(blocked)b.classList.add("blocked");
+if(!big){b.classList.add("big");big=setTimeout(function(){b.classList.remove("big");},5000);}}
+function muted(blocked){if(!v.isConnected)return;v.muted=true;var p=v.play();if(p&&p.catch)p.catch(function(){});prompt(blocked);}
+function on(via,blocked){if(!v.isConnected)return;v.muted=false;if(v.muted)return muted(blocked);
+var p=v.play();if(!p||!p.then){if(!v.muted&&!v.paused)done(via);else muted(blocked);return;}
+p.then(function(){if(!v.muted&&!v.paused)done(via);else muted(blocked);},function(){muted(blocked);});}
+function tap(via){var t=Date.now();if(t-last<700)return;last=t;on(via,true);}
+b.addEventListener("pointerup",function(e){if(e.pointerType!=="mouse"){e.stopPropagation();tap("pill");}});
+b.addEventListener("click",function(e){e.stopPropagation();tap("pill");});
+v.addEventListener("pointerup",function(e){if(e.pointerType!=="mouse"&&v.muted)tap("video");});
+v.addEventListener("click",function(){if(v.muted)tap("video");});
+b.hidden=true;on("autoplay",false);
+})();`;
 function heroVideo(videoUrl, image, headline) {
   return (
     '<div class="hero">' +
     '<video data-n30-hero src="' + esc(videoUrl) + '"' + (image ? ' poster="' + esc(image) + '"' : "") +
     ' autoplay muted playsinline preload="auto" width="720" height="1280"' +
     ' aria-label="' + esc("Video: " + (headline || "News story")) + '"></video>' +
-    '<button type="button" class="sound" onclick="var v=this.parentNode.querySelector(\'video\');v.muted=false;v.play();this.remove()">' +
-    '<span aria-hidden="true">🔇</span><span><span class="t-tap">Tap</span><span class="t-click">Click</span> for sound</span></button>' +
-    "</div>"
+    '<button type="button" class="sound" aria-label="Turn sound on">' + SOUND_ICON +
+    '<span><span class="t-tap">Tap</span><span class="t-click">Click</span><span class="bl"> the video</span> for sound</span></button>' +
+    "</div><script>" + HERO_SOUND_SCRIPT + "</script>"
   );
 }
 
