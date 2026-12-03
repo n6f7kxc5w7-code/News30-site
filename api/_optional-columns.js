@@ -12,6 +12,8 @@
 //
 //   alter table video_jobs
 //     add column if not exists youtube_title text;
+//   alter table video_jobs
+//     add column if not exists key_fact text;
 //   alter table published_stories
 //     add column if not exists youtube_title text,
 //     add column if not exists entities jsonb;

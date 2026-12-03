@@ -905,7 +905,7 @@ function assTimestamp(totalSeconds) {
 // BorderStyle=1 is outline mode: "Outline" is stroke thickness around
 // each letter. (In BorderStyle=3, box mode, that same field is box
 // padding — and with Outline=0 the box silently collapses to nothing.)
-function buildAss(captionChunks) {
+function buildAss(captionChunks, keyFact) {
   const header =
     "[Script Info]\n" +
     "ScriptType: v4.00+\n" +
@@ -914,7 +914,8 @@ function buildAss(captionChunks) {
     "ScaledBorderAndShadow: yes\n\n" +
     "[V4+ Styles]\n" +
     "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n" +
-    "Style: Default,Liberation Sans,68,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,1,0,0,0,100,100,0,0,1,6,2,2,40,40,150,1\n\n" +
+    "Style: Default,Liberation Sans,68,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,1,0,0,0,100,100,0,0,1,6,2,2,40,40,150,1\n" +
+    keyFactStyle(keyFact) + "\n" +
     "[Events]\n" +
     "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n";
 
@@ -924,7 +925,49 @@ function buildAss(captionChunks) {
     "Dialogue: 0," + assTimestamp(parseFloat(c.start)) + "," + assTimestamp(parseFloat(c.end)) + ",Default,,0,0,0,," + assEscape(c.text)
   ).join("\n");
 
-  return header + events;
+  return header + events + keyFactEvent(keyFact);
+}
+
+/* ─── KEY FACT CARD ───────────────────────────────────────────────────
+   Site data: of viewers who reach 25% (~7s) only 10-27% reach 50%
+   (~15s). The opening now carries the story's most surprising fact
+   twice: spoken (the script's first sentence) and as a big text card
+   for the first KEY_FACT_SECONDS. The card sits OVER the first photo
+   rather than replacing it, because slide one being the real subject
+   is what held ~100% of viewers (see note 6 in the header).
+   It is its own ASS style in the captions file, so the caption style
+   (Default) is unchanged. Amber text on a near-opaque dark box, centred
+   above the caption band. */
+const KEY_FACT_SECONDS = 2.2;
+function keyFactSize(text) {
+  const len = (text || "").length;
+  if (len <= 22) return 78;
+  if (len <= 34) return 66;
+  return 56;
+}
+function keyFactStyle(keyFact) {
+  if (!keyFact) return "";
+  // BorderStyle=3: opaque box; Outline is the box padding and
+  // OutlineColour its colour (&HAABBGGRR: card background, ~10% see-through).
+  return "Style: KeyFact,Liberation Sans," + keyFactSize(keyFact) +
+    ",&H003BA9F2,&H000000FF,&H1A181311,&H00000000,1,0,0,0,100,100,0,0,3,22,0,5,70,70,0,1\n";
+}
+function keyFactEvent(keyFact) {
+  if (!keyFact) return "";
+  return "\nDialogue: 1,0:00:00.00," + assTimestamp(KEY_FACT_SECONDS) +
+    ",KeyFact,,0,0,0,,{\\pos(360,560)\\fad(120,220)}" + assEscape(keyFact);
+}
+
+/* The model's keyFact (video_jobs.key_fact), else the YouTube title if
+   it's short, else the first sentence if it's short. Otherwise no card:
+   a long sentence in big type is worse than none. */
+function pickKeyFact(job, script) {
+  const ok = (t, maxLen) => {
+    const x = String(t || "").replace(/\s+/g, " ").trim().replace(/[.\s]+$/, "");
+    return x.length >= 4 && x.length <= maxLen && x.split(" ").length <= 8 ? x : null;
+  };
+  return ok(job.key_fact, 48) || ok(job.youtube_title, 44) ||
+    ok((String(script || "").split(/(?<=[.!?])\s/)[0] || ""), 44);
 }
 
 /* ──────────────────────── SLIDE ASSEMBLY ────────────────────────────
@@ -974,6 +1017,47 @@ function assembleSlides(entityItems, stockItems, cardItems, total) {
   return out.slice(0, total);
 }
 
+/* ──────────────────────────── PACING ────────────────────────────────
+
+   Previously each photo stayed up for an equal share of the narration:
+   30s over 5 photos = 6s each, over 3 photos = 10s each. A single
+   still running from second 7 to 15+ is exactly where viewers leave.
+
+   Now no shot lasts longer than MAX_SHOT_SECONDS. We still don't repeat
+   or add photos (see notes 1, 2 and 6 in the header: more stock means
+   more wrong pictures). Instead each photo is used for two or three
+   shots in a row with clearly different framing: wide with a slow
+   push in, then a tighter crop of one part of the photo easing out,
+   then another region. That reads as an edited sequence, the way a
+   news package cuts between angles, and the picture changes every
+   ~3 seconds. Text cards get one shot only (two identical cards in a
+   row would be no change at all). */
+const MAX_SHOT_SECONDS = 3.5;
+
+function planShots(slides, totalSeconds) {
+  const target = Math.max(slides.length, Math.ceil(totalSeconds / MAX_SHOT_SECONDS));
+  const counts = slides.map(() => 1);
+  const photoIdx = slides.map((s, i) => (s.isCard ? -1 : i)).filter((i) => i >= 0);
+  let extra = target - slides.length;
+  for (let k = 0; extra > 0 && photoIdx.length; k++, extra--) counts[photoIdx[k % photoIdx.length]]++;
+  const shots = [];
+  slides.forEach((s, i) => {
+    for (let v = 0; v < counts[i]; v++) shots.push({ path: s.path, isCard: !!s.isCard, variant: v });
+  });
+  return { shots, shotSeconds: totalSeconds / shots.length };
+}
+
+// Framing per shot of the same photo. `crop` < 1 = punch in on part of
+// the photo first (fx/fy say where, 0 = left/top, 1 = right/bottom).
+// `zoom` "in" = slow push in, "out" = ease back out. Zoompan's x/y are
+// set from the same fx/fy so the move drifts toward that part.
+const SHOT_FRAMINGS = [
+  { crop: 1, fx: 0.5, fy: 0.5, zoom: "in" },
+  { crop: 0.74, fx: 0.8, fy: 0.3, zoom: "out" },
+  { crop: 0.74, fx: 0.2, fy: 0.65, zoom: "in" },
+  { crop: 0.8, fx: 0.5, fy: 0.15, zoom: "out" },
+];
+
 /* ──────────────────────────── FFMPEG GRAPH ──────────────────────────── */
 
 // `slides` is [{ path, isCard }]. Cards skip zoompan: the filter
@@ -981,41 +1065,54 @@ function assembleSlides(entityItems, stockItems, cardItems, total) {
 // the centre. That's unobjectionable on a photograph and disastrous on
 // centred text, which would drift out of frame across the segment.
 function buildFilterComplex(slides, assPath, fontsDir, totalSeconds) {
+  // `slides` here are shots from planShots: { path, isCard, variant }.
   const perImageSeconds = totalSeconds / slides.length;
   const framesPerImage = Math.max(1, Math.round(perImageSeconds * FPS));
 
-  // Zoom ramps from 1.0 to ZOOM_MAX across the segment. Derived from the
-  // frame count so the pace is identical whatever the segment length.
-  const ZOOM_MAX = 1.15;
+  // Zoom moves 12% across each shot. Derived from the frame count so
+  // the speed is the same whatever the shot length.
+  const ZOOM_MAX = 1.12;
   const zoomStep = (ZOOM_MAX - 1) / framesPerImage;
+  const even = (n) => 2 * Math.round(n / 2);
 
   const parts = [];
   const labels = [];
 
   slides.forEach((slide, i) => {
-    const base =
-      "[" + i + ":v]scale=" + WIDTH + ":" + HEIGHT + ":force_original_aspect_ratio=increase," +
-      "crop=" + WIDTH + ":" + HEIGHT + "," +
-      "setsar=1,";
-
     if (slide.isCard) {
       // Static. fps= pins the segment to the timeline rate so the
       // concat downstream sees a consistent stream.
-      parts.push(base + "fps=" + FPS + "[v" + i + "]");
-    } else {
       parts.push(
-        base +
-        // d=1 — one output frame per input frame. The input is already a
-        // looped image stream of the right length, so anything higher
-        // multiplies the frame count (this was the whole-video-is-one-image
-        // bug). `on` is the output frame index, giving a smooth linear ramp
-        // without relying on zoom accumulating between frames.
-        "zoompan=z='min(1+" + zoomStep.toFixed(6) + "*on," + ZOOM_MAX + ")'" +
-        ":d=1:s=" + WIDTH + "x" + HEIGHT + ":fps=" + FPS +
-        "[v" + i + "]"
+        "[" + i + ":v]scale=" + WIDTH + ":" + HEIGHT + ":force_original_aspect_ratio=increase," +
+        "crop=" + WIDTH + ":" + HEIGHT + ",setsar=1,fps=" + FPS + "[v" + i + "]"
       );
+      labels.push("[v" + i + "]");
+      return;
     }
-
+    const f = SHOT_FRAMINGS[(slide.variant || 0) % SHOT_FRAMINGS.length];
+    // Punch-in shots scale the photo up first, then crop a frame-sized
+    // window from it, so the tighter shot keeps full resolution.
+    const pw = even(WIDTH / f.crop), ph = even(HEIGHT / f.crop);
+    const base =
+      "[" + i + ":v]scale=" + pw + ":" + ph + ":force_original_aspect_ratio=increase," +
+      "crop=" + pw + ":" + ph + "," +
+      (f.crop < 1 ? "crop=" + WIDTH + ":" + HEIGHT + ":" + Math.round((pw - WIDTH) * f.fx) + ":" + Math.round((ph - HEIGHT) * f.fy) + "," : "") +
+      "setsar=1,";
+    const z = f.zoom === "in"
+      ? "min(1+" + zoomStep.toFixed(6) + "*on," + ZOOM_MAX + ")"
+      : "max(" + ZOOM_MAX + "-" + zoomStep.toFixed(6) + "*on,1)";
+    parts.push(
+      base +
+      // d=1 — one output frame per input frame. The input is already a
+      // looped image stream of the right length, so anything higher
+      // multiplies the frame count (this was the whole-video-is-one-image
+      // bug). `on` is the output frame index, giving a smooth linear ramp
+      // without relying on zoom accumulating between frames.
+      "zoompan=z='" + z + "'" +
+      ":x='(iw-iw/zoom)*" + f.fx + "':y='(ih-ih/zoom)*" + f.fy + "'" +
+      ":d=1:s=" + WIDTH + "x" + HEIGHT + ":fps=" + FPS +
+      "[v" + i + "]"
+    );
     labels.push("[v" + i + "]");
   });
 
@@ -1282,16 +1379,23 @@ export default async function handler(req, res) {
     // 30s assumption, which is what caused captions to drift on longer
     // scripts.
     const realDuration = await getAudioDuration(audioPath);
-    const segmentSeconds = realDuration / slidePaths.length;
+    const { shots, shotSeconds } = planShots(slidePaths, realDuration);
+    const segmentSeconds = shotSeconds;
+    console.log(
+      "[generate-video] pacing:", slidePaths.length, "pictures →", shots.length,
+      "shots of", shotSeconds.toFixed(2) + "s over", realDuration.toFixed(1) + "s"
+    );
 
+    const keyFact = pickKeyFact(job, job.script || headline);
+    console.log("[generate-video] key fact card:", keyFact || "(none)");
     const captionChunks = buildCaptionChunks(job.script || headline, realDuration);
     const assPath = path.join(workDir, "captions.ass");
-    await fs.writeFile(assPath, buildAss(captionChunks), "utf8");
-    const { filterComplex, finalLabel } = buildFilterComplex(slidePaths, assPath, FONTS_DIR, realDuration);
+    await fs.writeFile(assPath, buildAss(captionChunks, keyFact), "utf8");
+    const { filterComplex, finalLabel } = buildFilterComplex(shots, assPath, FONTS_DIR, realDuration);
 
     const outputPath = path.join(workDir, "output.mp4");
     const args = [];
-    slidePaths.forEach((s) => {
+    shots.forEach((s) => {
       // -framerate pins the looped still to our timeline fps, so the
       // input frame count is exactly segmentSeconds * FPS and lines up
       // with the zoom ramp computed in buildFilterComplex.
@@ -1301,7 +1405,7 @@ export default async function handler(req, res) {
     args.push(
       "-filter_complex", filterComplex,
       "-map", "[" + finalLabel + "]",
-      "-map", slidePaths.length + ":a",
+      "-map", shots.length + ":a",
       // Size-capped encode — see fix #8 in the header. -crf is the
       // quality target and does the real work; -maxrate is only a hard
       // ceiling for a pathologically busy scene (~9 MB for 30s), which

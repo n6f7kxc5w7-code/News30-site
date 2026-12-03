@@ -83,7 +83,13 @@ const MAX_TOKENS = 1400;
 //   v3 — NewsAPI description passed in as source material
 //   v4 — quiz must hinge on narration-only details
 //   v5 — youtubeTitle added (SEO title for the YouTube upload)
-const SCRIPT_PROMPT_VERSION = 5;
+//   v6 — first sentence = the single most surprising concrete fact;
+//        second sentence = a reason to keep watching (the catch / the
+//        stakes), paid off in the second half; keyFact for the opening
+//        text card. Site data: of viewers who reach 25% (~7s) only
+//        10-27% reach 50% (~15s), with or without sound, so the script
+//        must give a reason to stay through seconds 7-15.
+const SCRIPT_PROMPT_VERSION = 6;
 
 const ALLOWED_ORIGINS = [
   "https://news30.live",
@@ -99,7 +105,7 @@ const SCRIPT_PROMPT = `You write short vertical news videos.
 
 Return ONLY valid JSON. No markdown fences, no preamble, no trailing text.
 Exact shape:
-{"script":"...","youtubeTitle":"...","imageQueries":["...","...","..."],"entities":["..."],"quiz":[{"q":"...","opts":["...","...","...","..."],"correct":0}]}
+{"script":"...","keyFact":"...","youtubeTitle":"...","imageQueries":["...","...","..."],"entities":["..."],"quiz":[{"q":"...","opts":["...","...","...","..."],"correct":0}]}
 
 You are given a Headline and, usually, a Summary. The Summary is the
 outlet's own one-or-two-sentence account of the story and it is the
@@ -125,25 +131,58 @@ USING THE SOURCE MATERIAL:
 - Never restate the same fact twice in different words. If you find
   yourself doing that, you have run out of material: stop.
 
-THE FIRST SENTENCE IS THE HOOK. It decides whether anyone watches the
-rest, so treat it as the hardest sentence to write. Rules:
-- Maximum 8 words. It must finish inside the first two seconds.
-- Lead with the most consequential thing in the story — the figure,
-  the name, the reversal, the stake. Not the context around it.
-- Never open with: "In a major development", "Today", "This week",
-  "Sources say", "It has been announced", "Reports suggest", or the
-  name of any outlet.
-- No questions. No "Here's what you need to know". No second-person
-  address.
+THE FIRST TWO SENTENCES decide whether anyone watches past fifteen
+seconds. Write them first, and treat them as the hardest part.
+
+SENTENCE ONE: the single most surprising concrete fact in the story.
+- A number, a name, or a consequence: the thing a viewer would repeat
+  to a friend. Pick the most surprising one, not the most official one.
+- Start on the fact itself. No setup, no context first, no scene-
+  setting, no "today" or "this week" intro.
+- Ideally 8 words or fewer, never more than 10. It must finish inside
+  the first two seconds.
+- Never open with: "Today", "This week", "This morning", "Breaking",
+  "In a major development", "Sources say", "It has been announced",
+  "Reports suggest", "Here's", "Your news", or the name of any outlet.
+- No question. No second-person address.
 - State it flat. The fact carries it. Do not add words like "shocking",
   "stunning", "massive", or "unprecedented" unless the source says so.
-- It must be true to the source. A punchier sentence that overstates
-  what you were given is wrong, not better.
 
-GOOD: "Canada's prime minister has been suspended."
-GOOD: "US debt has passed forty trillion dollars."
+SENTENCE TWO: a reason to keep watching.
+- Either a catch that the rest of the script explains ("But there's a
+  catch.", "But not everyone wins.", "But it isn't signed yet."), or a
+  clear stakes line saying who is affected or what could happen next
+  ("That could decide who goes down.", "Millions of mortgages are tied
+  to it.").
+- Vary the wording from story to story. Do not open every video with
+  the same phrase.
+- Only promise what the source material actually delivers. The catch or
+  the stakes must be stated in the Headline or Summary, and the script
+  must pay it off: explain the catch or spell out the stakes in its
+  second half, not in the very next sentence. Never promise a twist
+  the script doesn't contain.
+
+THE REST: concrete details in order of interest, each sentence adding
+something new, building to the payoff of sentence two, and ending on
+what happens next if the source says. Every sentence must be true to
+the source. A punchier sentence that overstates what you were given is
+wrong, not better.
+
+GOOD: "Black Friday shoppers spent ten point eight billion dollars
+       online. But the way they paid is the real story."
+GOOD: "Canada's prime minister has been suspended. And his party has
+       no clear successor."
+BAD:  "Today, Black Friday sales figures have been released, and here
+       is what you need to know about this year's shopping."
 BAD:  "In a stunning turn of events, the Canadian government has
        announced a major development regarding its leadership."
+
+keyFact: the same surprising fact as sentence one, shortened to 3-6
+words for a big text card shown on screen for the first two seconds.
+- Written for reading, not speaking: digits and symbols ("$10.8bn
+  online on Black Friday", "40-day truce agreed", "Core inflation 2.4%").
+- No full stop, no quotation marks, no emoji, no hype words.
+- True to the source, and no more than the script says.
 
 youtubeTitle: the title of this video on YouTube, where people find it
 by searching. Rules:
@@ -223,9 +262,10 @@ Example — Headline: "Israel and Hamas agree ceasefire framework"
 Summary: "Mediators in Cairo said the two sides had accepted a phased
 framework covering a forty-day truce and staged humanitarian access,
 though neither delegation has signed."
-Note how the script uses the forty days and the phasing, which the
-headline alone does not give:
-{"script":"Israel and Hamas have agreed a ceasefire framework. Mediators in Cairo say the deal covers a forty-day truce, with humanitarian access opening in stages. Neither delegation has signed yet, and both describe the talks as cautious. Earlier rounds collapsed at this same point. What happens next depends on whether either side publicly backs the framework this week.","youtubeTitle":"Israel and Hamas agree 40-day ceasefire framework","imageQueries":["diplomatic negotiation table","united nations flags","handshake formal meeting"],"entities":["Israel","Hamas","Cairo"],"quiz":[{"q":"How long is the proposed truce?","opts":["Forty days","One week","Six months","Indefinite"],"correct":0},{"q":"What stage has the agreement reached?","opts":["Fully ratified","A framework, not yet signed","Rejected by both sides","Awaiting a public vote"],"correct":1},{"q":"Where are the talks taking place?","opts":["Geneva","Doha","Cairo","Oslo"],"correct":2}]}
+Note how the script opens on the forty days (the most concrete fact),
+uses the missing signatures as the reason to keep watching, and pays
+that off at the end. All of it comes from the Summary:
+{"script":"Israel and Hamas have accepted a forty-day truce plan. But neither side has signed it yet. Mediators in Cairo say the framework is phased, with humanitarian access opening in stages rather than all at once. Both sides have accepted the outline. The signatures are the catch: until both delegations sign, it is only a framework. What happens next depends on whether either side puts its name to the plan.","keyFact":"40-day truce plan accepted","youtubeTitle":"Israel and Hamas agree 40-day ceasefire framework","imageQueries":["diplomatic negotiation table","united nations flags","handshake formal meeting"],"entities":["Israel","Hamas","Cairo"],"quiz":[{"q":"How long is the proposed truce?","opts":["Forty days","One week","Six months","Indefinite"],"correct":0},{"q":"What stage has the agreement reached?","opts":["Fully ratified","Accepted, but not yet signed","Rejected by both sides","Awaiting a public vote"],"correct":1},{"q":"How will humanitarian access open?","opts":["All at once","In stages","Only after a vote","Not at all"],"correct":1}]}
 
 Example — Headline: "Core inflation cools to two point four percent"
 Summary: "The reading is the lowest in more than a year. Policymakers
@@ -233,19 +273,19 @@ held rates and said they want several more months of data before
 committing to cuts."
 No person, organisation or place is named anywhere, so entities is
 empty. This is the rare case:
-{"script":"Core inflation has cooled to two point four percent. That is the lowest reading in more than a year. Policymakers left rates unchanged and said they want several more months of data before committing to any cuts. Markets had hoped for a clearer signal. The next reading is what decides whether the first cut arrives this year.","youtubeTitle":"Core inflation cools to 2.4%, rates left on hold","imageQueries":["supermarket shelves shopper","currency banknotes closeup","stock chart screen"],"entities":[],"quiz":[{"q":"What figure did core inflation reach?","opts":["Three point one percent","Two point four percent","One point eight percent","Four point two percent"],"correct":1},{"q":"What did policymakers do with rates?","opts":["Held them","Cut them","Raised them","Suspended the meeting"],"correct":0},{"q":"What do they say they need first?","opts":["A new mandate","Several more months of data","A government request","Lower unemployment"],"correct":1}]}
+{"script":"Core inflation has dropped to two point four percent. But rates aren't coming down yet. That is the lowest reading in more than a year. Even so, policymakers left rates exactly where they were. They say they want several more months of data before committing to any cuts. So the wait for a first cut goes on.","keyFact":"Core inflation 2.4%","youtubeTitle":"Core inflation cools to 2.4%, rates left on hold","imageQueries":["supermarket shelves shopper","currency banknotes closeup","stock chart screen"],"entities":[],"quiz":[{"q":"What figure did core inflation reach?","opts":["Three point one percent","Two point four percent","One point eight percent","Four point two percent"],"correct":1},{"q":"What did policymakers do with rates?","opts":["Held them","Cut them","Raised them","Suspended the meeting"],"correct":0},{"q":"What do they say they need first?","opts":["A new mandate","Several more months of data","A government request","Lower unemployment"],"correct":1}]}
 
 Example — Headline: "Jannik Sinner withdraws from US Open with knee injury"
 Summary: "The world number two pulled out hours before his second-round
 match. His team said scans showed no structural damage."
 Note the player comes before the tournament in entities, because a photo
 of him is more use than a photo of a stadium:
-{"script":"Jannik Sinner has withdrawn from the US Open. The world number two pulled out just hours before his second-round match, citing a knee injury. His team says scans showed no structural damage. It is the second withdrawal of his season. Whether he returns before the end of the year is now the open question.","youtubeTitle":"Jannik Sinner withdraws from US Open with knee injury","imageQueries":["tennis racket court","athlete knee strapping","empty stadium seats"],"entities":["Jannik Sinner","US Open (tennis)","Arthur Ashe Stadium"],"quiz":[{"q":"Why did he withdraw?","opts":["A knee injury","A wrist injury","Illness","A scheduling clash"],"correct":0},{"q":"What did the scans show?","opts":["A fracture","Ligament damage","No structural damage","Nothing conclusive"],"correct":2},{"q":"When did he pull out?","opts":["Hours before his second-round match","After losing the first set","Before the tournament began","During the final"],"correct":0}]}
+{"script":"Jannik Sinner has quit the US Open hours before his match. But his team says it isn't as bad as it looks. The world number two pulled out of his second-round match with a knee injury. The reason for calm: his team says scans showed no structural damage.","keyFact":"Sinner out of US Open","youtubeTitle":"Jannik Sinner withdraws from US Open with knee injury","imageQueries":["tennis racket court","athlete knee strapping","empty stadium seats"],"entities":["Jannik Sinner","US Open (tennis)","Arthur Ashe Stadium"],"quiz":[{"q":"Why did he withdraw?","opts":["A knee injury","A wrist injury","Illness","A scheduling clash"],"correct":0},{"q":"What did the scans show?","opts":["A fracture","Ligament damage","No structural damage","Nothing conclusive"],"correct":2},{"q":"When did he pull out?","opts":["Hours before his second-round match","After losing the first set","Before the tournament began","During the final"],"correct":0}]}
 
 Example — a thin story where the source material runs out. Headline:
 "Kanter Freedom is not WNBA-eligible" with no usable Summary. The
 correct response is a SHORT script, not padding:
-{"script":"Enes Kanter Freedom is not WNBA-eligible. The former NBA centre will not play in the league, and the question of an arena ban remains undecided.","youtubeTitle":"Enes Kanter Freedom ruled not WNBA-eligible","imageQueries":["empty basketball arena","basketball hoop closeup","sports press conference"],"entities":["Enes Kanter Freedom","WNBA"],"quiz":[{"q":"Which league did he previously play in?","opts":["The EuroLeague","The NBA","The G League","The NCAA"],"correct":1},{"q":"What position did he play?","opts":["Point guard","Shooting guard","Small forward","Centre"],"correct":3},{"q":"What remains undecided?","opts":["His salary","His retirement date","An arena ban","A trade"],"correct":2}]}`;
+{"script":"Enes Kanter Freedom is not WNBA-eligible. But one question is still open. The former NBA centre will not play in the league, and whether he faces an arena ban remains undecided.","keyFact":"Kanter Freedom not WNBA-eligible","youtubeTitle":"Enes Kanter Freedom ruled not WNBA-eligible","imageQueries":["empty basketball arena","basketball hoop closeup","sports press conference"],"entities":["Enes Kanter Freedom","WNBA"],"quiz":[{"q":"Which league did he previously play in?","opts":["The EuroLeague","The NBA","The G League","The NCAA"],"correct":1},{"q":"What position did he play?","opts":["Point guard","Shooting guard","Small forward","Centre"],"correct":3},{"q":"What remains undecided?","opts":["His salary","His retirement date","An arena ban","A trade"],"correct":2}]}`;
 
 /* Models put the right answer at index 0 far too often. Shuffle the four
    options (Fisher-Yates) and move `correct` to wherever the right one
@@ -327,7 +367,27 @@ function parseScriptResponse(raw) {
         .slice(0, 3)
     : [];
 
-  return { script: parsed.script.trim(), youtubeTitle: cleanYoutubeTitle(parsed.youtubeTitle), imageQueries: queries, entities, quiz };
+  return { script: parsed.script.trim(), keyFact: cleanKeyFact(parsed.keyFact), youtubeTitle: cleanYoutubeTitle(parsed.youtubeTitle), imageQueries: queries, entities, quiz };
+}
+
+/* keyFact goes on the opening text card in generate-video.js, big, for
+   about two seconds, so it must be short. Anything over 8 words or 48
+   characters is dropped (null) and the video falls back to the YouTube
+   title or the first sentence. */
+function cleanKeyFact(raw) {
+  if (typeof raw !== "string") return null;
+  const t = raw
+    .replace(/[\p{Extended_Pictographic}\u200d\ufe0f]/gu, "")
+    .replace(/[<>"“”]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/[.\s]+$/, "");
+  const words = t.split(" ").filter(Boolean).length;
+  if (t.length < 4 || t.length > 48 || words > 8) {
+    if (t) console.warn("[generate-audio] keyFact rejected:", t.slice(0, 90));
+    return null;
+  }
+  return t;
 }
 
 /* The prompt asks for <= 60 chars, no emoji/hashtags/quotes, but models
@@ -360,7 +420,7 @@ function cleanYoutubeTitle(raw) {
    the prompt, not the parser. */
 const WEAK_OPENERS = [
   /^in a (major|stunning|dramatic|significant)/i,
-  /^(today|this week|this morning|recently)\b/i,
+  /^(today|this week|this morning|recently|breaking|your news)\b/i,
   /^(sources say|reports suggest|it has been announced)/i,
   /^here'?s (what|why|how)/i,
   /^did you know/i,
@@ -378,6 +438,9 @@ function checkHook(script) {
   } else {
     console.log("[generate-audio] hook (" + words + "w):", firstSentence);
   }
+  // Sentence two is the reason to keep watching (catch or stakes).
+  const second = (script.split(/(?<=[.!?])\s/)[1] || "").trim();
+  if (second) console.log("[generate-audio] keep-watching line:", second);
 }
 
 /* Script length is the number to watch after this change. It is logged
@@ -474,6 +537,7 @@ async function generateScript(headline, category, apiKey, description) {
   }
   // Not a warning — plenty of stories genuinely have no named subject,
   // and forcing entities onto those is the failure mode to watch for.
+  console.log("[generate-audio] keyFact:", parsed.keyFact || "(none — video falls back to the YouTube title)");
   console.log("[generate-audio] youtubeTitle:", parsed.youtubeTitle || "(none — upload falls back to headline)");
   console.log(
     "[generate-audio] entities:",
@@ -606,6 +670,7 @@ export default async function handler(req, res) {
     let entities = [];
     let quiz = [];
     let youtubeTitle = null;
+    let keyFact = null;
     // Only meaningful when we generated the script ourselves — a supplied
     // script came from the test harness and belongs to no prompt version.
     let promptVersion = null;
@@ -617,6 +682,7 @@ export default async function handler(req, res) {
       entities = generated.entities;
       quiz = generated.quiz;
       youtubeTitle = generated.youtubeTitle;
+      keyFact = generated.keyFact;
       promptVersion = SCRIPT_PROMPT_VERSION;
     }
 
@@ -628,13 +694,14 @@ export default async function handler(req, res) {
     await updateWithOptional(supabase, "video_jobs", job.id, {
       script,
       youtube_title: youtubeTitle,
+      key_fact: keyFact,
       image_queries: imageQueries.length ? imageQueries : null,
       entities: entities.length ? entities : null,
       quiz: quiz.length ? quiz : null,
       script_prompt_version: promptVersion,
       status: "generating_audio",
       updated_at: new Date().toISOString(),
-    }, ["youtube_title"]);
+    }, ["youtube_title", "key_fact"]);
 
     // 2) Fish Audio TTS — returns raw MP3 bytes in the response body.
     const ttsRes = await fetch("https://api.fish.audio/v1/tts", {
@@ -680,7 +747,7 @@ export default async function handler(req, res) {
       .update({ status: "audio_ready", audio_url: audioUrl, updated_at: new Date().toISOString() })
       .eq("id", job.id);
 
-    res.status(200).json({ jobId: job.id, audioUrl, script, youtubeTitle, imageQueries, entities, quiz, scriptPromptVersion: promptVersion });
+    res.status(200).json({ jobId: job.id, audioUrl, script, keyFact, youtubeTitle, imageQueries, entities, quiz, scriptPromptVersion: promptVersion });
   } catch (e) {
     console.error("[generate-audio] failed:", e);
     await supabase
