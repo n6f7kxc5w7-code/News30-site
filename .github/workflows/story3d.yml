@@ -1,0 +1,18 @@
+name: 3D story prototype
+on:
+  push:
+    branches: [claude/gracious-dijkstra-ead7df]
+    paths: [".github/workflows/story3d.yml", "scripts/story3d/**"]
+permissions:
+  contents: read
+jobs:
+  find:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm install @supabase/supabase-js --no-save --silent
+      - env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: node scripts/story3d/find-stories.mjs
