@@ -1,18 +1,125 @@
+# .github/workflows/story3d.yml
+#
+# PROTOTYPE, never scheduled: the 3D "story behind the headline" Short
+# (template: sprint → hamstring injury). See scripts/story3d/.
+#
+#   prepare   checks the story, makes the narration, fixes the timing
+#   render    Blender (the bpy Python module, headless, Cycles on CPU),
+#             split over 12 runners that each draw every 12th frame
+#   assemble  captions, cards, music, encode; uploads to YouTube only
+#             when asked, as a PRIVATE draft with no publish date
+#
+# To redo only the last step, pass frames_from = the id of an earlier run.
+
 name: 3D story prototype
+
 on:
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: "Upload as a private YouTube draft (1600 quota units)"
+        type: boolean
+        default: false
+      frames_from:
+        description: "Reuse narration and frames from this run id"
+        type: string
+        default: ""
+  # Branch-only trigger while this is a prototype.
   push:
     branches: [claude/gracious-dijkstra-ead7df]
-    paths: [".github/workflows/story3d.yml", "scripts/story3d/**"]
+    paths: [".github/workflows/story3d.yml"]
+
 permissions:
   contents: read
+  actions: read
+
+env:
+  UPLOAD: ${{ inputs.upload || 'false' }}
+  FRAMES_FROM: ${{ inputs.frames_from || '' }}
+
 jobs:
-  find:
+  prepare:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
+    outputs:
+      source: ${{ steps.plan.outputs.source }}
+      render: ${{ steps.plan.outputs.render }}
+      upload: ${{ steps.plan.outputs.upload }}
     steps:
+      - id: plan
+        run: |
+          echo "source=${FRAMES_FROM:-$GITHUB_RUN_ID}" >> "$GITHUB_OUTPUT"
+          echo "render=$([ -z "$FRAMES_FROM" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          echo "upload=$UPLOAD" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
-      - run: npm install @supabase/supabase-js --no-save --silent
-      - env:
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - if: steps.plan.outputs.render == 'true'
+        run: npm install @supabase/supabase-js ffmpeg-static --no-save
+      - if: steps.plan.outputs.render == 'true'
+        env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-        run: node scripts/story3d/find-stories.mjs
+          FISH_API_KEY: ${{ secrets.FISH_API_KEY }}
+          FISH_VOICE_ID: ${{ secrets.FISH_VOICE_ID }}
+        run: node scripts/story3d/prepare.mjs prep
+      - if: steps.plan.outputs.render == 'true'
+        uses: actions/upload-artifact@v4
+        with: { name: prep, path: prep, retention-days: 7, if-no-files-found: error }
+
+  render:
+    needs: prepare
+    if: needs.prepare.outputs.render == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - name: Install Blender (bpy)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libgl1 libegl1 libxkbcommon0 libsm6 libice6 libxi6 libxxf86vm1 libxfixes3 libxrender1 >/dev/null
+          pip install -q bpy==5.3.1 numpy
+      - uses: actions/download-artifact@v4
+        with: { name: prep, path: prep }
+      - run: python scripts/story3d/render.py prep/timeline.json frames ${{ matrix.part }} 99999 12
+      - uses: actions/upload-artifact@v4
+        with: { name: "frames-${{ matrix.part }}", path: frames, retention-days: 7, if-no-files-found: error }
+
+  assemble:
+    needs: [prepare, render]
+    if: ${{ !cancelled() && needs.prepare.result == 'success' && (needs.render.result == 'success' || needs.prepare.outputs.render == 'false') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    concurrency: { group: youtube-upload, cancel-in-progress: false }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - run: |
+          npm install @supabase/supabase-js ffmpeg-static playwright@1.63.0 --no-save
+          npx playwright install --with-deps chromium
+      - uses: actions/download-artifact@v4
+        with: { name: prep, path: prep, run-id: "${{ needs.prepare.outputs.source }}", github-token: "${{ github.token }}" }
+      - uses: actions/download-artifact@v4
+        with: { pattern: "frames-*", path: frames, merge-multiple: true, run-id: "${{ needs.prepare.outputs.source }}", github-token: "${{ github.token }}" }
+      - run: node scripts/story3d/assemble.mjs prep frames story3d.mp4
+      - uses: actions/upload-artifact@v4
+        with: { name: story3d-video, path: story3d.mp4, retention-days: 14, if-no-files-found: error }
+      - name: Contact sheet in the log (base64 JPEG, for review without a download)
+        run: |
+          FF=$(node -p "require('ffmpeg-static')")
+          "$FF" -loglevel error -i story3d.mp4 -vf "fps=1,scale=200:-1,tile=9x4" -frames:v 1 -q:v 6 sheet.jpg
+          echo "SHEET-BEGIN"; base64 -w 3000 sheet.jpg; echo "SHEET-END"
+          "$FF" -hide_banner -i story3d.mp4 -af volumedetect -vn -f null - 2>&1 | grep -E "mean_volume|max_volume|Stream|Duration"
+      - name: Upload as a private draft
+        if: needs.prepare.outputs.upload == 'true'
+        env:
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+        run: node scripts/story3d/upload.mjs prep story3d.mp4
