@@ -6,7 +6,8 @@
 // today's news again, not just the model's training data. DeepSeek is
 // used only when Gemini errors (and DEEPSEEK_API_KEY is set). Needs
 // GEMINI_API_KEY in Vercel (no VITE_ prefix). See api/_gemini.js.
-// The X-AI-Model response header names the model that answered.
+// Response headers: X-AI-Model names the model that answered, and
+// X-AI-Fallback says why when it wasn't Gemini.
 //
 // ── History (kept for context) ──
 //
@@ -41,7 +42,7 @@
 //   → { text: "..." } on success, { error: "..." } on failure.
 
 import { enforceRateLimit } from "./_rate-limit.js";
-import { geminiGenerate, geminiConfigured } from "./_gemini.js";
+import { geminiGenerate, geminiConfigured, geminiFailureReason } from "./_gemini.js";
 
 const DEFAULT_MODEL = "deepseek-chat";
 const ENDPOINT = "https://api.deepseek.com/chat/completions";
@@ -137,6 +138,7 @@ export default async function handler(req, res) {
       return;
     } catch (e) {
       console.error("[ask-ai] Gemini failed:", String(e.message || e).slice(0, 200));
+      res.setHeader("X-AI-Fallback", geminiFailureReason(e));
       if (!apiKey) {
         res.status(502).json({ error: "AI request failed" });
         return;
@@ -144,6 +146,7 @@ export default async function handler(req, res) {
     }
   }
 
+  if (!geminiConfigured()) res.setHeader("X-AI-Fallback", "no-key");
   const useModel = ALLOWED_MODELS.includes(model) ? model : DEFAULT_MODEL;
 
   try {

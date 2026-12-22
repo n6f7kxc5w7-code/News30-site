@@ -38,6 +38,28 @@ const SAFETY = [
 
 const RETRYABLE = new Set([404, 408, 429, 500, 502, 503, 504]);
 
+/* Why Gemini failed, as a short code that is safe to show publicly (no
+   message text: Google's can name the project). Callers put it in their
+   response so a silent switch to DeepSeek can be diagnosed from outside:
+     no-key · timeout · empty · network
+     429-credits (prepaid balance used up) · 429-free-tier (the key's
+     project isn't on the paid tier) · 403-PERMISSION_DENIED · … */
+function reasonFor(status, error) {
+  const text = JSON.stringify(error || {});
+  if (status === 429 && /prepa(y|id)|credit/i.test(text)) return "429-credits";
+  if (status === 429 && /free_?tier/i.test(text)) return "429-free-tier";
+  if (/API_KEY_INVALID|api key not valid/i.test(text)) return status + "-invalid-key";
+  if (/API_KEY_[A-Z_]*BLOCKED/.test(text)) return status + "-key-restricted";
+  if (/suspended/i.test(text)) return status + "-suspended";
+  return status + "-" + String((error && error.status) || "error").replace(/[^A-Z_a-z]/g, "").slice(0, 40);
+}
+
+const failure = (message, reason) => Object.assign(new Error(message), { reason });
+
+export function geminiFailureReason(e) {
+  return (e && e.reason) || "network";
+}
+
 export function geminiConfigured() {
   return !!process.env.GEMINI_API_KEY;
 }
@@ -58,7 +80,7 @@ export function geminiConfigured() {
 export async function geminiGenerate({ system, contents, json = false, search = false, maxTokens = 4096, timeoutMs = 25000, totalMs = 45000 }) {
   const deadline = Date.now() + totalMs;
   const key = process.env.GEMINI_API_KEY;
-  if (!key) throw new Error("GEMINI_API_KEY not set");
+  if (!key) throw failure("GEMINI_API_KEY not set", "no-key");
 
   const body = {
     contents: contents.map((m) => ({
@@ -77,7 +99,7 @@ export async function geminiGenerate({ system, contents, json = false, search = 
     let attemptBody = body;
     for (let attempt = 0; attempt < 2; attempt++) {
       const left = deadline - Date.now();
-      if (left < 3000) throw lastErr || new Error("Gemini: out of time");
+      if (left < 3000) throw lastErr || failure("Gemini: out of time", "timeout");
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), Math.min(timeoutMs, left));
       try {
@@ -97,7 +119,7 @@ export async function geminiGenerate({ system, contents, json = false, search = 
             attemptBody = rest;
             continue;
           }
-          lastErr = new Error("Gemini " + model + " " + r.status + ": " + msg.slice(0, 160));
+          lastErr = failure("Gemini " + model + " " + r.status + ": " + msg.slice(0, 160), reasonFor(r.status, data.error));
           console.error("[gemini]", lastErr.message);
           if (RETRYABLE.has(r.status)) break; // next model
           throw lastErr;                       // 400/401/403: config problem, stop
@@ -112,14 +134,14 @@ export async function geminiGenerate({ system, contents, json = false, search = 
 
         if (!text) {
           const why = (data.promptFeedback && data.promptFeedback.blockReason) || (cand && cand.finishReason) || "empty";
-          lastErr = new Error("Gemini " + model + " returned no text (" + why + ")");
+          lastErr = failure("Gemini " + model + " returned no text (" + why + ")", "empty");
           console.error("[gemini]", lastErr.message);
           break; // next model
         }
         return { text, model };
       } catch (e) {
         if (e && e.name === "AbortError") {
-          lastErr = new Error("Gemini " + model + " timed out");
+          lastErr = failure("Gemini " + model + " timed out", "timeout");
           console.error("[gemini]", lastErr.message);
           break; // next model
         }

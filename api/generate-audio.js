@@ -65,7 +65,7 @@
 
 import { createClient } from "@supabase/supabase-js";
 import { enforceRateLimit } from "./_rate-limit.js";
-import { geminiGenerate, geminiConfigured } from "./_gemini.js";
+import { geminiGenerate, geminiConfigured, geminiFailureReason } from "./_gemini.js";
 import { updateWithOptional } from "./_optional-columns.js";
 
 const DEEPSEEK_MODEL = "deepseek-chat";
@@ -465,6 +465,7 @@ function checkLength(script, hadDescription) {
    queries and quiz come out in the same shape. Returns which model wrote
    it, so the worker's log shows whether Gemini is really being used. */
 async function callScriptModel(prompt, deepseekKey) {
+  let fallback = "no-key";
   if (geminiConfigured()) {
     try {
       const { text, model } = await geminiGenerate({
@@ -478,6 +479,7 @@ async function callScriptModel(prompt, deepseekKey) {
       return { text, model };
     } catch (e) {
       console.error("[generate-audio] Gemini failed:", String(e.message || e).slice(0, 200));
+      fallback = geminiFailureReason(e);
       if (!deepseekKey) throw new Error("Script generation failed (Gemini)");
     }
   }
@@ -505,7 +507,7 @@ async function callScriptModel(prompt, deepseekKey) {
   }
   console.log("[generate-audio] script by DeepSeek (backup)");
   const text = (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content || "").trim();
-  return { text, model: DEEPSEEK_MODEL };
+  return { text, model: DEEPSEEK_MODEL + " (gemini: " + fallback + ")" };
 }
 
 async function generateScript(headline, category, apiKey, description) {
