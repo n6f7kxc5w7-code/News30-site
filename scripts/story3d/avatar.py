@@ -15,6 +15,19 @@ import gzip, json, motion
 D = json.load(gzip.open(os.path.join(scene.HERE, "assets/mannequin.json.gz")))
 ph = [f["phase"] for f in motion.build(D["bones"], D["sole"], tl["shots"], 30)[:28]]
 sc.frame_set(min(range(4, 28), key=lambda i: abs((ph[i] - .45 + .25) % .5 - .25)))
+# Up close the neck joint shows, so melt neck and body into one surface
+# (still image only: in the videos it is a few pixels wide).
+dg = bpy.context.evaluated_depsgraph_get(); grey = bpy.data.materials["grey"]; vs, fs = [], []
+for n in ("body", "neck"):
+    o = bpy.data.objects[n]; me = o.evaluated_get(dg).to_mesh(); k = len(vs)
+    vs += [o.matrix_world @ v.co for v in me.vertices]; fs += [[i + k for i in q.vertices] for q in me.polygons]; o.hide_render = True
+one = scene.mesh_obj("bust", vs, fs, [grey]); bpy.context.view_layer.objects.active = one; one.select_set(True)
+cz = max(v[2] for v in vs)   # keep only the bust, so the voxels can be fine
+import bmesh
+bm = bmesh.new(); bm.from_mesh(one.data); bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, cz - .48), plane_no=(0, 0, -1), clear_outer=True)
+bmesh.ops.holes_fill(bm, edges=[e for e in bm.edges if e.is_boundary], sides=0); bm.to_mesh(one.data); bm.free()
+r_ = one.modifiers.new("r", "REMESH"); r_.mode = "VOXEL"; r_.voxel_size = .0035; r_.use_smooth_shade = True
+s_ = one.modifiers.new("s", "SMOOTH"); s_.factor = .5; s_.iterations = 45
 head = next(o for o in bpy.data.objects if o.name == "head").evaluated_get(bpy.context.evaluated_depsgraph_get())
 c = head.matrix_world @ (sum((Vector(v) for v in head.bound_box), Vector()) / 8)
 cam = sc.camera; cam.animation_data_clear(); cam.data.animation_data_clear(); cam.data.dof.animation_data_clear() if hasattr(cam.data.dof, "animation_data_clear") else None
