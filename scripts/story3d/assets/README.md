@@ -10,9 +10,9 @@ The face, jaw and neck are removed and replaced by plain shapes in
 `../scene.py`. The figure is not based on any real person. All movement is
 hand-written in `../motion.py`: no motion-capture or Mixamo data.
 
-# the-runner-avatar.png
+# the-runner-avatar.jpg
 
 Channel avatar, rendered by `../avatar.py` from the same model as the
-videos. The Runner's striped wavy hair is defined once, in `../runner.py`,
+videos. The Runner's striped hair is defined once, in `../runner.py`,
 modelled from scratch in code. Change it there and nowhere else, then
 re-render the avatar so it keeps matching the videos.
