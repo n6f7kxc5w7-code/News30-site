@@ -10,6 +10,7 @@ import numpy as np
 import bpy
 from mathutils import Matrix, Vector
 import motion as M
+import runner
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 XR = "xray"  # driven custom property on the scene: 0 solid … 1 x-ray
@@ -136,6 +137,8 @@ def build(tl):
             b = 2 * math.pi * j / 48; hv.append((hx + rx_ * 1.0 * k * math.sin(a) * math.cos(b), hy + .012 * (1 - k) * -10 * .3 + ry_ * .92 * k * math.sin(a) * math.sin(b), hz - rz_ * .98 * math.cos(a)))
     hf = [(i * 48 + j, i * 48 + (j + 1) % 48, (i + 1) * 48 + (j + 1) % 48, (i + 1) * 48 + j) for i in range(32) for j in range(48)]
     objs.append(mesh_obj("head", hv, hf, [grey]))
+    gv, gf, gc = runner.hair(*D["head"])   # the signature hair, the same in every video
+    objs.append(mesh_obj("hair", gv, gf, [body_material("hair%d" % i, col, .46) for i, col in enumerate(runner.COLORS)], gc))
     nb_, hd_ = np.array(D["bones"]["neck01"]["head"]), np.array(D["bones"]["head"]["head"])   # plain neck post
     nv, nf, _ = tube([(0, -.026, .610), (0, -.030, .66), (0, -.034, .70), (0, -.038, .74), (0, -.046, .785)], [.052, .060, .0560, .054, .050]); objs.append(mesh_obj("neck", nv, nf, [grey])); nm = D["weights"]["names"]
     neck_w = [[[nm.index("head"), k], [nm.index("neck01"), 1 - k]] for k in (smooth01((v[2] - nb_[2]) / (hd_[2] - nb_[2])) for v in nv)]
@@ -149,7 +152,7 @@ def build(tl):
         e = ad.edit_bones.new(n); e.head = b["head"]; e.tail = Vector(b["head"]) + Vector((0, 0, .05))  # axis-aligned: pose = plain rotation
     bpy.ops.object.mode_set(mode="OBJECT")
     hb = D["weights"]["names"].index("head")
-    for o, wl in zip(objs, (D["weights"]["body"], D["weights"]["shorts"], [[[hb, 1]]] * len(hv), neck_w, *shoe_w)):
+    for o, wl in zip(objs, (D["weights"]["body"], D["weights"]["shorts"], [[[hb, 1]]] * len(hv), [[[hb, 1]]] * len(gv), neck_w, *shoe_w)):
         gs = [o.vertex_groups.new(name=n) for n in D["weights"]["names"]]
         for i, lst in enumerate(wl):
             for j, w in lst: gs[j].add([i], w, "REPLACE")

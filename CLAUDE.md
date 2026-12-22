@@ -27,6 +27,10 @@
 - **The switch:** while `GEMINI_API_KEY` or `PEXELS_API_KEY` is missing in GitHub, `process.yml` falls back to the old Vercel worker (`api/cron/process.js`) with a warning on the run. Once Actions rendering is proven, that endpoint and the HTTP handlers in `api/generate-*.js` can be deleted.
 - Kill switches: repo variable `PIPELINE_ENABLED=false` stops the Actions worker; the Vercel env var of the same name stops ingest and the Vercel endpoints.
 
+### 3D story prototype
+
+`story3d.yml` (manual only, never scheduled) → `scripts/story3d/`: narration, Blender (`bpy`, Cycles on CPU, 12 parallel runners), captions, private YouTube draft on request. The character, "The Runner", must look the same everywhere: smooth grey mannequin, no facial features, no real kits, and the striped wavy hair from `scripts/story3d/runner.py` (our own design; never use or imitate Roblox's hair, avatar body, logo or name). Never model a real person.
+
 ## AI models
 
 Gemini first (paid tier, prepaid credits), DeepSeek only when Gemini errors, for both scripts and Ask AI. Shared caller: `api/_gemini.js`. To check which one answered: `script by …` in the render log, or the `X-AI-Model` response header on `/api/ask-ai`. When it is DeepSeek, `X-AI-Fallback` (or the `gemini: …` note in the log) says why, e.g. `no-key`, `429-credits`, `429-free-tier`; the codes are in `api/_gemini.js`.
