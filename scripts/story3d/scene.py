@@ -42,6 +42,13 @@ def body_material(name, color, rough):
     mx = add(nt, "ShaderNodeMixShader", {0: x, 1: solid.outputs[0], 2: ghost.outputs[0]})
     add(nt, "ShaderNodeOutputMaterial", {"Surface": mx.outputs[0]}); return m
 
+def hair_material():
+    m = body_material("hair", (.2, .1, .03), .42); nt = m.node_tree; ramp = add(nt, "ShaderNodeValToRGB", {0: add(nt, "ShaderNodeAttribute", attribute_name="tone").outputs["Fac"]})
+    el = ramp.color_ramp.elements
+    while len(el) < len(runner.STRIPES): el.new(.5)
+    for e, (p, col) in zip(el, runner.STRIPES): e.position = p; e.color = (*col, 1)
+    nt.links.new(ramp.outputs[0], next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED").inputs["Base Color"]); return m
+
 def inner_material(name, color, strength, fibres=False, pulse=False):
     """Muscle and bone: invisible until the x-ray turns on."""
     m = bpy.data.materials.new(name); nt = nodes(m)
@@ -137,8 +144,8 @@ def build(tl):
             b = 2 * math.pi * j / 48; hv.append((hx + rx_ * 1.0 * k * math.sin(a) * math.cos(b), hy + .012 * (1 - k) * -10 * .3 + ry_ * .92 * k * math.sin(a) * math.sin(b), hz - rz_ * .98 * math.cos(a)))
     hf = [(i * 48 + j, i * 48 + (j + 1) % 48, (i + 1) * 48 + (j + 1) % 48, (i + 1) * 48 + j) for i in range(32) for j in range(48)]
     objs.append(mesh_obj("head", hv, hf, [grey]))
-    gv, gf, gc = runner.hair(*D["head"])   # the signature hair, the same in every video
-    objs.append(mesh_obj("hair", gv, gf, [body_material("hair%d" % i, col, .46) for i, col in enumerate(runner.COLORS)], gc))
+    gv, gf, gt = runner.hair(*D["head"])   # the signature hair, the same in every video
+    objs.append(mesh_obj("hair", gv, gf, [hair_material()])); tone = objs[-1].data.attributes.new("tone", "FLOAT", "POINT"); tone.data.foreach_set("value", gt)
     nb_, hd_ = np.array(D["bones"]["neck01"]["head"]), np.array(D["bones"]["head"]["head"])   # plain neck post
     nv, nf, _ = tube([(0, -.026, .610), (0, -.030, .66), (0, -.034, .70), (0, -.038, .74), (0, -.046, .785)], [.052, .060, .0560, .054, .050]); objs.append(mesh_obj("neck", nv, nf, [grey])); nm = D["weights"]["names"]
     neck_w = [[[nm.index("head"), k], [nm.index("neck01"), 1 - k]] for k in (smooth01((v[2] - nb_[2]) / (hd_[2] - nb_[2])) for v in nv)]
