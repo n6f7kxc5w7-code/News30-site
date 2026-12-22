@@ -4,10 +4,9 @@
 //
 // Runs on a schedule (see .github/workflows/ingest.yml). Does NOT render
 // anything: it fetches headlines, works out which stories are actually
-// significant, writes the top three per category into published_stories
-// as `pending`, then kicks the worker. Selection is fast; rendering is
-// slow. Keeping them in separate functions is what makes the whole
-// thing fit inside Vercel's execution limit.
+// significant, and writes the top three per category into
+// published_stories as `pending`. Rendering happens on GitHub Actions
+// (.github/workflows/process.yml → scripts/render-queue.js).
 //
 // ─── HOW "BIG STORY" IS DECIDED, WITHOUT AI ──────────────────────
 // The instinct is to ask a model "is this important?" That is slow,
@@ -65,51 +64,29 @@ const MAX_DESCRIPTION = 600;
 
 /* ─── THE STORAGE BUDGET ────────────────────────────────────────────
 
-   Retention is not a taste question, it is arithmetic. The free tier is
-   1024 MB and the whole pipeline stops when it is exceeded, so:
+   Supabase Pro: 100 GB storage, 250 GB egress a month, spend cap ON (so
+   going over restricts the project instead of costing money).
 
-     1024 MB limit
-     - 100 MB deliberate safety margin
-     =  924 MB usable
+   Measured 22 Dec 2026 (files and rows in the live project):
 
-   Every rendered story leaves three files. Sizes as measured (Nov):
+     video      2.82 MB   kept RETENTION_DAYS (45)
+     narration  0.29 MB   kept RETENTION_DAYS (45)
+     thumbnail  0.13 MB   kept THUMB_RETENTION_DAYS (90) — they draw the
+                          feed cards, so a story whose video has expired
+                          still looks right
 
-     video      ~3.3  MB   kept RETENTION_DAYS (3)
-     narration  ~0.29 MB   kept RETENTION_DAYS (3)
-     thumbnail  ~0.14 MB   kept THUMB_RETENTION_DAYS (30) — they draw
-                           the feed cards, so a story whose video has
-                           expired still looks right
+   RENDER RATE. The ceiling is STORIES_PER_CATEGORY (3) x 3 categories x
+   6 ingest runs = 54 a day. GitHub delays its schedules, so the real
+   rate is lower: 28 a day over 14 days, 45 on the busiest day.
 
-   The sweep runs with each ingest, every 4 hours, so a file can outlive
-   its retention by up to 4h: video/narration effectively last ~3.17
-   days and thumbnails ~30.17.
+                              28/day     45/day     54/day
+     video + narration (45d)  3.8 GB     6.2 GB     7.4 GB
+     thumbnails (90d)         0.3 GB     0.5 GB     0.6 GB
+     steady state            ~4 GB      ~7 GB      ~8 GB    of 100 GB
 
-   RENDER RATE. STORIES_PER_CATEGORY (3) x 3 categories x 6 ingest runs
-   a day = 54 renders a day. At 2 per category the measured ~285 MB
-   (Nov) is well under what a full 36 a day would use (~560 MB), most
-   likely because each run re-picked stories it already had, which the
-   article_url upsert then silently dropped. The 48-hour near-duplicate
-   check now hands those slots to the next new story, so plan for the
-   full 54.
+   Storage fills over 45 days (thumbnails 90), then levels off.
 
-     video + narration  54/day x 3.17 days  x 3.59 MB = ~615 MB
-     thumbnails         54/day x 30.17 days x 0.14 MB = ~228 MB
-                                                        --------
-     peak, steady state                                 ~843 MB
-
-   That is inside the 924 MB usable with ~80 MB to spare (~180 MB under
-   the hard 1 GB limit). KEEP_NEWEST (45) costs nothing extra: 54 a day
-   means ~160 videos are inside the 3-day window at any time.
-
-   Thumbnails take ~30 days to reach their share, so total usage will
-   climb for about a month before it levels off. If the real number
-   heads past ~900 MB, the cheapest levers are THUMB_RETENTION_DAYS = 21
-   (saves ~70 MB) or RETENTION_DAYS = 2 (saves ~195 MB, but the site
-   then keeps two days of playable video instead of three).
-
-   IF ANY INPUT CHANGES, REDO THE SUM. More renders per day, bigger
-   files, or a different encoder setting all move it. The query to check
-   the real numbers:
+   IF ANY INPUT CHANGES, REDO THE SUM. The query to check:
 
      select split_part(name,'/',1) as folder, count(*) as files,
             round(avg((metadata->>'size')::bigint)/1048576.0, 2) as avg_mb,
@@ -117,18 +94,15 @@ const MAX_DESCRIPTION = 600;
      from storage.objects where bucket_id = 'media'
      group by 1 order by 4 desc;
 */
-const RETENTION_DAYS = 3;          // video + narration
-const THUMB_RETENTION_DAYS = 30;   // thumbnails — see above
+const RETENTION_DAYS = 45;         // video + narration
+const THUMB_RETENTION_DAYS = 90;   // thumbnails — see above
 
 const STORAGE_BUCKET = "media";
 
-// The newest N ready videos are NEVER deleted, however old they are.
-// Without this, a pipeline that stalls for three days (out of credits,
-// an API change) empties the site completely. With it, the site always
-// shows at least the last ~45 real videos while the pipeline is fixed.
-// Cost: at most ~45 × 3.6 MB ≈ 160 MB of the 1 GB, and normally zero
-// extra because at 54 renders a day the newest 45 are well inside the
-// 3-day window anyway.
+// The newest N ready videos are NEVER deleted, however old they are: if
+// the pipeline stalls for longer than RETENTION_DAYS, the site still has
+// its last ~45 videos. Normally costs nothing, since the newest 45 are a
+// day or two old.
 const KEEP_NEWEST = 45;
 
 // "https://x.supabase.co/storage/v1/object/public/media/video/a.mp4"
@@ -747,49 +721,9 @@ export default async function handler(req, res) {
       };
     }
 
-    // Kick the worker. This is still fire-and-forget in spirit — we do
-    // NOT wait for the actual render, which can take up to process.js's
-    // own 60s limit. But the original version used a bare
-    // `.catch(() => {})` with no await at all, which meant a failed
-    // trigger — network blip, DNS hiccup — left nine stories sitting at
-    // `pending` with zero visibility into why. That happened once
-    // already during testing and took a manual Supabase check to catch.
-    //
-    // The fix: wait just long enough (5s) to confirm the request was
-    // ACCEPTED, then stop waiting regardless of whether the render has
-    // finished. AbortController cancels our own wait, not the render
-    // itself — process.js keeps running server-side either way, this
-    // only affects how long ingest.js hangs around to check.
-    const base = "https://" + (req.headers.host || "news30.live");
-    const kickController = new AbortController();
-    const kickTimeout = setTimeout(() => kickController.abort(), 5000);
-
-    try {
-      const kickRes = await fetch(base + "/api/cron/process", {
-        method: "POST",
-        headers: { Authorization: "Bearer " + secret },
-        signal: kickController.signal,
-      });
-      clearTimeout(kickTimeout);
-      if (!kickRes.ok) {
-        console.error("[ingest] worker trigger rejected:", kickRes.status);
-      } else {
-        console.log("[ingest] worker trigger accepted");
-      }
-    } catch (kickErr) {
-      clearTimeout(kickTimeout);
-      if (kickErr.name === "AbortError") {
-        // Expected on a normal run: the render is still in progress
-        // after 5s, which is fine — this just means we stopped
-        // watching, not that anything failed.
-        console.log("[ingest] worker trigger sent, still rendering after 5s (normal)");
-      } else {
-        // A genuine failure to even reach the endpoint — this is the
-        // case the old bare .catch(() => {}) was hiding.
-        console.error("[ingest] worker trigger failed to send:", kickErr);
-      }
-    }
-
+    // Nothing is rendered or kicked from here: rows are queued as
+    // `pending`, and .github/workflows/process.yml starts as soon as the
+    // ingest workflow finishes (and every 15 minutes besides).
     res.status(200).json({ ok: true, summary });
   } catch (e) {
     console.error("[ingest] failed:", e);

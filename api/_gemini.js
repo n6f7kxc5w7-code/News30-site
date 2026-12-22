@@ -1,17 +1,21 @@
 // /api/_gemini.js
 // Shared Gemini caller for generate-audio.js (scripts) and ask-ai.js.
 // The leading underscore means Vercel does NOT turn this into its own
-// endpoint (and it doesn't count towards Hobby's function limit).
+// endpoint.
+//
+// Runs on the paid tier with PREPAID credits: when they run out, calls
+// fail with 429 and callers fall back to DeepSeek until it's topped up.
 //
 // Setup in Vercel → Settings → Environment Variables:
+// (and as a GitHub Actions secret, for scripts/render-queue.js):
 //   GEMINI_API_KEY = key from aistudio.google.com → "Get API key"
 //                    (NO "VITE_" prefix — that ships it to the browser,
 //                    which is exactly what got the old key suspended)
 //   GEMINI_MODEL   = optional. Leave unset to use Google's "latest Flash"
 //                    alias, which moves to new versions by itself.
 //
-// WHY A MODEL CHAIN: Google renames and retires model IDs often, and the
-// free tier has per-model daily caps. Each call tries the models below in
+// WHY A MODEL CHAIN: Google renames and retires model IDs often, and
+// every tier has per-model rate limits. Each call tries the models below in
 // order and moves on when one is missing (404), rate-limited (429) or
 // overloaded (5xx), so one retired name or one exhausted quota never
 // stops the pipeline on its own.

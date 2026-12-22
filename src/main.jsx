@@ -19,7 +19,7 @@ if (!legacy) initConsent();
 if (legacy) {
   window.location.replace("/story/" + legacy[1].toLowerCase());
 } else if (rootEl.dataset.story && rootEl.dataset.video === "0") {
-  /* Story whose video has been deleted (videos expire after 3 days): the
+  /* Story whose video has been deleted (videos expire after 45 days): the
      server-rendered article + transcript IS the page, so don't mount the
      video feed over it. Page-view analytics still run, and the visit is
      logged so these pages' bounce rate can be measured. */

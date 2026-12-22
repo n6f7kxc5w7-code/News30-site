@@ -39,10 +39,12 @@ Every third-party call that requires a secret goes through a Vercel serverless f
 ```
 browser  →  /api/ask-ai          →  Gemini
          →  /api/news            →  NewsAPI
-         →  /api/generate-audio  →  Gemini (script) + Fish Audio (TTS)
-         →  /api/generate-video  →  Pexels + FFmpeg
-         →  /api/job-status      →  Supabase
+
+GitHub Actions  →  scripts/render-queue.js  →  Gemini (script) + Fish Audio (TTS)
+                                            →  Pexels/Wikimedia + FFmpeg → Supabase
 ```
+
+Rendering does not run on Vercel. See `CLAUDE.md` for what runs where, plan limits, and the secrets the render worker needs.
 
 ### Environment variables
 
@@ -56,7 +58,7 @@ browser  →  /api/ask-ai          →  Gemini
 | `FISH_VOICE_ID` | `generate-audio.js` | Which voice to use |
 | `PEXELS_API_KEY` | `generate-video.js` | Stock imagery |
 | `SUPABASE_SERVICE_ROLE_KEY` | all pipeline functions | Backend DB/storage writes — **full access, never expose** |
-| `PIPELINE_ENABLED` | `generate-audio.js`, `generate-video.js` | Kill switch. Set to `false` to halt all rendering instantly with no redeploy |
+| `PIPELINE_ENABLED` | `generate-audio.js`, `generate-video.js` | Kill switch for ingest and the Vercel endpoints. The render worker reads the GitHub repo variable of the same name |
 | `GOOGLE_SITE_VERIFICATION` | `seo.js` | Optional. The `content` value of Google Search Console's HTML-tag verification; output as `<meta name="google-site-verification">` on the home page |
 | `SITE_URL` | `seo.js` | Optional. Canonical origin for canonical/OG URLs and the sitemap. Defaults to `https://www.news30.live` |
 
@@ -138,7 +140,7 @@ alter table published_stories
 
 Story pages live at `/story/<slug>-<uuid>`. `vercel.json` rewrites `/`, `/story/*`, `/geopolitics`, `/finance`, `/sports` and `/sitemap.xml` to the single function `api/seo.js`, which returns the built app shell with a per-page `<head>` (title, description, canonical, Open Graph/Twitter, JSON-LD) and the page's text as real HTML inside `#root`, which React replaces on mount. Vercel serves static files before rewrites, so the build renames `dist/index.html` to `dist/app.html`; the function fetches that file as its template. Keep the `<!-- seo:start -->` / `<!-- seo:end -->` markers in `index.html`.
 
-- `NewsArticle` JSON-LD always; `VideoObject` only while `video_url` is set (the cleanup cron nulls it after 3 days). Story pages stay up afterwards, and `main.jsx` leaves the server-rendered transcript in place instead of mounting the feed.
+- `NewsArticle` JSON-LD always; `VideoObject` only while `video_url` is set (the cleanup cron nulls it after 45 days). Story pages stay up afterwards, and `main.jsx` leaves the server-rendered transcript in place instead of mounting the feed.
 - Stories with a script under 40 words are `noindex` and left out of the sitemap.
 - Old `#/story/pub-<uuid>` links redirect client-side to `/story/<uuid>`, which the server 301s to the canonical slug URL.
 
@@ -146,10 +148,10 @@ Story pages live at `/story/<slug>-<uuid>`. `vercel.json` rewrites `/`, `/story/
 
 ## Video pipeline
 
-Three stages, tracked in the `video_jobs` table:
+`scripts/render-queue.js` (`.github/workflows/process.yml`) takes queued stories through these stages, tracked in the `video_jobs` table:
 
-1. **`/api/generate-audio`** — takes a headline, asks Gemini for a 65–75 word script *and* three stock-photo search phrases in a single JSON response, then sends the script to Fish Audio and uploads the MP3 to Supabase Storage.
-2. **`/api/generate-video`** — reads those search phrases, pulls a deduplicated pool of images from Pexels, and assembles a 720×1280 MP4 with a Ken Burns zoom and burned-in captions via FFmpeg.
+1. **`api/generate-audio.js`** — takes a headline, asks Gemini for a 65–75 word script *and* three stock-photo search phrases in a single JSON response, then sends the script to Fish Audio and uploads the MP3 to Supabase Storage.
+2. **`api/generate-video.js`** — reads those search phrases, pulls a deduplicated pool of images from Pexels, and assembles a 720×1280 MP4 with a Ken Burns zoom and burned-in captions via FFmpeg.
 3. **`/api/job-status`** — polling endpoint for the front end.
 
 Calling `generate-audio` with an explicit `script` skips Gemini entirely — useful for isolating TTS or FFmpeg problems without spending a call, but it produces no image queries, so image selection falls back to a hardcoded keyword map and the results are noticeably more generic.
@@ -210,5 +212,5 @@ How persistence works: on sign-in the app loads `user_state` for that email and 
 This project has a target ceiling of roughly £50/month. The costs that can run away fastest are video rendering and TTS, both of which are triggered by endpoints rather than by user page views.
 
 - Set hard spend caps in the Fish Audio and Pexels dashboards, and budget alerts in Google Cloud.
-- `PIPELINE_ENABLED=false` halts all generation immediately without a redeploy.
+- `PIPELINE_ENABLED=false` halts generation without a redeploy: as a GitHub repo variable for the render worker, as a Vercel env var for ingest and the Vercel endpoints.
 - Both pipeline endpoints restrict CORS to known origins so other sites cannot spend your quota.

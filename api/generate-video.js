@@ -5,7 +5,11 @@
 // Ken Burns zoom per image and burned-in captions, muxes in the
 // narration, then uploads the finished MP4 to Supabase Storage.
 //
-// Required Vercel env vars (server-only, no "VITE_" prefix):
+// WHERE IT RUNS: on GitHub Actions, called in-process by
+// scripts/render-queue.js (.github/workflows/process.yml). The HTTP
+// endpoint below is the old Vercel route, kept as a fallback.
+//
+// Required env vars (server-only, no "VITE_" prefix):
 //   PEXELS_API_KEY
 //   SUPABASE_SERVICE_ROLE_KEY
 //   PIPELINE_ENABLED           (set to "false" to kill all rendering
@@ -1183,11 +1187,23 @@ export default async function handler(req, res) {
   // against Vercel's function time limit.
   if (!(await enforceRateLimit(req, res, "generate-video", 5, 60))) return;
 
-  const { jobId, headline, category } = req.body || {};
-  if (!jobId || !headline) {
-    res.status(400).json({ error: "jobId and headline are both required" });
-    return;
+  try {
+    res.status(200).json(await renderVideo(req.body || {}));
+  } catch (e) {
+    res.status(e.status || 500).json({ error: e.status ? e.message : "Video render failed" });
   }
+}
+
+const fail = (status, message) => Object.assign(new Error(message), { status });
+
+/**
+ * The actual work: renders one job's video, uploads it and publishes the
+ * story (status 'ready' + video_url). Called by the endpoint above and,
+ * in-process, by scripts/render-queue.js on GitHub Actions. Throws on
+ * any failure.
+ */
+export async function renderVideo({ jobId, headline, category }) {
+  if (!jobId || !headline) throw fail(400, "jobId and headline are both required");
 
   const pexelsKey = process.env.PEXELS_API_KEY;
   const supabaseUrl = process.env.VITE_SUPABASE_URL;
@@ -1199,8 +1215,7 @@ export default async function handler(req, res) {
       VITE_SUPABASE_URL: !!supabaseUrl,
       SUPABASE_SERVICE_ROLE_KEY: !!serviceKey,
     });
-    res.status(500).json({ error: "Server is not configured for video rendering" });
-    return;
+    throw fail(500, "Server is not configured for video rendering");
   }
 
   const supabase = createClient(supabaseUrl, serviceKey);
@@ -1208,12 +1223,10 @@ export default async function handler(req, res) {
   const { data: job, error: fetchErr } = await supabase
     .from("video_jobs").select("*").eq("id", jobId).single();
   if (fetchErr || !job) {
-    res.status(404).json({ error: "Job not found: " + jobId });
-    return;
+    throw fail(404, "Job not found: " + jobId);
   }
   if (!job.audio_url) {
-    res.status(400).json({ error: "This job has no audio yet — run /api/generate-audio.js first" });
-    return;
+    throw fail(400, "This job has no audio yet — run generate-audio first");
   }
 
   const workDir = path.join(os.tmpdir(), "news30-" + jobId);
@@ -1550,7 +1563,7 @@ export default async function handler(req, res) {
       console.log("[generate-video] attribution required:", imageCredits.join(" // "));
     }
 
-    res.status(200).json({
+    return {
       jobId,
       videoUrl,
       thumbnailUrl,
@@ -1559,13 +1572,13 @@ export default async function handler(req, res) {
       imageCount: slidePaths.length,
       imageCredits,
       imageSources,
-    });
+    };
   } catch (e) {
     console.error("[generate-video] render failed:", e);
     await supabase.from("video_jobs")
       .update({ status: "failed", error: String(e).slice(0, 500), updated_at: new Date().toISOString() })
       .eq("id", jobId);
-    res.status(500).json({ error: "Video render failed" });
+    throw e;
   } finally {
     await fs.rm(workDir, { recursive: true, force: true }).catch(() => {});
   }

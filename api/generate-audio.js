@@ -4,11 +4,11 @@
 // DEEPSEEK_API_KEY and the Supabase service_role key stay out of the
 // browser.
 //
-// Switched to DeepSeek after Gemini's suspension went unanswered for
-// over a week and Claude proved too expensive for this project's
-// £50/month ceiling. This task — a 70-word script, three search phrases
+// Gemini (paid tier) writes the script; DeepSeek is only the backup when
+// Gemini errors. Comments below that say "DeepSeek" date from the months
+// it was the only model. This task — a 70-word script, three search phrases
 // and three quiz questions — doesn't need frontier-model reasoning,
-// which is what makes DeepSeek's price point a good fit here specifically.
+// which is why a Flash-class model is a good fit here.
 //
 // Flow: create a video_jobs row -> (optionally generate the script via
 // DeepSeek) -> call Fish Audio TTS -> upload the MP3 to Supabase
@@ -460,9 +460,10 @@ function checkLength(script, hadDescription) {
   }
 }
 
-/* Gemini first (free tier), DeepSeek only as a backup if its key is still
-   set. Either way the same prompt and the same parser are used, so the
-   scripts, image queries and quiz come out in the same shape. */
+/* Gemini first (paid tier), DeepSeek only when Gemini errors. Either way
+   the same prompt and the same parser are used, so the scripts, image
+   queries and quiz come out in the same shape. Returns which model wrote
+   it, so the worker's log shows whether Gemini is really being used. */
 async function callScriptModel(prompt, deepseekKey) {
   if (geminiConfigured()) {
     try {
@@ -474,7 +475,7 @@ async function callScriptModel(prompt, deepseekKey) {
         totalMs: 34000,    // leave the rest of Vercel's 60s for narration
       });
       console.log("[generate-audio] script by", model);
-      return text;
+      return { text, model };
     } catch (e) {
       console.error("[generate-audio] Gemini failed:", String(e.message || e).slice(0, 200));
       if (!deepseekKey) throw new Error("Script generation failed (Gemini)");
@@ -502,8 +503,9 @@ async function callScriptModel(prompt, deepseekKey) {
     console.error("[generate-audio] DeepSeek error", upstream.status, JSON.stringify(data));
     throw new Error("Script generation failed (DeepSeek " + upstream.status + ")");
   }
-  console.log("[generate-audio] script by DeepSeek");
-  return (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content || "").trim();
+  console.log("[generate-audio] script by DeepSeek (backup)");
+  const text = (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content || "").trim();
+  return { text, model: DEEPSEEK_MODEL };
 }
 
 async function generateScript(headline, category, apiKey, description) {
@@ -521,7 +523,8 @@ async function generateScript(headline, category, apiKey, description) {
     (summary ? "\nSummary: " + summary : "") +
     "\nCategory: " + (category || "news");
 
-  const raw = (await callScriptModel(prompt, apiKey)).trim();
+  const { text, model } = await callScriptModel(prompt, apiKey);
+  const raw = text.trim();
 
   const parsed = parseScriptResponse(raw);
   if (!parsed) {
@@ -547,7 +550,7 @@ async function generateScript(headline, category, apiKey, description) {
   checkHook(parsed.script);
   checkLength(parsed.script, !!summary);
 
-  return parsed;
+  return { ...parsed, model };
 }
 
 export default async function handler(req, res) {
@@ -615,16 +618,23 @@ export default async function handler(req, res) {
   // NewsAPI occasionally returns an article with no summary at all. Both
   // fall back to headline-only generation, which is exactly the old
   // behaviour — shorter scripts, but never a failed render.
-  const { storyId, script: providedScript, headline, category, description, imageQueries: providedQueries } = req.body || {};
+  try {
+    res.status(200).json(await generateAudio(req.body || {}));
+  } catch (e) {
+    res.status(e.status || 500).json({ error: e.message || "Audio generation failed", jobId: e.jobId });
+  }
+}
 
-  if (!storyId) {
-    res.status(400).json({ error: "storyId is required" });
-    return;
-  }
-  if (!providedScript && !headline) {
-    res.status(400).json({ error: "Either script or headline is required" });
-    return;
-  }
+const fail = (status, message, extra) => Object.assign(new Error(message), { status }, extra);
+
+/**
+ * The actual work: script + narration for one story, saved on a new
+ * video_jobs row. Called by the endpoint above and, in-process, by
+ * scripts/render-queue.js on GitHub Actions. Throws on any failure.
+ */
+export async function generateAudio({ storyId, script: providedScript, headline, category, description, imageQueries: providedQueries }) {
+  if (!storyId) throw fail(400, "storyId is required");
+  if (!providedScript && !headline) throw fail(400, "Either script or headline is required");
 
   const fishKey = process.env.FISH_API_KEY;
   const voiceId = process.env.FISH_VOICE_ID;
@@ -639,13 +649,11 @@ export default async function handler(req, res) {
       VITE_SUPABASE_URL: !!supabaseUrl,
       SUPABASE_SERVICE_ROLE_KEY: !!serviceKey,
     });
-    res.status(500).json({ error: "Server is not configured for audio generation" });
-    return;
+    throw fail(500, "Server is not configured for audio generation");
   }
   if (!providedScript && !deepseekKey && !geminiConfigured()) {
     console.error("[generate-audio] no GEMINI_API_KEY or DEEPSEEK_API_KEY, but script generation was requested");
-    res.status(500).json({ error: "Server is not configured for script generation" });
-    return;
+    throw fail(500, "Server is not configured for script generation");
   }
 
   const supabase = createClient(supabaseUrl, serviceKey);
@@ -659,8 +667,7 @@ export default async function handler(req, res) {
 
   if (insertErr) {
     console.error("[generate-audio] job insert failed:", insertErr);
-    res.status(500).json({ error: "Failed to create job" });
-    return;
+    throw fail(500, "Failed to create job");
   }
 
   try {
@@ -674,6 +681,7 @@ export default async function handler(req, res) {
     // Only meaningful when we generated the script ourselves — a supplied
     // script came from the test harness and belongs to no prompt version.
     let promptVersion = null;
+    let scriptModel = null;
 
     if (!script) {
       const generated = await generateScript(headline, category, deepseekKey, description);
@@ -684,6 +692,7 @@ export default async function handler(req, res) {
       youtubeTitle = generated.youtubeTitle;
       keyFact = generated.keyFact;
       promptVersion = SCRIPT_PROMPT_VERSION;
+      scriptModel = generated.model;
     }
 
     // Persist all three before TTS — if narration fails, the script,
@@ -747,7 +756,7 @@ export default async function handler(req, res) {
       .update({ status: "audio_ready", audio_url: audioUrl, updated_at: new Date().toISOString() })
       .eq("id", job.id);
 
-    res.status(200).json({ jobId: job.id, audioUrl, script, keyFact, youtubeTitle, imageQueries, entities, quiz, scriptPromptVersion: promptVersion });
+    return { jobId: job.id, audioUrl, script, keyFact, youtubeTitle, imageQueries, entities, quiz, scriptPromptVersion: promptVersion, scriptModel };
   } catch (e) {
     console.error("[generate-audio] failed:", e);
     await supabase
@@ -755,6 +764,6 @@ export default async function handler(req, res) {
       .update({ status: "failed", error: String(e).slice(0, 500), updated_at: new Date().toISOString() })
       .eq("id", job.id);
 
-    res.status(500).json({ error: e.message || "Audio generation failed", jobId: job.id });
+    throw fail(500, e.message || "Audio generation failed", { jobId: job.id });
   }
 }

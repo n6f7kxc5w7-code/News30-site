@@ -1,44 +1,88 @@
 # .github/workflows/process.yml
 #
-# Drives the render queue from OUTSIDE Vercel.
+# Renders queued stories: script → narration → FFmpeg → Supabase → live.
+# The work happens HERE, on the GitHub runner (scripts/render-queue.js),
+# not on Vercel. The repo is public, so Actions minutes are free.
 #
-# process.js used to call itself for the next story. Because it awaited
-# each kick, the invocations nested instead of running one after
-# another, and Vercel refused the recursion with a 508 whose body is the
-# plain text `Infinite loop detected`. See the header comment in
-# api/cron/process.js for the full story.
+# Starts as soon as an ingest run finishes, and on a 15-minute schedule
+# besides (retries and stragglers; GitHub delays it, often by hours).
 #
-# Each curl below is a fresh external request, so nothing ever nests.
-# process.js handles exactly one story per poke and returns.
+# The run goes red if any story fails. The others are still published,
+# and the failed one gets one retry.
 #
-# 14 pokes a minute apart covers the 15-minute schedule with a small
-# gap before the next run, so two runs never overlap. GitHub's
-# scheduler is best-effort and can be several minutes late under load,
-# which is fine here: a late poke just means the queue drains slightly
-# slower, and workflow_dispatch is always available to force one.
+# SECRETS (Settings → Secrets and variables → Actions):
+#   SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, FISH_API_KEY, FISH_VOICE_ID,
+#   GEMINI_API_KEY, PEXELS_API_KEY, DEEPSEEK_API_KEY (backup only)
+# Until GEMINI_API_KEY and PEXELS_API_KEY exist, the run falls back to
+# poking the old Vercel worker and shows a warning. Adding them is the
+# switch; nothing else changes.
 #
-# `|| true` on the curl means a single failed poke — a cold start, a
-# blip, a render that outlasts the client timeout — does not fail the
-# whole run and skip the remaining pokes.
-name: Nudge worker
+# Kill switch: repo VARIABLE PIPELINE_ENABLED=false.
+name: Render queue
 
 on:
   schedule:
     - cron: '*/15 * * * *'
+  workflow_run:
+    workflows: ["Trigger ingest"]
+    types: [completed]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+# One worker at a time. A second run waits; it never interrupts a render.
+concurrency:
+  group: render-queue
+  cancel-in-progress: false
+
 jobs:
-  nudge:
+  render:
     runs-on: ubuntu-latest
+    # render-queue.js stops starting new stories after 25 minutes.
+    timeout-minutes: 40
+    env:
+      ON_ACTIONS: ${{ secrets.GEMINI_API_KEY != '' && secrets.PEXELS_API_KEY != '' }}
+
     steps:
-      - name: Poke process endpoint repeatedly
+      - uses: actions/checkout@v4
+        if: env.ON_ACTIONS == 'true'
+
+      - uses: actions/setup-node@v4
+        if: env.ON_ACTIONS == 'true'
+        with:
+          node-version: "22"
+
+      - name: Install dependencies
+        if: env.ON_ACTIONS == 'true'
+        run: npm install @supabase/supabase-js ffmpeg-static --no-save
+
+      - name: Render queued stories
+        if: env.ON_ACTIONS == 'true'
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          FISH_API_KEY: ${{ secrets.FISH_API_KEY }}
+          FISH_VOICE_ID: ${{ secrets.FISH_VOICE_ID }}
+          PIPELINE_ENABLED: ${{ vars.PIPELINE_ENABLED }}
+        run: node scripts/render-queue.js
+
+      # Fallback: one story per call, each a fresh request, so Vercel
+      # never sees a function calling itself (see api/cron/process.js).
+      - name: Fall back to the Vercel worker
+        if: env.ON_ACTIONS != 'true'
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
+          echo "::warning::Still rendering on Vercel. Add the GEMINI_API_KEY and PEXELS_API_KEY repo secrets to move it here."
           for i in $(seq 1 14); do
             echo "--- poke $i of 14 ---"
-            curl -sS -L -X POST https://www.news30.live/api/cron/process \
-              -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
-              --max-time 55 || true
-            echo
-            sleep 60
+            body=$(curl -sS -L -X POST https://www.news30.live/api/cron/process \
+              -H "Authorization: Bearer $CRON_SECRET" --max-time 58) || true
+            echo "$body"
+            case "$body" in *'"done":true'*) break ;; esac
+            sleep 30
           done
-

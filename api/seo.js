@@ -628,8 +628,8 @@ function storyHandoff(row) {
 }
 
 /* ─── YouTube copy, for stories whose own video has expired ───────────
-   Our video files are deleted after 3 days (RETENTION_DAYS in
-   api/cron/ingest.js), usually before Google has processed them. The
+   Our video files are deleted after 45 days (RETENTION_DAYS in
+   api/cron/ingest.js). The
    YouTube copy stays, so once it is public it becomes the page's video:
    embedded as the hero, and the VideoObject points at it. */
 const YT_ID_RE = /^[A-Za-z0-9_-]{11}$/;

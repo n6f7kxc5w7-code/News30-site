@@ -1,4 +1,8 @@
 // /api/cron/process.js
+// ⚠️ FALLBACK ONLY. Rendering runs on GitHub Actions
+// (scripts/render-queue.js, .github/workflows/process.yml). That workflow
+// only calls this endpoint while the repo lacks the secrets it needs.
+//
 // 🎬 STAGE 2 OF THE AUTOMATED PIPELINE — turns one queued story into a
 // finished, published video.
 //
@@ -43,8 +47,7 @@
 
 import { createClient } from "@supabase/supabase-js";
 import { updateWithOptional } from "../_optional-columns.js";
-
-const MAX_ATTEMPTS = 2;   // one retry, then leave it alone
+import { claimStory, nextPending, recordFailure, releaseStaleClaims } from "../_queue.js";
 
 export default async function handler(req, res) {
   const secret = process.env.CRON_SECRET;
@@ -78,24 +81,11 @@ export default async function handler(req, res) {
     // mid-render — a timeout, a crash, a deploy. Without this they
     // would block the queue forever. Ten minutes is comfortably longer
     // than any successful render.
-    await supabase
-      .from("published_stories")
-      .update({ status: "pending", updated_at: new Date().toISOString() })
-      .eq("status", "generating")
-      .lt("updated_at", new Date(Date.now() - 10 * 60 * 1000).toISOString());
+    await releaseStaleClaims(supabase);
 
     // Oldest pending story first, so the queue is fair and a repeatedly
     // failing story cannot starve the others.
-    const { data: story, error: pickErr } = await supabase
-      .from("published_stories")
-      .select("*")
-      .eq("status", "pending")
-      .lt("attempts", MAX_ATTEMPTS)
-      .order("created_at", { ascending: true })
-      .limit(1)
-      .maybeSingle();
-
-    if (pickErr) throw pickErr;
+    const story = await nextPending(supabase);
 
     if (!story) {
       // Not an error, and the workflow keeps poking regardless — an
@@ -105,27 +95,20 @@ export default async function handler(req, res) {
       return;
     }
 
-    // Claim it immediately. The workflow pokes once a minute and a
-    // render can outlast that, so overlapping invocations are now
-    // NORMAL rather than exceptional: whichever writes second finds the
-    // row already claimed and picks up the next one instead.
+    // Claim it before any work. Overlapping workers are normal, so the
+    // claim only succeeds if the row is still pending; whoever loses the
+    // race stops here instead of rendering it twice.
+    if (!(await claimStory(supabase, story))) {
+      console.log("[process] already claimed by another worker:", story.id);
+      res.status(200).json({ ok: true, claimedElsewhere: story.id });
+      return;
+    }
     console.log("[process] starting:", story.category, "—", story.headline.slice(0, 70));
 
     let jobId = null;
+    let scriptModel = null;
 
     try {
-      // Inside the try so a failed claim is written to the error column
-      // by the catch below, instead of rendering an unclaimed row.
-      const { error: claimErr } = await supabase
-        .from("published_stories")
-        .update({
-          status: "generating",
-          attempts: story.attempts + 1,
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", story.id);
-      if (claimErr) throw new Error("claim update failed: " + claimErr.message);
-
       // ── Script + narration ──────────────────────────────────────
       // Passing headline and category (not a script) is what triggers
       // the DeepSeek path, which returns the script, the stock-photo
@@ -169,6 +152,7 @@ export default async function handler(req, res) {
       }
       if (!audioRes.ok) throw new Error(audioData.error || "audio failed");
       jobId = audioData.jobId;
+      scriptModel = audioData.scriptModel || null;
 
       // ── Render ──────────────────────────────────────────────────
       const videoRes = await fetch(base + "/api/generate-video", {
@@ -244,24 +228,13 @@ export default async function handler(req, res) {
       const message = String(e.message || e).slice(0, 500);
       console.error("[process] story failed:", story.id, message);
 
-      // Below MAX_ATTEMPTS it goes back to pending and will be retried
-      // on a later poke; at the limit it is marked failed and skipped,
-      // so one broken story cannot consume the whole budget.
-      const exhausted = story.attempts + 1 >= MAX_ATTEMPTS;
-      await supabase
-        .from("published_stories")
-        .update({
-          status: exhausted ? "failed" : "pending",
-          error: message,
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", story.id);
+      await recordFailure(supabase, story, message);
     }
 
     // One story, then stop. The next one is picked up by the next poke
     // from the workflow — see the header comment for why this is no
     // longer a self-call.
-    res.status(200).json({ ok: true, processed: story.id });
+    res.status(200).json({ ok: true, processed: story.id, scriptModel });
   } catch (e) {
     console.error("[process] fatal:", e);
     res.status(500).json({ error: "Worker failed" });

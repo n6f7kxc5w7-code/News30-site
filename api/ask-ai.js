@@ -1,11 +1,12 @@
 // /api/ask-ai.js
 // 🔌 AI SERVER PROXY — runs on Vercel's servers, never in the browser.
 //
-// NOW: Gemini first (free tier, key restored), with Google Search
+// NOW: Gemini first (paid tier, prepaid credits), with Google Search
 // grounding when the frontend asks for it — so Ask AI can answer about
-// today's news again, not just the model's training data. DeepSeek stays
-// as a backup only if DEEPSEEK_API_KEY is still set. Needs GEMINI_API_KEY
-// in Vercel (no VITE_ prefix). See api/_gemini.js.
+// today's news again, not just the model's training data. DeepSeek is
+// used only when Gemini errors (and DEEPSEEK_API_KEY is set). Needs
+// GEMINI_API_KEY in Vercel (no VITE_ prefix). See api/_gemini.js.
+// The X-AI-Model response header names the model that answered.
 //
 // ── History (kept for context) ──
 //
@@ -123,7 +124,7 @@ export default async function handler(req, res) {
         .filter((m) => m.role !== "system")
         .slice(-12) // last few turns are plenty, and keep requests small
         .map((m) => ({ role: m.role === "assistant" ? "model" : "user", text: String(m.content).slice(0, 4000) }));
-      const { text } = await geminiGenerate({
+      const { text, model: usedModel } = await geminiGenerate({
         system: system ? String(system).slice(0, 6000) : undefined,
         contents: turns,
         search: useWebSearch !== false,
@@ -131,6 +132,7 @@ export default async function handler(req, res) {
         timeoutMs: 25000,
         totalMs: 50000,
       });
+      res.setHeader("X-AI-Model", usedModel);
       res.status(200).json({ text });
       return;
     } catch (e) {
@@ -178,6 +180,8 @@ export default async function handler(req, res) {
       return;
     }
 
+    console.warn("[ask-ai] answered by the DeepSeek backup");
+    res.setHeader("X-AI-Model", useModel);
     res.status(200).json({ text });
   } catch (e) {
     // String(e) on a fetch failure can contain the request URL — log

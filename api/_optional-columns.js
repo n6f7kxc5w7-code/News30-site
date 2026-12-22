@@ -39,17 +39,21 @@ export const isMissingColumnError = (e, columns) =>
   isMissingColumn({ message: String((e && e.message) || e) }, columns);
 
 /** update(values).eq("id", id); on a missing optional column, retries
-    without the optional keys. Resolves to the final { error }. */
+    without that column. PostgREST names one missing column at a time, so
+    this drops them one by one: an unmigrated column must never take the
+    migrated ones down with it. Resolves to the final { error }. */
 export async function updateWithOptional(supabase, table, id, values, optionalKeys) {
-  let { error } = await supabase.from(table).update(values).eq("id", id);
-  if (error && isMissingColumn(error, optionalKeys)) {
+  const rest = { ...values };
+  let left = optionalKeys.filter((k) => k in rest);
+  for (;;) {
+    const { error } = await supabase.from(table).update(rest).eq("id", id);
+    const missing = left.filter((k) => isMissingColumn(error, [k]));
+    if (!missing.length) return { error };
     console.warn(
-      "[optional-columns] " + table + " is missing " + optionalKeys.join("/") +
-      " — saved without them. Run the migration in api/_optional-columns.js."
+      "[optional-columns] " + table + " is missing " + missing.join("/") +
+      " — saved without it. Run the migration in api/_optional-columns.js."
     );
-    const rest = { ...values };
-    for (const k of optionalKeys) delete rest[k];
-    ({ error } = await supabase.from(table).update(rest).eq("id", id));
+    for (const k of missing) delete rest[k];
+    left = left.filter((k) => !missing.includes(k));
   }
-  return { error };
 }
