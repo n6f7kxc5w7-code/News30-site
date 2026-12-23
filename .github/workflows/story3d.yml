@@ -29,6 +29,9 @@
 name: 3D story behind the headline
 
 on:
+  push:
+    branches: [claude/gracious-dijkstra-ead7df]
+    paths: [".github/workflows/story3d.yml"]
   workflow_dispatch:
     inputs:
       story_id:
@@ -61,7 +64,7 @@ env:
   FRAMES_FROM: ${{ inputs.frames_from || '' }}
   STORY_ID: ${{ inputs.story_id || '' }}
   SCRIPT_ONLY: ${{ inputs.script_only || 'false' }}
-  SCRIPT_FROM: ${{ inputs.script_from || '' }}
+  SCRIPT_FROM: ${{ inputs.script_from || '51359556591' }}
 
 concurrency: { group: story3d, cancel-in-progress: false }
 
