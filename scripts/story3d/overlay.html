@@ -19,6 +19,7 @@ h1{font:700 82px/1.03 "Newsreader",Georgia,serif;margin:14px 0 50px}
 .row{margin-bottom:44px}.row>div:first-child{display:flex;justify-content:space-between;align-items:baseline}
 .row b{font-size:46px;font-weight:700}.row span{font:600 38px "IBM Plex Mono",monospace}
 .ticks{display:flex;gap:6px;height:34px;margin-top:14px}.ticks i{flex:1;background:#2d4a50;border-radius:3px}
+#rows.big .row{border-top:2px solid #f2a93b55;padding-top:18px;margin-bottom:26px}#rows.big .row>div:first-child{display:block}#rows.big b{font-size:40px;font-weight:600;color:#ede9e0;display:block}#rows.big span{font:700 128px/1.05 "Newsreader",Georgia,serif}#rows.big .ticks{display:none}
 .note{font-size:28px;color:#9db0b0}
 #head{position:absolute;left:60px;top:330px;width:880px;background:#14262bf2;border-left:10px solid #f2a93b;padding:34px 40px 32px;border-radius:0 6px 6px 0}
 #head p{font:700 66px/1.06 "Newsreader",Georgia,serif;margin:14px 0 18px}
@@ -28,15 +29,15 @@ h1{font:700 82px/1.03 "Newsreader",Georgia,serif;margin:14px 0 50px}
 <img id="bg">
 <svg id="lead"><line stroke="#f2a93b" stroke-width="5"/><circle r="11" fill="#f2a93b"/></svg><div id="tag"></div>
 <div id="head"><div class="kick">Behind the headline</div><p></p><div class="note"></div></div>
-<div id="card" class="full"><div class="kick"></div><h1>How long does it take to heal?</h1><div id="rows"></div><p class="note">General guide, not about any one player</p></div>
+<div id="card" class="full"><div class="kick"></div><h1></h1><div id="rows"></div><p class="note"></p></div>
 <div id="end" class="full"><div class="t">The rest, in 30 seconds</div><div class="u">news30.live</div><div class="ticks"></div></div>
 <div id="cap"></div>
 <div class="wm">news30.live</div><div class="il">Illustration</div>
 <script>
 const $=(s)=>document.querySelector(s), T=window.DATA.tl, TR=window.DATA.track, F=T.fps;
 const clamp=(x)=>Math.max(0,Math.min(1,x)), ease=(x)=>1-Math.pow(1-clamp(x),3), show=(e,on)=>{e.style.display=on?"":"none"};
-$("#tag").textContent=T.label; $("#head p").textContent=T.headline.text; $("#head .note").textContent=T.headline.by; $("#card .kick").textContent=T.label+" injury";
-if(T.flip)$("#bg").style.transform="scaleX(-1)";
+$("#tag").textContent=T.label; $("#head p").textContent=T.headline.text; $("#head .note").textContent=T.headline.by; const C=T.card,figs=T.topic==="stock";$("#card .kick").textContent=C.kick;$("#card h1").textContent=C.title;$("#card .note").textContent=C.note;$("#rows").className=figs?"big":"";
+if(T.flip&&!figs)$("#bg").style.transform="scaleX(-1)";
 // Captions: 1-3 words at a time, big; each word turns amber as it is said.
 const groups=[];
 for(const l of T.lines){
@@ -44,19 +45,19 @@ for(const l of T.lines){
   let t=l.at,cur=[];const flush=()=>{if(cur.length)groups.push(cur);cur=[]};
   words.forEach((x,i)=>{const len=(a)=>a.map(c=>c.x).join(" ").length;if(cur.length&&len(cur)+1+x.length>17)flush();const d=w[i]/sum*l.dur;cur.push({x,a:t,z:t+d});t+=d;if(/[.?!,]$/.test(x)||cur.length>=3)flush()});flush();
 }
-const COL=["#F2A93B","#E9924A","#E07A5F"], max=Math.max(...(T.recovery||[]).map(r=>r.weeks),1);
-(T.recovery||[]).forEach((r,i)=>{const e=document.createElement("div");e.className="row";e.innerHTML='<div><b></b><span></span></div><div class="ticks">'+"<i></i>".repeat(30)+"</div>";e.querySelector("b").textContent=r.name;e.querySelector("span").textContent=r.time;e.querySelector("span").style.color=COL[i];$("#rows").append(e)});
+const COL=["#F2A93B","#E9924A","#E07A5F"], max=Math.max(...C.rows.map(r=>r.weeks||0),1);
+C.rows.forEach((r,i)=>{const e=document.createElement("div");e.className="row";e.innerHTML='<div><b></b><span></span></div><div class="ticks">'+"<i></i>".repeat(30)+"</div>";e.querySelector("b").textContent=r.name;e.querySelector("span").textContent=r.time||r.value;e.querySelector("span").style.color=COL[i];$("#rows").append(e)});
 $("#end .ticks").innerHTML="<i></i>".repeat(30);
-const rows=[...document.querySelectorAll(".row")], recs=T.shots.filter(s=>s.kind==="recovery");
+const rows=[...document.querySelectorAll(".row")], recs=T.shots.filter(s=>s.run);
 // Row i appears with the recovery line that covers it.
 const rowAt=rows.map((_,i)=>{const s=recs.filter(s=>Math.floor(s.run[0]*rows.length/s.run[1])<=i).pop()||recs[0];if(!s)return 0;const first=Math.floor(s.run[0]*rows.length/s.run[1]);return s.frame0/F+.15+(i-first)*.45});
 window.setFrame=(src)=>new Promise(r=>{const i=$("#bg");i.onload=()=>r();i.src=src});
 window.render=(f)=>{
-  const t=f/F, s=T.shots.find(s=>f>=s.frame0&&f<s.frame0+s.frames)||T.shots.at(-1), t0=s.frame0/F, u=t-t0, left=(s.frame0+s.frames)/F-t, rec=s.kind==="recovery", end=s.kind==="end";
+  const t=f/F, s=T.shots.find(s=>f>=s.frame0&&f<s.frame0+s.frames)||T.shots.at(-1), t0=s.frame0/F, u=t-t0, left=(s.frame0+s.frames)/F-t, rec=!!s.run, end=s.kind==="end";
   // The name of the tissue, on the first x-ray shot and the injury.
   const k=(s.kind==="xray"&&s.enter)||s.kind==="injury"?clamp((u-(s.enter?.4:.1))/.25)*clamp(left/.12):0, p=TR[f];show($("#tag"),k>0&&!!p);show($("#lead"),k>0&&!!p);
   if(k>0&&p){const x=(T.flip?1-p[0]:p[0])*1080,y=p[1]*1920,tag=$("#tag"),right=x<560;tag.style.opacity=$("#lead").style.opacity=k;tag.style.top="400px";tag.style.left=right?"auto":"80px";tag.style.right=right?"150px":"auto";const w=tag.offsetWidth,cx=right?930-w/2:80+w/2,l=$("line"),c=$("circle"),ex=cx+(x-cx)*k,ey=470+(y-470)*k;l.setAttribute("x1",cx);l.setAttribute("y1",470);l.setAttribute("x2",ex);l.setAttribute("y2",ey);c.setAttribute("cx",ex);c.setAttribute("cy",ey)}
-  show($("#card"),rec);if(rec)rows.forEach((e,i)=>{const a=t-rowAt[i];e.style.opacity=.22+.78*clamp(a/.2);e.querySelectorAll("i").forEach((c,j)=>{c.style.background=j<Math.max(1,Math.round(30*T.recovery[i].weeks/max))*ease(a/.7)?COL[i]:"#2d4a50"})});
+  show($("#card"),rec);if(rec)rows.forEach((e,i)=>{const a=t-rowAt[i];e.style.opacity=.22+.78*clamp(a/.2);e.querySelectorAll("i").forEach((c,j)=>{c.style.background=j<Math.max(1,Math.round(30*C.rows[i].weeks/max))*ease(a/.7)?COL[i]:"#2d4a50"})});
   show($("#head"),!!s.headline);if(s.headline){$("#head").style.opacity=clamp(u/.2);$("#head").style.transform="translateX("+(-50*(1-ease(u/.35)))+"px)"}
   show($("#end"),end);if(end){const n=Math.round(30*clamp(u/(s.frames/F-.4)));document.querySelectorAll("#end i").forEach((c,j)=>c.style.background=j<n?"#f2a93b":"#2d4a50")}
   show($(".il"),!end);show($(".wm"),!end);

@@ -54,7 +54,9 @@ if (only) process.exit(0);
 const at = (s) => s.frame0 / tl.fps; const voices = tl.lines; const sfx = [];
 tl.shots.forEach((s, i) => {
   if (s.kind === "injury") sfx.push({ t: at(s) + (0.18 * s.frames) / tl.fps, type: "stamp" });
-  else if (s.kind === "recovery") sfx.push({ t: at(s) + 0.15, type: "pop" });
+  else if (s.kind === "shock" && tl.shots[i - 1]?.kind !== "shock") sfx.push({ t: at(s) + 0.1, type: "stamp" });
+  else if (s.kind === "cheer" && tl.shots[i - 1]?.kind !== "cheer") sfx.push({ t: at(s) + 0.1, type: "ding" });
+  else if (s.kind === "recovery" || s.kind === "figures") sfx.push({ t: at(s) + 0.15, type: "pop" });
   else if (i && (s.kind !== tl.shots[i - 1].kind || s.kind === "sprint")) sfx.push({ t: Math.max(0, at(s) - 0.15), type: "whoosh" });
 });
 await writeBed(path.join(work, "bed.wav"), { seconds: tl.seconds, mood: "article", duck: voices.map((v) => [v.at, v.at + v.dur]), sfx });

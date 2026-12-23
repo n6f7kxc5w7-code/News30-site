@@ -3,8 +3,8 @@
 # "Story behind the headline": a ~40 s 3D Short that shows what happens
 # inside the body when a sports injury makes the news. See scripts/story3d/.
 #
-#   prepare   finds a story our shot library can show (injuries only for
-#             now), writes and fact-checks the script with Gemini, makes
+#   prepare   finds a story our shot library can show (an injury or a
+#             big share price move), writes and fact-checks the script with Gemini, makes
 #             the narration, plans one shot per line
 #   render    Blender (the bpy Python module, headless, Cycles on CPU),
 #             split over 12 runners that each draw every 12th 3D frame
@@ -41,6 +41,9 @@ on:
         description: "Reuse script, narration and frames from this run id"
         type: string
         default: ""
+  push: # TEMPORARY
+    branches: [claude/gracious-dijkstra-ead7df]
+    paths: [".github/workflows/story3d.yml"]
 
 permissions:
   contents: read
@@ -49,7 +52,7 @@ permissions:
 env:
   UPLOAD: ${{ github.event_name == 'schedule' || inputs.upload || 'false' }}
   FRAMES_FROM: ${{ inputs.frames_from || '' }}
-  STORY_ID: ${{ inputs.story_id || '' }}
+  STORY_ID: ${{ inputs.story_id || '6dc3f48e-cf65-474c-b954-57dcf5d6198f' }}
 
 concurrency: { group: story3d, cancel-in-progress: false }
 

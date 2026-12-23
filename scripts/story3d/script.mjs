@@ -10,7 +10,7 @@
 // No fallback to another model: without grounding there is no video.
 
 import { geminiGenerate } from "../../api/_gemini.js";
-import { SHOTS, TARGETS, LAST_LINE, WORDS, problems, isMedical, isReliable } from "./library.mjs";
+import { SHOTS, TARGETS, LOOKS, LAST_LINE, WORDS, problems, isMedical, isReliable } from "./library.mjs";
 
 const log = (...a) => console.log("[story3d]", ...a);
 const ask = (o) => geminiGenerate({ maxTokens: 16384, timeoutMs: 90000, totalMs: 240000, ...o });
@@ -18,10 +18,20 @@ const parse = (t) => { const m = t.replace(/^```(?:json)?|```$/gm, "").match(/\{
 const norm = (s) => String(s).toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, " ").trim();
 
 /* ── can this story be told with our shots? ── */
-export async function classify(story, target) {
+export async function classify(story, { target, trend }) {
+  if (!target) {
+    const { text } = await ask({ json: true, contents: [{ role: "user", text: `Our 3D figure can show a person in an office watching a share price ${trend < 0 ? "fall" : "rise"}. Decide if this news story fits.
+fit = true ONLY if the story is mainly about ONE named listed company or market index whose price clearly ${trend < 0 ? "fell" : "rose"}, and it reports a reason. Not a fit: stories where people died or were hurt, crypto scams, or several unrelated companies.
+Reply as JSON: {"fit": true|false, "reason": "short", "name": "company or index"}
+HEADLINE: ${story.headline}
+SUMMARY: ${story.description || ""}
+SCRIPT: ${story.script || ""}` }] });
+    return parse(text);
+  }
   const { text } = await ask({ json: true, contents: [{ role: "user", text: `Our 3D figure can only show a lone runner who injures the ${TARGETS[target].label.toLowerCase()} while sprinting, landing or changing direction. Decide if this news story fits.
 fit = true ONLY if a real person has, or is returning from, an injury to that exact body part, and the story does not say it came from contact, a blow or a fall.
-Reply as JSON: {"fit": true|false, "reason": "short", "person": "full name", "role": "e.g. Michigan quarterback", "side": "left"|"right"|"unknown"}
+Reply as JSON: {"fit": true|false, "reason": "short", "person": "full name", "role": "e.g. Michigan quarterback", "side": "left"|"right"|"unknown", "sport": ${LOOKS.filter((l) => l !== "office").map((l) => JSON.stringify(l)).join("|")}}
+sport: "football" means American football, "soccer" means association football; "athletics" for every other sport.
 HEADLINE: ${story.headline}
 SUMMARY: ${story.description || ""}
 SCRIPT: ${story.script || ""}` }] });
@@ -51,12 +61,23 @@ async function fetchPage(url) {
 
 /** The parts of a page that talk about the injury, up to `max` characters. */
 function relevant(text, target, max = 9000) {
-  const re = new RegExp(TARGETS[target].find.source + "|heal|recover|weeks|months|return to|recur|re-?injur|pain|pop|surgery|sprint", "i");
+  const re = !target ? /share|stock|percent|%|investor|earnings|revenue|profit|forecast|guidance|analyst|market/i : new RegExp(TARGETS[target].find.source + "|heal|recover|weeks|months|return to|recur|re-?injur|pain|pop|surgery|sprint", "i");
   let out = ""; for (const p of text.split("\n")) if (p.length > 40 && re.test(p)) { if (out.length + p.length > max) break; out += p + "\n"; } return out;
 }
 
+const STOCK_RESEARCH = (story) => `Use Google Search. Research the share price move behind this news story, for a short explainer video.
+HEADLINE: ${story.headline}
+SUMMARY: ${story.description || ""}
+Find, from major financial news outlets, company filings and exchanges only:
+1. how far the price moved, when, and what it was reported to mean in market value
+2. the reported reason, step by step
+3. what analysts or the company said, with names
+4. one surprising, well-documented fact that puts the move in perspective
+5. how a price move like this works, in plain words
+Answer as a short list of facts, each with its date.`;
+
 export async function research(story, target) {
-  const { text, grounding, model } = await ask({ search: true, requireSearch: true, contents: [{ role: "user", text: `Use Google Search. Research the ${TARGETS[target].label.toLowerCase()} injury behind this news story, for a short explainer video.
+  const { text, grounding, model } = await ask({ search: true, requireSearch: true, contents: [{ role: "user", text: !target ? STOCK_RESEARCH(story) : `Use Google Search. Research the ${TARGETS[target].label.toLowerCase()} injury behind this news story, for a short explainer video.
 HEADLINE: ${story.headline}
 SUMMARY: ${story.description || ""}
 Find, from medical sources (NIH/PubMed, AAOS OrthoInfo, Cleveland Clinic, Mayo Clinic, NHS, Johns Hopkins) and major news outlets only:
@@ -68,7 +89,7 @@ Find, from medical sources (NIH/PubMed, AAOS OrthoInfo, Cleveland Clinic, Mayo C
 Answer as a short list of facts.` }] });
   const chunks = ((grounding && grounding.groundingChunks) || []).map((c) => c.web && c.web.uri).filter(Boolean);
   if (!chunks.length) throw new Error("Gemini answered without Google Search sources");
-  const urls = [...new Set([story.article_url, ...TARGETS[target].curated, ...chunks].filter(Boolean))].slice(0, 24);
+  const urls = [...new Set([story.article_url, ...(target ? TARGETS[target].curated : []), ...chunks].filter(Boolean))].slice(0, 24);
   const pages = await Promise.all(urls.map(fetchPage)); const sources = []; const seen = new Set();
   // Our own stored summary of the outlet's report always counts as a source.
   sources.push({ id: "S1", url: story.article_url, title: story.source + ": " + story.headline, text: [story.headline, story.description].filter(Boolean).join("\n") });
@@ -78,7 +99,8 @@ Answer as a short list of facts.` }] });
     seen.add(key); sources.push({ id: "S" + (sources.length + 1), url: key, title: p.title, text: body });
   }
   log("research by", model + ":", chunks.length, "search results,", sources.length, "usable sources"); for (const s of sources) log("  ", s.id, s.url);
-  if (sources.filter((s) => isMedical(s.url)).length < 2) throw Object.assign(new Error("fewer than 2 reliable medical sources could be read"), { unfit: true });
+  if (!target && sources.length < 3) throw Object.assign(new Error("fewer than 2 reliable outlets could be read"), { unfit: true });
+  if (target && sources.filter((s) => isMedical(s.url)).length < 2) throw Object.assign(new Error("fewer than 2 reliable medical sources could be read"), { unfit: true });
   return { notes: text, sources };
 }
 
@@ -98,24 +120,43 @@ FACTS
 - The person's name appears only in the headline line, with only what the source says about them. The "you" is never that person, and never say or imply how that person got hurt.
 - No gore. Plain words. American spelling. No dashes, emoji or markdown: it is read aloud.
 SHOTS: give each line the template that fits what it says:
-${Object.entries(SHOTS).map(([k, v]) => "- " + k + ": " + v.use).join("\n")}
+${Object.entries(SHOTS).filter(([, v]) => (v.topic || "injury") === "injury").map(([k, v]) => "- " + k + ": " + v.use).join("\n")}
 A good order: sprint, slow, xray, injury, pullup, recovery, hold, end.
 STYLE EXAMPLE (for rhythm only; do not reuse its facts, phrases or comparisons):
 "${EXAMPLE}"`;
+
+const STOCK_STYLE = `You write 40-second scripts for "Story behind the headline", a 3D animation. This one follows a person in an office on the day a share price moves.
+STYLE
+- Line 1 is a hook: a strange or alarming claim that is TRUE. Never "today we're talking about", no greeting, no question.
+- Second person, present tense ("You look up at the screen..."). One step per sentence. Short, spoken sentences. "You" is an ordinary person watching, never a real person or an insider.
+- At least one everyday comparison and one surprising twist near the end.
+- The second-to-last line ties back to the headline and names the company. The last line is exactly: "${LAST_LINE}"
+- ${WORDS.min}-${WORDS.max} words in total, last line included. One sentence per line, 9 to 18 lines.
+FACTS
+- Every factual claim must be stated in the SOURCES. If they disagree, use the more cautious one. No numbers that are not in them. Say when it happened if it was not today.
+- Only give a reason for the move that the sources report. No predictions of your own and no advice to buy, sell or hold.
+- Plain words. American spelling. No dashes, emoji or markdown: it is read aloud.
+SHOTS: give each line the template that fits what it says:
+${Object.entries(SHOTS).filter(([, v]) => (v.topic || "stock") === "stock").map(([k, v]) => "- " + k + ": " + v.use).join("\n")}
+A good order when the price fell: walk, screen, shock, screen, figures, slump, end. When it rose: walk, screen, cheer, screen, figures, screen, end.`;
+const STOCK_SHAPE = `Reply as JSON:
+{"title": "YouTube title, under 70 characters, a hook", "lines": [{"text": "...", "shot": "walk", "headline": false}],
+ "figures": [{"name": "One-day move", "value": "-12%"}], "headline_card": "the headline in under 70 characters, company named"}
+figures: 2 or 3 numbers, all from the sources and all said in the lines that use the figures shot. headline: true only on the second-to-last line.`;
 
 const SHAPE = `Reply as JSON:
 {"title": "YouTube title, under 70 characters, a hook, no person's name", "lines": [{"text": "...", "shot": "sprint", "headline": false}],
  "recovery": [{"name": "Mild strain", "time": "up to 3 weeks", "weeks": 3}], "headline_card": "the headline in under 70 characters, person's name included"}
 recovery: 2 or 3 rows from mild to severe, weeks = the upper end as a number, all from the sources. headline: true only on the second-to-last line.`;
 
-async function write(story, target, sources, notes, previous, feedback) {
-  const { text, model } = await ask({ json: true, system: STYLE, contents: [{ role: "user", text: `INJURY: ${TARGETS[target].label}\nHEADLINE: ${story.headline} (${story.source})\n\nSOURCES\n${pack(sources)}\n\nRESEARCH NOTES (only usable where the sources say the same)\n${notes}\n\n${previous ? "YOUR LAST VERSION\n" + JSON.stringify(previous) + "\n\nFIX THIS\n- " + feedback.join("\n- ") + "\n\n" : ""}${SHAPE}` }] });
-  const s = parse(text); s.lines = (s.lines || []).map((l) => ({ text: String(l.text || "").trim(), shot: l.shot, headline: !!l.headline })); s.recovery = s.recovery || []; s.model = model; return s;
+async function write(story, target, trend, sources, notes, previous, feedback) {
+  const { text, model } = await ask({ json: true, system: target ? STYLE : STOCK_STYLE, contents: [{ role: "user", text: `${target ? "INJURY: " + TARGETS[target].label : "THE PRICE " + (trend < 0 ? "FELL" : "ROSE")}\nHEADLINE: ${story.headline} (${story.source})\n\nSOURCES\n${pack(sources)}\n\nRESEARCH NOTES (only usable where the sources say the same)\n${notes}\n\n${previous ? "YOUR LAST VERSION\n" + JSON.stringify(previous) + "\n\nFIX THIS\n- " + feedback.join("\n- ") + "\n\n" : ""}${target ? SHAPE : STOCK_SHAPE}` }] });
+  const s = parse(text); s.lines = (s.lines || []).map((l) => ({ text: String(l.text || "").trim(), shot: l.shot, headline: !!l.headline })); s.recovery = (target && s.recovery) || []; s.figures = (!target && s.figures) || []; s.model = model; return s;
 }
 
 /** Second pass. → [{ i, line, verdict, source, quote, fix, why }] */
 export async function factCheck(script, sources) {
-  const items = [...script.lines.slice(0, -1).map((l) => l.text), ...script.recovery.map((r) => "Recovery card: " + r.name + ": " + r.time), "Headline card: " + script.headline_card, "Title: " + script.title];
+  const items = [...script.lines.slice(0, -1).map((l) => l.text), ...script.recovery.map((r) => "Recovery card: " + r.name + ": " + r.time), ...(script.figures || []).map((r) => "Figures card: " + r.name + ": " + r.value), "Headline card: " + script.headline_card, "Title: " + script.title];
   const { text, model } = await ask({ json: true, system: `You are a strict fact-checker for a news channel. Judge each numbered item ONLY against the SOURCES, not your own knowledge.
 verdict:
 - "supported": the sources state it. Copy a quote of 6 to 30 consecutive words, exactly as written, that proves it.
@@ -138,17 +179,17 @@ export function logChecks(checks, label = "fact-check") {
 }
 
 /** The whole chain. Throws if no version passes every check. */
-export async function makeScript(story, target) {
-  const { notes, sources } = await research(story, target); await assertNoContact(story, notes); let script = null, feedback = []; const history = [];
+export async function makeScript(story, { target = null, trend = null }) {
+  const topic = target ? "injury" : "stock"; const { notes, sources } = await research(story, target); if (target) await assertNoContact(story, notes); let script = null, feedback = []; const history = [];
   for (let round = 1; round <= 5; round++) {
-    script = await write(story, target, sources, notes, script, feedback); let bad = problems(script);
+    script = await write(story, target, trend, sources, notes, script, feedback); let bad = problems(script, topic, trend);
     if (bad.length) { log("round " + round + ": rules not met:", bad.join(" ")); feedback = bad; continue; }
     let checks = await factCheck(script, sources); history.push({ round, checks }); logChecks(checks, "round " + round);
     const fails = checks.filter((c) => c.verdict === "unsupported"); if (!fails.length) return { script, checks, sources, history };
     // Let the checker's own rewrites and removals stand if the result
     // still meets the rules and passes a fresh check.
     const n = script.lines.length - 1; const fixed = { ...script, lines: script.lines.map((l, i) => { const f = fails.find((c) => c.i === i); return f ? { ...l, text: f.fix } : l; }).filter((l) => l.text) };
-    if (fails.every((c) => c.i < n) && !problems(fixed).length) {
+    if (fails.every((c) => c.i < n) && !problems(fixed, topic, trend).length) {
       checks = await factCheck(fixed, sources); history.push({ round: round + "b", checks }); logChecks(checks, "round " + round + " after fixes");
       if (checks.every((c) => c.verdict !== "unsupported")) return { script: fixed, checks, sources, history };
     }

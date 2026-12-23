@@ -15,7 +15,7 @@
 | **Script, narration, FFmpeg render, publish** | **GitHub Actions**, after each ingest and every 15 min | `process.yml` → `scripts/render-queue.js` |
 | YouTube uploads | GitHub Actions, twice a day | `upload.yml` → `scripts/upload.js` |
 | Showcase Shorts | GitHub Actions, Sundays | `showcase.yml` → `scripts/showcase/` |
-| 3D "Story behind the headline" | GitHub Actions, daily check, only when an injury story fits | `story3d.yml` → `scripts/story3d/` |
+| 3D "Story behind the headline" | GitHub Actions, daily check, only when a story fits | `story3d.yml` → `scripts/story3d/` |
 
 **Keep heavy work off Vercel.** Anything that runs FFmpeg or waits on slow APIs belongs in Actions (free, unlimited minutes for a public repo). GitHub's schedules are best-effort and often hours late, which is why `process.yml` also starts when ingest finishes.
 
@@ -34,10 +34,10 @@
 
 - `prepare.mjs` picks a story and narrates it; `script.mjs` researches (Gemini with Google Search), writes, and fact-checks against the saved sources; `library.mjs` holds the shot templates, script rules, reliable-source list and shot planner. No DeepSeek fallback: without search grounding there is no video.
 - `render.py` / `scene.py` / `motion.py` / `anatomy.py`: Blender (`bpy`, Cycles on CPU, 12 parallel runners). `assemble.mjs` + `overlay.html`: captions, cards, music. `upload.mjs`: always private.
-- Injuries only for now, and never ones from contact (there is no collision shot, so a lone runner would misrepresent them).
+- Two topics: sports injuries (never ones from contact: there is no collision shot, so a lone runner would misrepresent them) and share price moves of 5% or more (no investment advice; the chart is a drawing without a scale, never real price data).
 - `drafts.json`: hand-written scripts by story id, which win over the generator in manual runs.
-- The character, "The Runner", must look the same in every video: smooth grey athletic mannequin, plain shorts and shoes, no face, no hair, no real kits, badges or numbers. Its look is fixed in `runner.py`. (A striped hairstyle of our own is kept there, switched off.) Never model a real person. Never use or imitate Roblox's hair, avatar body, logo or name. No gore.
-- Colours: room petrol `#14262B` with soft amber grid, healthy tissue soft red, injured part coral `#E07A5F`, labels amber `#F2A93B`.
+- The character, "The Runner", is the same in every video and in the channel avatar: smooth grey athletic mannequin, no face, and the chunky striped hair from `runner.py` (our own design). Clothes and place follow the story: `outfits.py` and `places.py` (football, soccer, basketball, baseball, athletics, office), chosen by `lookOf()` in `library.mjs`. Always generic: teal and cream, no real kits, badges, names, numbers, stadiums or company offices. Never model a real person. Never use or imitate Roblox's hair, avatar body, logo or name. No gore.
+- Colours: night sky and office in the brand petrol, amber trim, healthy tissue soft red, injured part coral `#E07A5F`, labels amber `#F2A93B`.
 
 ## AI models
 
