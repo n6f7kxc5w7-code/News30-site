@@ -59,9 +59,11 @@ async function fetchPage(url) {
   } catch (e) { return { url, text: "", status: e.name }; }
 }
 
-/** The parts of a page that talk about the injury, up to `max` characters. */
+/** The usable text of a page, up to `max` characters. Injuries: only the parts
+ *  about the injury. Share prices: all of it, because the reason for a move is
+ *  often in a paragraph that never mentions the shares. */
 function relevant(text, target, max = 9000) {
-  const re = !target ? /share|stock|percent|%|investor|earnings|revenue|profit|forecast|guidance|analyst|market/i : new RegExp(TARGETS[target].find.source + "|heal|recover|weeks|months|return to|recur|re-?injur|pain|pop|surgery|sprint", "i");
+  const re = !target ? /./ : new RegExp(TARGETS[target].find.source + "|heal|recover|weeks|months|return to|recur|re-?injur|pain|pop|surgery|sprint", "i");
   let out = ""; for (const p of text.split("\n")) if (p.length > 40 && re.test(p)) { if (out.length + p.length > max) break; out += p + "\n"; } return out;
 }
 

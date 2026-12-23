@@ -19,7 +19,7 @@ head = next(o for o in bpy.data.objects if o.name == "head").evaluated_get(bpy.c
 c = head.matrix_world @ (sum((Vector(v) for v in head.bound_box), Vector()) / 8)
 cam = sc.camera; cam.animation_data_clear(); cam.data.animation_data_clear(); cam.data.dof.animation_data_clear() if hasattr(cam.data.dof, "animation_data_clear") else None
 view = os.environ.get("VIEW", "front"); d = {"front": (-.78, -1.62, .10), "back": (-1.1, 1.4, .3), "side": (-1.8, 0, .05), "face": (0, -1.8, .05), "top": (-.4, -1.2, 1.3)}[view]
-cam.location = c + Vector(d); aim = c + Vector((0, 0, -.022)); cam.rotation_quaternion = (aim - cam.location).to_track_quat("-Z", "Y")
-cam.data.lens = 150; cam.data.dof.use_dof = True; cam.data.dof.aperture_fstop = 9.0; cam.data.dof.focus_distance = (c - cam.location).length - .06
+cam.location = c + Vector(d); aim = c + Vector((0, 0, -.0085)); cam.rotation_quaternion = (aim - cam.location).to_track_quat("-Z", "Y")
+cam.data.lens = 160; cam.data.dof.use_dof = True; cam.data.dof.aperture_fstop = 9.0; cam.data.dof.focus_distance = (c - cam.location).length - .06
 r = sc.render; r.engine = "CYCLES"; r.resolution_x = r.resolution_y = size; r.use_motion_blur = False; y = sc.cycles; y.device = "CPU"; y.samples = samples; y.use_denoising = True; y.max_bounces = 4
 sc.view_settings.view_transform = "Khronos PBR Neutral"; r.image_settings.file_format = "PNG"; r.filepath = out; bpy.ops.render.render(write_still=True)
