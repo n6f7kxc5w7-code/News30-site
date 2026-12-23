@@ -14,13 +14,16 @@ import { SHOTS, TARGETS, LOOKS, LAST_LINE, WORDS, problems, isMedical, isReliabl
 
 const log = (...a) => console.log("[story3d]", ...a);
 // Prices in USD per million tokens and per 1,000 searches (the first 5,000
-// searches a month are free). Flash doubles on 1 January 2027. Flash-Lite,
-// the backup model, is cheaper; it is counted at the Flash price.
+// searches a month are free). Flash doubles on 1 January 2027.
 const PRICE = Date.now() < Date.UTC(2027, 0, 1) ? { in: 0.75, out: 3.75, search: 14 } : { in: 1.5, out: 7.5, search: 14 };
 const spent = { calls: 0, in: 0, out: 0, searches: 0, models: new Set() };
 export const geminiCost = () => ({ ...spent, models: [...spent.models], tokensUsd: (spent.in * PRICE.in + spent.out * PRICE.out) / 1e6, searchUsd: (spent.searches * PRICE.search) / 1000 });
+// Always the full Flash model: Flash-Lite let false claims through the
+// fact-check. When Flash is busy we wait; there is no hurry here.
+const MODELS = [process.env.GEMINI_MODEL || "gemini-flash-latest"];
 async function ask(o) {
-  const r = await geminiGenerate({ maxTokens: 16384, timeoutMs: 90000, totalMs: 240000, ...o }); const u = r.usage || {};
+  let r; for (let i = 0; ; i++) try { r = await geminiGenerate({ maxTokens: 16384, timeoutMs: 120000, totalMs: 240000, models: MODELS, ...o }); break; } catch (e) { if (i >= 4 || !/^(timeout|empty|network|429-(?!credits)|5\d\d)/.test(e.reason || "network")) throw e; log("gemini is busy (" + (e.reason || e.message) + "), waiting"); await new Promise((q) => setTimeout(q, 15000 * (i + 1))); }
+  const u = r.usage || {};
   spent.calls++; spent.in += (u.promptTokenCount || 0) + (u.toolUsePromptTokenCount || 0); spent.out += (u.candidatesTokenCount || 0) + (u.thoughtsTokenCount || 0); spent.searches += ((r.grounding && r.grounding.webSearchQueries) || []).length; spent.models.add(r.version || r.model); return r;
 }
 const parse = (t) => { const m = t.replace(/^```(?:json)?|```$/gm, "").match(/\{[\s\S]*\}/); if (!m) throw new Error("the model returned no JSON"); return JSON.parse(m[0]); };
@@ -124,14 +127,14 @@ const STYLE = `You write 40-second scripts for "Story behind the headline", a 3D
 STYLE
 - Line 1 is the hook: a strange or alarming claim that is TRUE, about YOUR body, under 16 words. It should make someone stop scrolling. Never "today we're talking about", no greeting, no question.
 - Then drop the viewer into the action. Second person, present tense ("You're sprinting full speed..."). Follow the body moment by moment: one physical step per sentence, and each sentence is one shot.
-- Short, punchy, spoken sentences, most of them 5 to 12 words. Mix in a very short one for impact. Say what is seen and felt, in concrete words; no medical jargon without a plain meaning.
+- Short, punchy, spoken sentences, most of them 4 to 10 words, with contractions ("it's", "you're"). Use 13 to 16 lines, and at least two of them very short ("Then, pop."). Say what is seen and felt, in concrete words; no medical jargon without a plain meaning.
 - Build tension: things look fine, then something starts to go wrong, then it gives. The injury line says it with a word like "tears", "snaps" or "pop".
 - Write for a 12-year-old. If a source says it in textbook words, say what that looks or feels like instead: "your knee caves inward", not "valgus collapse". Vivid plain verbs are welcome as long as the meaning is what the source says.
 - At least one everyday comparison (your own, not one from the example) that makes the mechanics click, and one surprising twist near the end, the fact people will repeat to a friend. Set the twist up ("And the cruel part:", "Here's the strange thing:") in your own words.
 - The second-to-last line ties back to the headline and may name the person. The last line is exactly: "${LAST_LINE}"
-- ${WORDS.min}-${WORDS.max} words in total, last line included. One sentence per line, 9 to 18 lines.
+- ${WORDS.min}-${WORDS.max} words in total, last line included. One sentence per line.
 FACTS
-- Every factual claim must be stated in the SOURCES. If they disagree, use the more cautious one. No numbers that are not in them.
+- Every factual claim must be stated in the SOURCES. If they disagree, use the more cautious one. No numbers that are not in them, no "strongest", "main" or "most" unless a source says it.
 - The person's name appears only in the headline line, with only what the source says about them. The "you" is never that person, and never say or imply how that person got hurt. No "just", "today" or "now" about the news unless it is dated today.
 - No gore. Plain words. American spelling. No dashes, emoji or markdown: it is read aloud.
 SHOTS: give each line the template that fits what it says:
@@ -159,8 +162,8 @@ const STOCK_SHAPE = `Reply as JSON:
  "figures": [{"name": "One-day move", "value": "-12%"}], "headline_card": "the headline in under 70 characters, company named"}
 figures: 2 or 3 numbers, all from the sources and all said in the lines that use the figures shot. headline: true only on the second-to-last line.`;
 
-const SHAPE = `Reply as JSON:
-{"title": "YouTube title, under 70 characters, a hook, no person's name", "lines": [{"text": "...", "shot": "sprint", "headline": false}],
+const SHAPE = `Reply as JSON. First write 5 different hooks, then use the most alarming one that is fully true as line 1:
+{"hooks": ["...", "...", "...", "...", "..."], "title": "YouTube title, under 70 characters, a hook, no person's name", "lines": [{"text": "...", "shot": "sprint", "headline": false}],
  "recovery": [{"name": "Mild strain", "time": "up to 3 weeks", "weeks": 3}], "headline_card": "the headline in under 70 characters, person's name included"}
 recovery: 2 or 3 rows from mild to severe, all from the sources. name: at most 16 characters. time: at most 18 characters, like "4 to 6 months". weeks: the upper end as a plain number, only used to draw the bar. If the sources give no healing times, leave recovery empty and do not use the recovery shot. headline: true only on the second-to-last line.`;
 
@@ -180,6 +183,7 @@ verdict:
 HOW STRICT
 - This is spoken storytelling for a general audience. Judge the MEANING, not the wording. Plain or vivid words for the same event are fine: a rupture "snaps", "tears", "gives way" or "rips"; a knee that collapses "caves in" or "buckles"; the body part may be called by an everyday name. Do not fail a line for tone, for leaving out detail, or because the exact phrase is not in a source.
 - Be strict about substance: numbers, times, how often or how likely something is, causes, which body part does what, superlatives ("most", "main", "only"), what a patient feels, and everything about a named person must match a source. A claim that is broader, more certain or more severe than the source is unsupported.
+- A one-word sound like "Pop." or "Snap." is "no_claim" if a source says the injury can pop, snap or tear.
 - The title and the hook may be dramatic but must be true. A title needs no quote of its own words, only a source for what it claims.
 - A fix keeps the script's voice: short, spoken, second person, under 14 words, no medical jargon, no copied textbook sentences.
 Reply as JSON: {"checks": [{"n": 1, "verdict": "...", "source": "S2", "quote": "...", "fix": "", "why": "short"}]}`, contents: [{ role: "user", text: `SOURCES\n${pack(sources)}\n\nITEMS\n${items.map((t, i) => i + 1 + ". " + t).join("\n")}` }] });
@@ -188,6 +192,7 @@ Reply as JSON: {"checks": [{"n": 1, "verdict": "...", "source": "S2", "quote": "
   return items.map((line, i) => {
     const c = got.find((x) => Number(x.n) === i + 1) || { verdict: "unsupported", why: "not checked by the model", fix: "" };
     let verdict = ["supported", "no_claim"].includes(c.verdict) ? c.verdict : "unsupported", why = c.why || "";
+    if (/^\W*(then,? )?(pop|snap)\W*$/i.test(line) && sources.some((s) => /\b(pop|popping|snap|snapping)\b/i.test(s.text))) { verdict = "no_claim"; why = ""; }
     // Trust the quote, not the verdict: it has to be in the saved page.
     if (verdict === "supported") { const q = norm(c.quote || ""); if (q.split(" ").length < 5 || !(pages[c.source] || "").includes(q)) { verdict = "unsupported"; why = "the quote is not in " + (c.source || "any source"); } }
     return { i, line, verdict, source: c.source || "", quote: c.quote || "", fix: String(c.fix || "").trim(), why };
@@ -215,7 +220,7 @@ export async function makeScript(story, { target = null, trend = null }) {
     // Let the checker's own rewrites and removals stand if the result
     // still meets the rules and passes a fresh check.
     const n = script.lines.length - 1; const fixed = { ...script, lines: script.lines.map((l, i) => { const f = fails.find((c) => c.i === i); return f ? { ...l, text: f.fix } : l; }).filter((l) => l.text) };
-    if (fails.length <= 2 && fails.every((c) => c.i < n) && !problems(fixed, topic, trend, EXAMPLE).length) {
+    if (fails.length <= 2 && fails.every((c) => c.i > 0 && c.i < n) && !problems(fixed, topic, trend, EXAMPLE).length) {
       checks = await factCheck(fixed, sources); history.push({ round: round + "b", checks }); logChecks(checks, "round " + round + " after fixes");
       if (checks.every((c) => c.verdict !== "unsupported")) return { script: fixed, checks, sources, history, changes: logChanges(history) };
     }

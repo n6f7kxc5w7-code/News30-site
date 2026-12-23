@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix: { story: ["e839e663-1883-4fda-b722-48a2161fa645", "7a487282-6d90-49d8-9c3c-b122306b5730"] }
-    steps: # second trial
+    steps: # third trial
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: "22" }

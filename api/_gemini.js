@@ -77,12 +77,14 @@ export function geminiConfigured() {
  * @param {number}  [o.timeoutMs]  per-attempt timeout
  * @param {number}  [o.totalMs]    budget for ALL attempts together (Vercel
  *                                 kills functions at 60s, so this matters)
+ * @param {string[]} [o.models]   use exactly these models instead of the
+ *                                 usual chain with its Flash-Lite backup
  * @returns {Promise<{ text: string, model: string, grounding: object|null, usage: object|null, version: string }>}
  *          grounding: Google's groundingMetadata (the web sources) when
  *          search was used; usage: token counts; version: the exact model
  *          behind a "latest" alias
  */
-export async function geminiGenerate({ system, contents, json = false, search = false, requireSearch = false, maxTokens = 4096, timeoutMs = 25000, totalMs = 45000 }) {
+export async function geminiGenerate({ system, contents, json = false, search = false, requireSearch = false, maxTokens = 4096, timeoutMs = 25000, totalMs = 45000, models = null }) {
   const deadline = Date.now() + totalMs;
   const key = process.env.GEMINI_API_KEY;
   if (!key) throw failure("GEMINI_API_KEY not set", "no-key");
@@ -100,7 +102,7 @@ export async function geminiGenerate({ system, contents, json = false, search = 
   if (search) body.tools = [{ google_search: {} }];
 
   let lastErr = null;
-  for (const model of modelChain()) {
+  for (const model of models || modelChain()) {
     let attemptBody = body;
     for (let attempt = 0; attempt < 2; attempt++) {
       const left = deadline - Date.now();
