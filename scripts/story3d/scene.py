@@ -135,7 +135,7 @@ def build(tl, only=None):
         l = bpy.data.lights.new(nm, "AREA"); l.size = size; l.energy = power; l.color = col; o = bpy.data.objects.new(nm, l); o.location = loc
         o.rotation_euler = (Vector((0, 0, .9)) - Vector(loc)).to_track_quat("-Z", "Y").to_euler(); sc.collection.objects.link(o); o.parent = rig; return l
     low = .68 if look == "office" else 1   # under the ceiling
-    LIGHTS = {area("key", (-2.6, -2.4, 4.2 * low), 1.6, 1, (1, .95, .88)): 330, area("rim", (2.4 * low, 3.0 * low, 3.4 * low * 1.2), 1.2, 1, (1, .78, .48)): 330, area("fill", (3.2, -2.6, 2.2), 2.5, 1, (.80, .93, 1)): 130}
+    LIGHTS = {area("key", (-2.6, -2.4, 4.2 * low), 1.6, 1, (1, .95, .88)): 330, area("rim", (2.4 * low, 3.0 * low, 3.4 * low * 1.2), 1.2, 1, (.86, .93, 1) if look == "office" else (1, .78, .48)): 180 if look == "office" else 330, area("fill", (3.2, -2.6, 2.2), 2.5, 1, (.80, .93, 1)): 130}
     cam_d = bpy.data.cameras.new("cam"); cam = bpy.data.objects.new("cam", cam_d); sc.collection.objects.link(cam); sc.camera = cam; cam_d.sensor_fit = "VERTICAL"; cam_d.sensor_height = 36
     cam.rotation_mode = "QUATERNION"; cam_d.dof.use_dof = True; cam_d.dof.aperture_fstop = 4.0; S = M.smoothstep; track = {}; jobs = []
     seg, off, az0 = anatomy.focus(target, Lt, Ls); fb, al = ("upperleg01.R", B.al["thighR"]) if seg == "thigh" else ("lowerleg01.R", B.al["shankR"])
