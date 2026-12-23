@@ -70,14 +70,18 @@ export function geminiConfigured() {
  * @param {Array}   o.contents     [{ role: "user"|"model", text }]
  * @param {boolean} [o.json]       ask for a JSON response
  * @param {boolean} [o.search]     ground answers with Google Search
+ * @param {boolean} [o.requireSearch] with search: fail rather than answer
+ *                                 without grounding
  * @param {number}  [o.maxTokens]  output cap (includes "thinking" tokens on
  *                                 newer models, so keep it generous)
  * @param {number}  [o.timeoutMs]  per-attempt timeout
  * @param {number}  [o.totalMs]    budget for ALL attempts together (Vercel
  *                                 kills functions at 60s, so this matters)
- * @returns {Promise<{ text: string, model: string }>}
+ * @returns {Promise<{ text: string, model: string, grounding: object|null }>}
+ *          grounding: Google's groundingMetadata (the web sources) when
+ *          search was used
  */
-export async function geminiGenerate({ system, contents, json = false, search = false, maxTokens = 4096, timeoutMs = 25000, totalMs = 45000 }) {
+export async function geminiGenerate({ system, contents, json = false, search = false, requireSearch = false, maxTokens = 4096, timeoutMs = 25000, totalMs = 45000 }) {
   const deadline = Date.now() + totalMs;
   const key = process.env.GEMINI_API_KEY;
   if (!key) throw failure("GEMINI_API_KEY not set", "no-key");
@@ -114,7 +118,7 @@ export async function geminiGenerate({ system, contents, json = false, search = 
         if (!r.ok) {
           const msg = (data.error && data.error.message) || "";
           // Search grounding not allowed on this model/key → same model, no search.
-          if (r.status === 400 && attemptBody.tools) {
+          if (r.status === 400 && attemptBody.tools && !requireSearch) {
             const { tools, ...rest } = attemptBody;
             attemptBody = rest;
             continue;
@@ -138,7 +142,7 @@ export async function geminiGenerate({ system, contents, json = false, search = 
           console.error("[gemini]", lastErr.message);
           break; // next model
         }
-        return { text, model };
+        return { text, model, grounding: (cand && cand.groundingMetadata) || null };
       } catch (e) {
         if (e && e.name === "AbortError") {
           lastErr = failure("Gemini " + model + " timed out", "timeout");

@@ -12,7 +12,7 @@ hand-written in `../motion.py`: no motion-capture or Mixamo data.
 
 # the-runner-avatar.jpg
 
-Channel avatar, rendered by `../avatar.py` from the same model as the
-videos. The Runner's striped hair is defined once, in `../runner.py`,
-modelled from scratch in code. Change it there and nowhere else, then
-re-render the avatar so it keeps matching the videos.
+Channel avatar, rendered by `../avatar.py` from the same model, colours and
+room as the videos. If the Runner's look changes in `../runner.py`,
+re-render it. `the-runner-avatar-hair.jpg` is the earlier version with the
+striped hair (our own design), which the videos no longer use.

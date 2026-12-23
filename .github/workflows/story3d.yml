@@ -1,30 +1,47 @@
 # .github/workflows/story3d.yml
 #
-# PROTOTYPE, never scheduled: the 3D "story behind the headline" Short
-# (template: sprint → hamstring injury). See scripts/story3d/.
+# "Story behind the headline": a ~40 s 3D Short that shows what happens
+# inside the body when a sports injury makes the news. See scripts/story3d/.
 #
-#   prepare   checks the story, makes the narration, fixes the timing
+#   prepare   finds a story our shot library can show (injuries only for
+#             now), writes and fact-checks the script with Gemini, makes
+#             the narration, plans one shot per line
 #   render    Blender (the bpy Python module, headless, Cycles on CPU),
-#             split over 12 runners that each draw every 12th frame
-#   assemble  captions, cards, music, encode; uploads to YouTube only
-#             when asked, as a PRIVATE draft with no publish date
+#             split over 12 runners that each draw every 12th 3D frame
+#   assemble  captions, cards, music, encode, upload
+#
+# Daily, but only makes a video when a suitable story exists: most days it
+# ends green after "prepare" with a notice. Scheduled videos go up PRIVATE
+# and publish themselves the next day at ~19:05 Oslo (the other showcase
+# Shorts use 17:05 on Mon/Wed/Fri), so one can still be stopped in Studio.
+# Manual runs make a private draft with no publish date.
+#
+# Quota: one upload is 1600 of the 10,000 daily units, so on such a day the
+# 15:00 news upload may stop one video early; that video waits in the queue.
 #
 # To redo only the last step, pass frames_from = the id of an earlier run.
+# Stop everything: repo variable PIPELINE_ENABLED=false.
 
-name: 3D story prototype
+name: 3D story behind the headline
 
 on:
+  schedule:
+    - cron: "20 10 * * *" # UTC, between the two news upload runs
   workflow_dispatch:
     inputs:
+      story_id:
+        description: "Use this published_stories id (empty: pick one)"
+        type: string
+        default: ""
       upload:
         description: "Upload as a private YouTube draft (1600 quota units)"
         type: boolean
-        default: false
+        default: true
       frames_from:
-        description: "Reuse narration and frames from this run id"
+        description: "Reuse script, narration and frames from this run id"
         type: string
         default: ""
-  # Branch-only trigger while this is a prototype.
+  # TEMPORARY, for the first draft from the working branch.
   push:
     branches: [claude/gracious-dijkstra-ead7df]
     paths: [".github/workflows/story3d.yml"]
@@ -34,16 +51,21 @@ permissions:
   actions: read
 
 env:
-  UPLOAD: ${{ inputs.upload || 'false' }}
+  UPLOAD: ${{ github.event_name == 'schedule' || inputs.upload || 'false' }}
   FRAMES_FROM: ${{ inputs.frames_from || '' }}
+  STORY_ID: ${{ inputs.story_id || (github.event_name == 'push' && '6dc3f48e-cf65-474c-b954-57dcf5d6198f') || '' }}
+
+concurrency: { group: story3d, cancel-in-progress: false }
 
 jobs:
   prepare:
+    if: vars.PIPELINE_ENABLED != 'false'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 30
     outputs:
       source: ${{ steps.plan.outputs.source }}
-      render: ${{ steps.plan.outputs.render }}
+      render: ${{ steps.make.outputs.found == 'true' }}
+      ready: ${{ steps.make.outputs.found == 'true' || steps.plan.outputs.render == 'false' }}
       upload: ${{ steps.plan.outputs.upload }}
     steps:
       - id: plan
@@ -56,14 +78,16 @@ jobs:
         with: { node-version: "22" }
       - if: steps.plan.outputs.render == 'true'
         run: npm install @supabase/supabase-js ffmpeg-static --no-save
-      - if: steps.plan.outputs.render == 'true'
+      - id: make
+        if: steps.plan.outputs.render == 'true'
         env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           FISH_API_KEY: ${{ secrets.FISH_API_KEY }}
           FISH_VOICE_ID: ${{ secrets.FISH_VOICE_ID }}
         run: node scripts/story3d/prepare.mjs prep
-      - if: steps.plan.outputs.render == 'true'
+      - if: steps.make.outputs.found == 'true'
         uses: actions/upload-artifact@v4
         with: { name: prep, path: prep, retention-days: 7, if-no-files-found: error }
 
@@ -86,13 +110,13 @@ jobs:
           pip install -q bpy==5.3.1 numpy
       - uses: actions/download-artifact@v4
         with: { name: prep, path: prep }
-      - run: python scripts/story3d/render.py prep/timeline.json frames ${{ matrix.part }} 99999 12
+      - run: python scripts/story3d/render.py prep/timeline.json frames ${{ matrix.part }} 12
       - uses: actions/upload-artifact@v4
         with: { name: "frames-${{ matrix.part }}", path: frames, retention-days: 7, if-no-files-found: error }
 
   assemble:
     needs: [prepare, render]
-    if: ${{ !cancelled() && needs.prepare.result == 'success' && (needs.render.result == 'success' || needs.prepare.outputs.render == 'false') }}
+    if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.prepare.outputs.ready == 'true' && (needs.render.result == 'success' || needs.prepare.outputs.render == 'false') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     concurrency: { group: youtube-upload, cancel-in-progress: false }
@@ -113,12 +137,15 @@ jobs:
       - name: Contact sheet in the log (base64 JPEG, for review without a download)
         run: |
           FF=$(node -p "require('ffmpeg-static')")
-          "$FF" -loglevel error -i story3d.mp4 -vf "fps=1,scale=200:-1,tile=9x4" -frames:v 1 -q:v 6 sheet.jpg
+          "$FF" -loglevel error -i story3d.mp4 -vf "fps=1,scale=200:-1,tile=11x5" -frames:v 1 -q:v 6 sheet.jpg
           echo "SHEET-BEGIN"; base64 -w 3000 sheet.jpg; echo "SHEET-END"
           "$FF" -hide_banner -i story3d.mp4 -af volumedetect -vn -f null - 2>&1 | grep -E "mean_volume|max_volume|Stream|Duration"
-      - name: Upload as a private draft
+      - name: Upload (always private)
         if: needs.prepare.outputs.upload == 'true'
         env:
+          DRAFT: ${{ github.event_name != 'schedule' }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
           YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
           YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}

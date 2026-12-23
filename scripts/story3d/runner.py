@@ -1,4 +1,7 @@
-"""The Runner's signature hair: the one place it is defined.
+"""The Runner's look: the one place it is defined.
+
+The standard Runner has NO hair (HAIR = False). The striped hair below is
+kept as an option; switching it on changes every video and the avatar.
 
 Used by scene.py (every video) and avatar.py (the channel avatar), so the
 character always looks the same. Modelled here from scratch: broad, wavy,
@@ -12,6 +15,9 @@ no facial features, plain shorts and shoes, no kits, badges or names.
 Pure numpy; no Blender in this file.
 """
 import numpy as np
+
+HAIR = False
+GREY, SHORTS, SHOES = (.235, .245, .255), (.036, .040, .043), (.62, .61, .57)   # linear RGB, the same in every video
 
 # Stripe colours, from the dark to the light side of a stripe.
 STRIPES = [(0.0, (.034, .010, .004)), (.40, (.105, .034, .008)), (.74, (.245, .098, .020)), (1.0, (.430, .205, .050))]

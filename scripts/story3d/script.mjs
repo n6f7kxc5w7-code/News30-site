@@ -1,0 +1,158 @@
+// scripts/story3d/script.mjs
+// Script generator for "Story behind the headline":
+//   1. research    Gemini with Google Search grounding finds the facts; we
+//                  fetch the pages it used and keep only reliable ones
+//   2. write       a 100-120 word script, using only those pages
+//   3. factCheck   a second Gemini call checks every line against the saved
+//                  pages, and must quote the source. A quote we can't find
+//                  in the page counts as unsupported. Unsupported lines are
+//                  rewritten or removed, then checked again.
+// No fallback to another model: without grounding there is no video.
+
+import { geminiGenerate } from "../../api/_gemini.js";
+import { SHOTS, TARGETS, LAST_LINE, WORDS, problems, isMedical, isReliable } from "./library.mjs";
+
+const log = (...a) => console.log("[story3d]", ...a);
+const ask = (o) => geminiGenerate({ maxTokens: 16384, timeoutMs: 90000, totalMs: 240000, ...o });
+const parse = (t) => { const m = t.replace(/^```(?:json)?|```$/gm, "").match(/\{[\s\S]*\}/); if (!m) throw new Error("the model returned no JSON"); return JSON.parse(m[0]); };
+const norm = (s) => String(s).toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, " ").trim();
+
+/* ── can this story be told with our shots? ── */
+export async function classify(story, target) {
+  const { text } = await ask({ json: true, contents: [{ role: "user", text: `Our 3D figure can only show a lone runner who injures the ${TARGETS[target].label.toLowerCase()} while sprinting, landing or changing direction. Decide if this news story fits.
+fit = true ONLY if a real person has, or is returning from, an injury to that exact body part, and the story does not say it came from contact, a blow or a fall.
+Reply as JSON: {"fit": true|false, "reason": "short", "person": "full name", "role": "e.g. Michigan quarterback", "side": "left"|"right"|"unknown"}
+HEADLINE: ${story.headline}
+SUMMARY: ${story.description || ""}
+SCRIPT: ${story.script || ""}` }] });
+  return parse(text);
+}
+
+/** After the research: skip it if the injury came from contact. */
+async function assertNoContact(story, notes) {
+  const { text } = await ask({ json: true, contents: [{ role: "user", text: `From these notes only: was the injury in this story caused by contact (a tackle, collision, blow, awkward fall onto someone)? Reply as JSON: {"contact": "yes"|"no"|"unknown", "why": "short"}\nHEADLINE: ${story.headline}\nNOTES:\n${notes}` }] });
+  const r = parse(text); log("caused by contact:", r.contact, "(" + r.why + ")");
+  if (r.contact !== "no" && r.contact !== "unknown") throw Object.assign(new Error("the injury came from contact, which our shots can't show: " + r.why), { unfit: true });
+}
+
+/* ── sources ── */
+const ENT = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", ndash: "-", mdash: "-", rsquo: "'", lsquo: "'", ldquo: '"', rdquo: '"' };
+export const htmlToText = (h) => h.replace(/<(script|style|noscript|svg|nav|footer|header|form)\b[\s\S]*?<\/\1>/gi, " ").replace(/<\/(p|li|h\d|div|tr)>/gi, "\n").replace(/<[^>]+>/g, " ")
+  .replace(/&(#x?[0-9a-f]+|\w+);/gi, (m, e) => (e[0] === "#" ? String.fromCodePoint(Math.min(0x10ffff, parseInt(e.slice(e[1] === "x" ? 2 : 1), e[1] === "x" ? 16 : 10) || 32)) : ENT[e] || " ")).replace(/[ \t]+/g, " ").replace(/\s*\n\s*/g, "\n").trim();
+
+async function fetchPage(url) {
+  try {
+    const r = await fetch(url, { signal: AbortSignal.timeout(15000), redirect: "follow", headers: { "User-Agent": "Mozilla/5.0 (compatible; NewsFactCheck/1.0)", Accept: "text/html" } });
+    if (!r.ok || !/html/.test(r.headers.get("content-type") || "")) return { url: r.url || url, text: "", status: r.status };
+    const html = (await r.text()).slice(0, 3e6); const title = (html.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1];
+    return { url: r.url || url, title: title ? htmlToText(title).slice(0, 140) : "", text: htmlToText(html), status: r.status };
+  } catch (e) { return { url, text: "", status: e.name }; }
+}
+
+/** The parts of a page that talk about the injury, up to `max` characters. */
+function relevant(text, target, max = 9000) {
+  const re = new RegExp(TARGETS[target].find.source + "|heal|recover|weeks|months|return to|recur|re-?injur|pain|pop|surgery|sprint", "i");
+  let out = ""; for (const p of text.split("\n")) if (p.length > 40 && re.test(p)) { if (out.length + p.length > max) break; out += p + "\n"; } return out;
+}
+
+export async function research(story, target) {
+  const { text, grounding, model } = await ask({ search: true, requireSearch: true, contents: [{ role: "user", text: `Use Google Search. Research the ${TARGETS[target].label.toLowerCase()} injury behind this news story, for a short explainer video.
+HEADLINE: ${story.headline}
+SUMMARY: ${story.description || ""}
+Find, from medical sources (NIH/PubMed, AAOS OrthoInfo, Cleveland Clinic, Mayo Clinic, NHS, Johns Hopkins) and major news outlets only:
+1. what this tissue does while running, and at which moment it is most at risk, step by step
+2. what the injury feels like
+3. typical recovery times for mild, partial and complete injuries
+4. one surprising, well-documented fact (for example how often it comes back)
+5. what is actually reported about this person's injury, and whether contact caused it
+Answer as a short list of facts.` }] });
+  const chunks = ((grounding && grounding.groundingChunks) || []).map((c) => c.web && c.web.uri).filter(Boolean);
+  if (!chunks.length) throw new Error("Gemini answered without Google Search sources");
+  const urls = [...new Set([story.article_url, ...TARGETS[target].curated, ...chunks].filter(Boolean))].slice(0, 24);
+  const pages = await Promise.all(urls.map(fetchPage)); const sources = []; const seen = new Set();
+  // Our own stored summary of the outlet's report always counts as a source.
+  sources.push({ id: "S1", url: story.article_url, title: story.source + ": " + story.headline, text: [story.headline, story.description].filter(Boolean).join("\n") });
+  for (const p of pages) {
+    const key = p.url.split(/[?#]/)[0]; const ok = isReliable(p.url, story); const body = ok ? relevant(p.text, target) : "";
+    if (!ok || body.length < 200 || seen.has(key)) { if (!seen.has(key)) log("source skipped:", key.slice(0, 110), ok ? "(no usable text, " + p.status + ")" : "(not on the reliable list)"); seen.add(key); continue; }
+    seen.add(key); sources.push({ id: "S" + (sources.length + 1), url: key, title: p.title, text: body });
+  }
+  log("research by", model + ":", chunks.length, "search results,", sources.length, "usable sources"); for (const s of sources) log("  ", s.id, s.url);
+  if (sources.filter((s) => isMedical(s.url)).length < 2) throw Object.assign(new Error("fewer than 2 reliable medical sources could be read"), { unfit: true });
+  return { notes: text, sources };
+}
+
+const pack = (sources) => sources.map((s) => `[${s.id}] ${s.title || ""} ${s.url}\n${s.text}`).join("\n\n");
+
+const EXAMPLE = `Your leg is about to tear itself, and you won't feel it coming. You're sprinting full speed down the wing. Every stride, your leg swings forward like a whip. At the back of your thigh, three muscles, your hamstrings, have one job: catch that leg before your knee snaps straight. So they pull back while they're being stretched. It's like braking a car while it's being towed. Usually they win. But tired, cold, or one step too fast, the fibres start to give. Pop. Thousands of tiny strands tear at once. Players say it feels like being kicked, but nobody's there. A small tear? Back in a few weeks. A full tear can mean surgery and months out. And the cruel part: once it's happened, it's more likely to happen again. That's the story behind today's headline. The rest, in 30 seconds, on news30.live.`;
+
+const STYLE = `You write 40-second scripts for "Story behind the headline", a 3D animation that shows what happens inside the body.
+STYLE
+- Line 1 is a hook: a strange or alarming claim that is TRUE. Never "today we're talking about", no greeting, no question.
+- Second person, present tense ("You're sprinting..."). One physical step per sentence. Short, spoken sentences.
+- At least one everyday comparison (your own, not one from the example) and one surprising twist near the end.
+- The second-to-last line ties back to the headline and may name the person. The last line is exactly: "${LAST_LINE}"
+- ${WORDS.min}-${WORDS.max} words in total, last line included. One sentence per line, 9 to 18 lines.
+FACTS
+- Every factual claim must be stated in the SOURCES. If they disagree, use the more cautious one. No numbers that are not in them.
+- The person's name appears only in the headline line, with only what the source says about them. The "you" is never that person, and never say or imply how that person got hurt.
+- No gore. Plain words. American spelling. No dashes, emoji or markdown: it is read aloud.
+SHOTS: give each line the template that fits what it says:
+${Object.entries(SHOTS).map(([k, v]) => "- " + k + ": " + v.use).join("\n")}
+A good order: sprint, slow, xray, injury, pullup, recovery, hold, end.
+STYLE EXAMPLE (for rhythm only; do not reuse its facts, phrases or comparisons):
+"${EXAMPLE}"`;
+
+const SHAPE = `Reply as JSON:
+{"title": "YouTube title, under 70 characters, a hook, no person's name", "lines": [{"text": "...", "shot": "sprint", "headline": false}],
+ "recovery": [{"name": "Mild strain", "time": "up to 3 weeks", "weeks": 3}], "headline_card": "the headline in under 70 characters, person's name included"}
+recovery: 2 or 3 rows from mild to severe, weeks = the upper end as a number, all from the sources. headline: true only on the second-to-last line.`;
+
+async function write(story, target, sources, notes, previous, feedback) {
+  const { text, model } = await ask({ json: true, system: STYLE, contents: [{ role: "user", text: `INJURY: ${TARGETS[target].label}\nHEADLINE: ${story.headline} (${story.source})\n\nSOURCES\n${pack(sources)}\n\nRESEARCH NOTES (only usable where the sources say the same)\n${notes}\n\n${previous ? "YOUR LAST VERSION\n" + JSON.stringify(previous) + "\n\nFIX THIS\n- " + feedback.join("\n- ") + "\n\n" : ""}${SHAPE}` }] });
+  const s = parse(text); s.lines = (s.lines || []).map((l) => ({ text: String(l.text || "").trim(), shot: l.shot, headline: !!l.headline })); s.recovery = s.recovery || []; s.model = model; return s;
+}
+
+/** Second pass. → [{ i, line, verdict, source, quote, fix, why }] */
+export async function factCheck(script, sources) {
+  const items = [...script.lines.slice(0, -1).map((l) => l.text), ...script.recovery.map((r) => "Recovery card: " + r.name + ": " + r.time), "Headline card: " + script.headline_card, "Title: " + script.title];
+  const { text, model } = await ask({ json: true, system: `You are a strict fact-checker for a news channel. Judge each numbered item ONLY against the SOURCES, not your own knowledge.
+verdict:
+- "supported": the sources state it. Copy a quote of 6 to 30 consecutive words, exactly as written, that proves it.
+- "no_claim": it makes no checkable claim (setting the scene like "You're sprinting", or a comparison that is clearly a figure of speech). Be sparing: anatomy, causes, feelings, times, risks, numbers and anything about a named person ARE claims.
+- "unsupported": anything else, including exaggerations and numbers that differ. Give "fix": a rewrite in the same voice and about the same length that the sources DO support, or "" to remove it.
+Reply as JSON: {"checks": [{"n": 1, "verdict": "...", "source": "S2", "quote": "...", "fix": "", "why": "short"}]}`, contents: [{ role: "user", text: `SOURCES\n${pack(sources)}\n\nITEMS\n${items.map((t, i) => i + 1 + ". " + t).join("\n")}` }] });
+  const got = parse(text).checks || []; const pages = Object.fromEntries(sources.map((s) => [s.id, norm(s.text)]));
+  log("fact-check by", model);
+  return items.map((line, i) => {
+    const c = got.find((x) => Number(x.n) === i + 1) || { verdict: "unsupported", why: "not checked by the model", fix: "" };
+    let verdict = ["supported", "no_claim"].includes(c.verdict) ? c.verdict : "unsupported", why = c.why || "";
+    // Trust the quote, not the verdict: it has to be in the saved page.
+    if (verdict === "supported") { const q = norm(c.quote || ""); if (q.split(" ").length < 5 || !(pages[c.source] || "").includes(q)) { verdict = "unsupported"; why = "the quote is not in " + (c.source || "any source"); } }
+    return { i, line, verdict, source: c.source || "", quote: c.quote || "", fix: String(c.fix || "").trim(), why };
+  });
+}
+
+export function logChecks(checks, label = "fact-check") {
+  for (const c of checks) log(label, c.verdict === "supported" ? "OK  " + c.source : c.verdict === "no_claim" ? "--    " : "FAIL  ", "|", c.line, c.verdict === "supported" ? '| "' + c.quote.slice(0, 120) + '"' : c.verdict === "unsupported" ? "| " + c.why + (c.fix ? " → " + c.fix : " → remove") : "");
+}
+
+/** The whole chain. Throws if no version passes every check. */
+export async function makeScript(story, target) {
+  const { notes, sources } = await research(story, target); await assertNoContact(story, notes); let script = null, feedback = []; const history = [];
+  for (let round = 1; round <= 5; round++) {
+    script = await write(story, target, sources, notes, script, feedback); let bad = problems(script);
+    if (bad.length) { log("round " + round + ": rules not met:", bad.join(" ")); feedback = bad; continue; }
+    let checks = await factCheck(script, sources); history.push({ round, checks }); logChecks(checks, "round " + round);
+    const fails = checks.filter((c) => c.verdict === "unsupported"); if (!fails.length) return { script, checks, sources, history };
+    // Let the checker's own rewrites and removals stand if the result
+    // still meets the rules and passes a fresh check.
+    const n = script.lines.length - 1; const fixed = { ...script, lines: script.lines.map((l, i) => { const f = fails.find((c) => c.i === i); return f ? { ...l, text: f.fix } : l; }).filter((l) => l.text) };
+    if (fails.every((c) => c.i < n) && !problems(fixed).length) {
+      checks = await factCheck(fixed, sources); history.push({ round: round + "b", checks }); logChecks(checks, "round " + round + " after fixes");
+      if (checks.every((c) => c.verdict !== "unsupported")) return { script: fixed, checks, sources, history };
+    }
+    feedback = fails.map((c) => `"${c.line}" is not supported by the sources (${c.why}). ${c.fix ? "Use something like: " + c.fix : "Remove or replace it with something the sources say."}`);
+  }
+  throw Object.assign(new Error("no script passed the fact-check after 5 rounds"), { unfit: true });
+}

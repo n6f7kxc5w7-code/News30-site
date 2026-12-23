@@ -24,7 +24,7 @@ function offsetMinutes(ms) {
 }
 
 /** UTC instant for a wall-clock time in Oslo. */
-function osloToUtc(y, m, d, h, min) {
+export function osloToUtc(y, m, d, h, min) {
   let ms = Date.UTC(y, m, d, h, min);
   ms -= offsetMinutes(ms) * 60000;
   ms = Date.UTC(y, m, d, h, min) - offsetMinutes(ms) * 60000; // settle across a DST edge

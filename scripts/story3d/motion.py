@@ -1,4 +1,4 @@
-"""Motion for the 3D story templates: pure numpy, no Blender.
+"""Motion for the 3D shot library: pure numpy, no Blender.
 
 Joint angles in degrees, "+" = the natural forward/bending direction.
 Each limb segment has a hanging frame H (straight down = rest) and a
@@ -104,7 +104,7 @@ class Body:
             th = pel @ rx(-a["hip" + S] - a["lean"] * .35) @ ry(-m * a["abd" + S]); sh = th @ rx(a["knee" + S])
             for n in ("upperleg01.", "upperleg02."): G[n + S] = th @ s.al["thigh" + S]
             for n in ("lowerleg01.", "lowerleg02."): G[n + S] = sh @ s.al["shank" + S]
-            G["foot." + S] = sh @ rx(-a["ankle" + S]); G["toes." + S] = G["foot." + S] @ rx(-a["toes" + S])
+            G["foot." + S] = sh @ ry(m * a.get("roll" + S, 0)) @ rx(-a["ankle" + S]); G["toes." + S] = G["foot." + S] @ rx(-a["toes" + S])
             ua = chest @ rx(-a["sh" + S]) @ ry(-m * a["sa" + S]); fa = ua @ rz(-m * 18) @ rx(-a["el" + S])
             for n in ("upperarm01.", "upperarm02."): G[n + S] = ua @ s.al["uarm" + S]
             for n in ("lowerarm01.", "lowerarm02.", "wrist."): G[n + S] = fa @ rz(m * 70) @ s.al["farm" + S]
@@ -135,7 +135,7 @@ def solve_hand(body, a, warm=None):
     def err(x):
         F = body.fk({**a, "shR": x[0], "saR": x[1], "elR": x[2]}); R, p = F["upperleg02.R"]
         L = body.b["upperleg02.R"]; th = R @ body.al["thighR"].T  # hanging frame
-        goal = p + th @ np.array([-.045, .135, -.17])
+        goal = p + th @ np.array(body.hold)
         W, wp = F["wrist.R"]; hand = wp + W @ (body.b["finger3-1.R"]["h"] - body.b["wrist.R"]["h"]) * .8
         return np.concatenate([hand - goal, .0006 * (x - np.array([-45, 16, 45]))])
     for _ in range(12):
@@ -144,46 +144,58 @@ def solve_hand(body, a, warm=None):
         x = np.clip(x, [-75, 0, 5], [40, 60, 120])
     return x
 
-def build(bones, sole, T, fps):
-    """T: shot times in seconds: slow, xray, pull, end. One entry per frame
-    (plus one), each {fk, root}, and the camera's helper positions."""
-    body = Body(bones, sole); sub = 8; dt = 1 / (fps * sub); n = int(round(T["end"] * fps)) + 2
-    RUN = 1.75  # strides per second (a real sprint is ~2.2; this reads better)
-    slow_len = T["xray"] - T["slow"]
-    def rate(t):
-        if t < T["slow"]: return RUN
-        if t < T["pull"]:
-            k = smoothstep(T["slow"], T["slow"] + .35, t); return RUN * (1 - k) + k * .034
-        u = (t - T["pull"]); L = T["end"] - T["pull"]
-        up = smoothstep(0, .22, u); return (.034 + (1.45 - .034) * up) * (1 - smoothstep(.35, min(2.3, L * .8), u))
-    ts = np.arange(n * sub) * dt; ph = np.concatenate([[0], np.cumsum([rate(t) * dt for t in ts])])[:-1]
-    # Land the slow motion on late swing of the right leg.
-    ph += LATE_SWING - .012 - np.interp(T["slow"] + .55, ts, ph) + 40
-    # Flight: body height between toe-off and the other foot's strike.
+RUN, SPEED = 1.75, 6.9  # strides per second (a real sprint is ~2.2; this reads better), metres per second
+
+# What each injury shows: the part of the stride where that tissue is under
+# most load (phase of the right leg), and where the hand goes afterwards
+# (offset from the thigh bone: -x outer side, +y back, -z down).
+H_BACK, H_FRONT, H_KNEE = (-.045, .135, -.17), (-.030, -.125, -.16), (-.030, -.105, -.215)
+LOAD = {
+    "hamstring":  dict(swing=(.64, .90), at=.875, hold=H_BACK),
+    "quadriceps": dict(swing=(.24, .52), at=.40, hold=H_FRONT),
+    "groin":      dict(swing=(.36, .62), at=.55, hold=H_FRONT),
+    "calf":       dict(swing=(.00, .19), at=.15, hold=H_KNEE),
+    "achilles":   dict(swing=(.00, .19), at=.16, hold=H_KNEE),
+    "knee":       dict(swing=(-.10, .10), at=.07, hold=H_KNEE),
+    "ankle":      dict(swing=(-.10, .10), at=.07, hold=H_KNEE, roll=17),
+}
+
+def clip(body, kind, target, seconds, fps, k0=0.0, k1=1.0):
+    """Frames for one shot (one extra at each end, so motion blur has
+    neighbours). kind: sprint, slow, xray, injury, pullup, hold.
+    k0..k1: which part of the slow phase range this shot covers, so
+    several x-ray shots in a row move on instead of repeating."""
+    L = LOAD[target]; body.hold = L["hold"]; sub = 8; dt = 1 / (fps * sub); n = int(round(seconds * fps)) + 2; lead = sub
+    ts = (np.arange(n * sub) - lead) * dt; dur = max(seconds, .2)
+    if kind == "sprint": ph = .30 + RUN * ts
+    elif kind == "slow": a, b = L["swing"]; ph = a + (b - a) * (k0 + (k1 - k0) * ts / dur)
+    elif kind in ("xray", "injury"): ph = L["at"] - .05 + .06 * (k0 + (k1 - k0) * ts / dur)
+    elif kind == "pullup":
+        r = lambda t: RUN * .8 * (1 - smoothstep(.35, 2.1, t)); ph = L["at"] + np.cumsum([r(max(t, 0)) * dt for t in ts])
+    else: ph = np.full(len(ts), .95)
     grounded = lambda F: -min(p[:, 2].min() for p in body.soles(F).values())
     zoff = grounded(body.fk(sprint(TOE_OFF))); zon = grounded(body.fk(sprint(.5)))
-    frames = []; y = 0.; prev = None; v = 6.9; warm = None
+    frames = []; y = 0.; prev = None; v = 5.5; warm = None
     for i, t in enumerate(ts):
-        p = ph[i]; a = sprint(p); u = t - T["pull"]; L = smoothstep(.05, .75, u); S = smoothstep(1.35, 2.35, u)
-        if L > 0: a = mix(a, limp(p), L)
-        if S > 0: a = mix(a, STOP, S)
-        if S > 0: a["lean"] += 1.6 * np.sin(2 * np.pi * u * .45)  # breathing
-        H = smoothstep(.25, 1.1, u)
-        if H > 0 and (warm is None or i % sub == 0): warm = solve_hand(body, a, warm)
-        if H > 0: a["shR"], a["saR"], a["elR"] = [a[k] * (1 - H) + w * H for k, w in zip(("shR", "saR", "elR"), warm)]
-        F = body.fk(a); so = body.soles(F); half = p % .5; z = grounded(F)
-        fl = half > TOE_OFF
+        p = ph[i]; a = sprint(p); rate = (ph[min(i + 1, len(ph) - 1)] - ph[max(i - 1, 0)]) / (2 * dt); limping = stopped = 0.
+        if kind == "pullup": limping, stopped = smoothstep(.0, .6, t), smoothstep(1.2, 2.2, t)
+        if kind == "hold": limping = stopped = 1.
+        if limping: a = mix(a, limp(p), limping)
+        if stopped: a = mix(a, STOP, stopped); a["lean"] += 1.6 * stopped * np.sin(2 * np.pi * (t + .4) * .45)  # breathing
+        H = 1. if kind == "hold" else smoothstep(.2, 1.0, t) if kind == "pullup" else 0.
+        if H and (warm is None or i % sub == 0): warm = solve_hand(body, a, warm)
+        if H: a["shR"], a["saR"], a["elR"] = [a[k] * (1 - H) + w * H for k, w in zip(("shR", "saR", "elR"), warm)]
+        if "roll" in L and kind in ("slow", "xray", "injury"): a["rollR"] = L["roll"] * smoothstep(-.03, .07, (p + .5) % 1 - .5)
+        F = body.fk(a); so = body.soles(F); half = p % .5; z = grounded(F); fl = half > TOE_OFF
         if fl:
-            s_ = (half - TOE_OFF) / (.5 - TOE_OFF); zf = zoff + (zon - zoff) * s_ + .035 * 4 * s_ * (1 - s_); z = zf * (1 - L) + z * L
-        foot = "L" if so["L"][:, 2].min() < so["R"][:, 2].min() else "R"
-        k = int(np.argmin(so[foot][:, 2])); cur = {q: so[q][:, 1].copy() for q in so}
-        if prev is not None and (not fl or L > .6):
-            d = cur[foot][k] - prev[foot][k]  # +Y = foot moving back under the body
-            v += (max(-.5, d / dt) - v) * .3
-        if prev is not None and fl and L <= .6: v = max(v, 0) if rate(t) > 1 else 6.6 * rate(t) / RUN
-        if t < T["pull"]: v = 6.9 * rate(t) / RUN
+            q = (half - TOE_OFF) / (.5 - TOE_OFF); z = (zoff + (zon - zoff) * q + .14 * q * (1 - q)) * (1 - limping) + z * limping
+        foot = "L" if so["L"][:, 2].min() < so["R"][:, 2].min() else "R"; k = int(np.argmin(so[foot][:, 2])); cur = {q: so[q][:, 1].copy() for q in so}
+        if kind in ("pullup", "hold"):
+            if prev is not None and (not fl or limping > .6): v += (max(-.5, (cur[foot][k] - prev[foot][k]) / dt) - v) * .3
+        else: v = SPEED * rate / RUN
+        if kind == "hold": v = 0.
         y -= v * dt; prev = cur
-        if i % sub == 0: frames.append(dict(fk=F, root=np.array([0, y, z]), phase=p % 1, body=body))
+        if i % sub == 0: frames.append(dict(fk=F, root=np.array([0, y, z]), phase=p % 1))
     # Soften the landings: a real leg gives a little at foot strike.
     z = np.array([f["root"][2] for f in frames]); k = np.exp(-.5 * (np.arange(-3, 4) / 1.0) ** 2)
     for f, zs in zip(frames, np.convolve(np.pad(z, 3, mode="edge"), k / k.sum(), "valid")): f["root"][2] = zs

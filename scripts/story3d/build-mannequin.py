@@ -92,6 +92,18 @@ w = lambda *b: sum(W[:, names.index(x)] for x in b)
 # Head: drop it entirely; scene.py puts a plain egg on the neck instead.
 hd = P[w("head") > .9]; HEAD = [((hd.max(0) + hd.min(0)) / 2).tolist(), ((hd.max(0) - hd.min(0)) / 2).tolist()]
 smooth(np.clip(w("spine02", "spine01", "spine03") * 1.2, 0, 1), 6, .5)
+# A plain front: replace chest and belly detail with a smooth surface
+# (a local quadratic fit of depth over x and z, evened out for mesh density).
+ramp = lambda x, a, b: np.clip((x - a) / (b - a), 0, 1)
+Nn = normals(); Nn = Nn * np.sign((Nn * (P - [0, 0, 0]))[np.abs(P[:, 2] - .3) < .15].sum() or 1)
+front = (Nn[:, 1] < -.15) & (P[:, 1] < .0) & (P[:, 2] > -.06) & (P[:, 2] < .56) & (np.abs(P[:, 0]) < .21) & (w("upperarm01.L", "upperarm01.R", "upperarm02.L", "upperarm02.R", "lowerarm01.L", "lowerarm01.R", "wrist.L", "wrist.R", "head") < .3)
+Q = P[front][:, [0, 2]]; Y = P[front][:, 1]; d2 = ((Q[:, None] - Q[None]) ** 2).sum(2); dens = np.exp(-d2 / (2 * .012 ** 2)).sum(1); fit = Y.copy()
+for i in range(len(Q)):
+    g = np.exp(-d2[i] / (2 * .046 ** 2)) / dens; q = Q - Q[i]; A = np.c_[np.ones(len(Q)), q, q ** 2, q[:, 0] * q[:, 1]] * np.sqrt(g)[:, None]
+    fit[i] = np.linalg.lstsq(A, Y * np.sqrt(g), rcond=None)[0][0]
+mix = ramp(Q[:, 1], .0, .05) * ramp(-Q[:, 1], -.50, -.42) * ramp(-np.abs(Q[:, 0]), -.18, -.13) * ramp(-Nn[front][:, 1], .15, .45)
+P[np.flatnonzero(front), 1] = Y + mix * (fit - Y); print("front", int(front.sum()), "moved up to %.1f mm" % (1000 * np.abs(mix * (fit - Y)).max()))
+smooth(np.bincount(np.flatnonzero(front), mix, n), 6, .5)
 feet = np.clip(w("foot.L", "foot.R", "toes.L", "toes.R") * 1.5 - .25, 0, 1)
 # Feet: scene.py wraps a plain shoe around these points; the bare foot goes.
 sole = float(P[feet > .8][:, 2].min()) - .010

@@ -10,7 +10,7 @@ import { createRequire } from "module";
 import { fileURLToPath } from "url";
 import { writeBed } from "../showcase/audio.js";
 import { probe } from "../showcase/render.js";
-import { RECOVERY, STORY_CARD } from "./story.mjs";
+import { SHOTS } from "./library.mjs";
 
 const exec = promisify(execFile);
 const ffmpeg = createRequire(import.meta.url)("ffmpeg-static");
@@ -21,7 +21,7 @@ const track = JSON.parse(await fs.readFile(path.join(framesDir, "track.json"), "
 const name = (i) => path.join(framesDir, "f" + String(i).padStart(5, "0") + ".jpg");
 if (!only) {
   const missing = [];
-  for (let i = 0; i < tl.frames3d; i++) await fs.access(name(i)).catch(() => missing.push(i));
+  for (const s of tl.shots) if (SHOTS[s.kind].d3) for (let i = s.frame0; i < s.frame0 + s.frames; i++) await fs.access(name(i)).catch(() => missing.push(i));
   if (missing.length) throw new Error(missing.length + " 3D frames are missing, first: " + missing[0]);
 }
 const work = path.join(path.dirname(outFile), "story3d-work"); await fs.rm(work, { recursive: true, force: true }); await fs.mkdir(work, { recursive: true });
@@ -32,31 +32,32 @@ const total = Math.round(tl.seconds * tl.fps); const t0 = Date.now();
 try {
   const page = await browser.newPage({ viewport: { width: 1080, height: 1920 }, deviceScaleFactor: 1 });
   const errors = []; page.on("pageerror", (e) => errors.push(e.message));
-  const data = JSON.stringify({ tl, track, recovery: RECOVERY, card: STORY_CARD }).replace(/</g, "\\u003c");
+  const data = JSON.stringify({ tl, track }).replace(/</g, "\\u003c");
   const html = (await fs.readFile(fileURLToPath(new URL("./overlay.html", import.meta.url)), "utf8")).replace("</head>", () => "<script>window.DATA=" + data + "</script></head>");
   await page.setContent(html, { waitUntil: "networkidle", timeout: 60000 });
   const fonts = await page.evaluate(async () => { const f = ["700 40px Newsreader", "700 40px 'IBM Plex Sans'", "600 40px 'IBM Plex Mono'"]; await Promise.all(f.map((x) => document.fonts.load(x))); return f.every((x) => document.fonts.check(x)); });
   if (!fonts && !process.env.STORY3D_ALLOW_FALLBACK_FONTS) throw new Error("the site fonts did not load");
   if (!(await page.evaluate(() => window.ready === true))) throw new Error("overlay failed: " + errors.join("; "));
-  const cdp = await page.context().newCDPSession(page); let last = -1;
+  const cdp = await page.context().newCDPSession(page);
   for (const f of only || Array.from({ length: total }, (_, i) => i)) {
-    const src = Math.min(f, tl.frames3d - 1);
-    if (src !== last) { const b = await fs.readFile(name(src)).catch(() => null); if (b) await page.evaluate((s) => window.setFrame(s), "data:image/jpeg;base64," + b.toString("base64")); last = src; }
-    await page.evaluate((t) => window.render(t), f / tl.fps);
-    const shot = await cdp.send("Page.captureScreenshot", { format: "jpeg", quality: 93 });
-    await fs.writeFile(path.join(work, String(f).padStart(5, "0") + ".jpg"), Buffer.from(shot.data, "base64"));
+    const shot = tl.shots.find((s) => f >= s.frame0 && f < s.frame0 + s.frames);
+    if (shot && SHOTS[shot.kind].d3) { const b = await fs.readFile(name(f)); await page.evaluate((s) => window.setFrame(s), "data:image/jpeg;base64," + b.toString("base64")); }
+    await page.evaluate((f) => window.render(f), f);
+    const img = await cdp.send("Page.captureScreenshot", { format: "jpeg", quality: 93 });
+    await fs.writeFile(path.join(work, String(f).padStart(5, "0") + ".jpg"), Buffer.from(img.data, "base64"));
   }
   if (errors.length) throw new Error("overlay errors: " + errors.join("; "));
 } finally { await browser.close(); }
 console.log("[story3d] overlay:", (only || { length: total }).length, "frames in", ((Date.now() - t0) / 1000).toFixed(0) + "s");
 if (only) process.exit(0);
 
-const S = tl.shots; const card = tl.beats.find((b) => b.id === "card");
-const cta = { file: "cta.mp3", at: tl.endCard + 0.15, dur: tl.ctaDur }; const voices = [...tl.beats, cta];
-await writeBed(path.join(work, "bed.wav"), {
-  seconds: tl.seconds, mood: "article", duck: voices.map((v) => [v.at, v.at + v.dur]),
-  sfx: [{ t: S.cut - 0.15, type: "whoosh" }, { t: S.slow, type: "whoosh" }, { t: S.tear, type: "stamp" }, ...[0, 0.4, 0.68].map((k) => ({ t: card.at + card.dur * k, type: "pop" })), { t: tl.endCard, type: "whoosh" }],
+const at = (s) => s.frame0 / tl.fps; const voices = tl.lines; const sfx = [];
+tl.shots.forEach((s, i) => {
+  if (s.kind === "injury") sfx.push({ t: at(s) + (0.18 * s.frames) / tl.fps, type: "stamp" });
+  else if (s.kind === "recovery") sfx.push({ t: at(s) + 0.15, type: "pop" });
+  else if (i && (s.kind !== tl.shots[i - 1].kind || s.kind === "sprint")) sfx.push({ t: Math.max(0, at(s) - 0.15), type: "whoosh" });
 });
+await writeBed(path.join(work, "bed.wav"), { seconds: tl.seconds, mood: "article", duck: voices.map((v) => [v.at, v.at + v.dur]), sfx });
 const args = ["-hide_banner", "-loglevel", "error", "-y", "-i", path.join(work, "bed.wav")]; const af = [];
 voices.forEach((v, i) => { args.push("-i", path.join(prep, v.file)); const ms = Math.round(v.at * 1000); af.push(`[${i + 1}:a]aresample=44100,aformat=channel_layouts=stereo,adelay=${ms}|${ms},apad=whole_dur=${tl.seconds}[v${i}]`); });
 af.push("[0:a]" + voices.map((_, i) => `[v${i}]`).join("") + `amix=inputs=${voices.length + 1}:normalize=0:duration=first,alimiter=limit=0.95[a]`);
