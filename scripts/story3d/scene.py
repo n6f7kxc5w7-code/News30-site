@@ -47,7 +47,7 @@ def build(tl, only=None):
     frames, blocks = [], []
     for i, sh in enumerate(tl["shots"]):
         if sh["kind"] not in KINDS or (only is not None and i not in only): continue
-        c = M.clip(B, sh["kind"], target, sh["frames"] / fps, fps, sh.get("k0", 0), sh.get("k1", 1)); blocks.append((sh, len(frames), len(c))); frames += c
+        c = M.clip(B, sh["kind"], "knee" if target == "acl" else target, sh["frames"] / fps, fps, sh.get("k0", 0), sh.get("k1", 1)); blocks.append((sh, len(frames), len(c))); frames += c
     N = len(frames)
 
     # ── figure ──
@@ -115,6 +115,7 @@ def build(tl, only=None):
     Lt = np.linalg.norm(np.array(D["bones"]["lowerleg01.R"]["head"]) - np.array(D["bones"]["upperleg01.R"]["head"])); Ls = np.linalg.norm(np.array(D["bones"]["foot.R"]["head"]) - np.array(D["bones"]["lowerleg01.R"]["head"]))
     healthy = inner_material("healthy", HEALTHY, .60, True); hot = inner_material("injured", CORAL, 1.15, True, True); tendon = inner_material("tendon", srgb("#C9958A"), .55, True); bone = inner_material("bone", CREAM, .30)
     for nm, (seg, group, pts, r, flat, tissue) in anatomy.parts(Lt, Ls).items():
+        if not anatomy.shown(nm, group, target): continue
         for side, e in (("R", eT if seg == "thigh" else eS), ("L", eTL if seg == "thigh" else eSL)):
             q = np.array(pts) * [1 if side == "R" else -1, 1, 1]; v, f, uv = tube(q, r, squash=flat)
             mesh_obj(nm + side, v, f, [hot if side == "R" and group == target else tendon if tissue == "tendon" else healthy], uv=uv).parent = e

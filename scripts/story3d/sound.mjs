@@ -35,7 +35,7 @@ export const PACK = {
 const GROUND = { football: "grass", soccer: "grass", baseball: "grass", basketball: "wood", athletics: "concrete", office: "carpet" };
 // Same numbers as motion.py: strides per second, and the point in the
 // stride where each injury happens.
-const RUN = 1.75, WALK = 0.92, AT = { hamstring: .875, quadriceps: .40, groin: .55, calf: .15, achilles: .16, knee: .07, ankle: .07 };
+const RUN = 1.75, WALK = 0.92, AT = { hamstring: .875, quadriceps: .40, groin: .55, calf: .15, achilles: .16, knee: .07, acl: .07, ankle: .07 };
 
 /** Moments the feet land, in seconds from the start of a shot. */
 export function footfalls(kind, seconds, target) {

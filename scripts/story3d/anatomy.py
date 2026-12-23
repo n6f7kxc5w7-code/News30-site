@@ -26,16 +26,25 @@ def parts(Lt, Ls):
         "lig_lateral":      (S, "knee", bez((-.031, .000, .026), (-.040, .002, -.005), (-.031, .004, -.042)), [.0074] * 26, .6, t),
         "lig_medial":       (S, "knee", bez((.031, .000, .026), (.040, .002, -.008), (.029, .000, -.055)), [.0078] * 26, .6, t),
         "lig_cross":        (S, "knee", bez((-.012, .012, .020), (0, 0, -.002), (.010, -.014, -.024)), [.0080] * 26, .8, t),
+        # ACL stories: that one ligament is the hot part, a bit thicker so it
+        # reads on a phone; the one crossing behind it stays healthy.
+        "lig_acl":          (S, "acl", bez((-.013, .004, .026), (0, -.010, -.002), (.010, -.017, -.026)), [.0122 - .0026 * np.sin(np.pi * u) for u in np.linspace(0, 1, 26)], .8, t),
+        "lig_pcl":          (S, "pcl", bez((.011, -.004, .020), (.004, .012, -.002), (-.004, .024, -.028)), [.0080] * 26, .8, t),
         "lig_ankle_front":  (S, "ankle", bez((-.026, .000, -Ls * .965), (-.034, -.018, -Ls * .995), (-.022, -.036, -Ls * 1.015)), [.0074] * 26, .6, t),
         "lig_ankle_mid":    (S, "ankle", bez((-.026, .006, -Ls * .965), (-.037, .012, -Ls * 1.01), (-.028, .022, -Ls * 1.07)), [.0074] * 26, .6, t),
         "lig_ankle_back":   (S, "ankle", bez((-.024, .010, -Ls * .965), (-.022, .030, -Ls * .99), (-.006, .040, -Ls * 1.00)), [.0066] * 26, .6, t),
     }
 
+def shown(name, group, target):
+    """The ACL sits deep in the joint: leave out what would hide it."""
+    if target == "acl": return name not in ("patellar", "lig_cross")
+    return group not in ("acl", "pcl")
+
 # Where the camera looks (segment, point) and from which side:
 # azimuth 0 = the runner's right, 90 = from behind, -90 = from the front.
 def focus(target, Lt, Ls):
     return {"hamstring": ("thigh", (0, .045, -Lt * .52), 45), "quadriceps": ("thigh", (-.01, -.05, -Lt * .55), -42), "groin": ("thigh", (.045, 0, -Lt * .28), -72),
-            "calf": ("shank", (0, .048, -Ls * .30), 52), "achilles": ("shank", (0, .046, -Ls * .80), 48), "knee": ("shank", (0, -.01, -.005), -40), "ankle": ("shank", (-.030, .004, -Ls * .99), 4)}[target]
+            "calf": ("shank", (0, .048, -Ls * .30), 52), "achilles": ("shank", (0, .046, -Ls * .80), 48), "knee": ("shank", (0, -.01, -.005), -40), "acl": ("shank", (0, -.004, -.004), -66), "ankle": ("shank", (-.030, .004, -Ls * .99), 4)}[target]
 # How close the x-ray camera goes: small parts need a tighter shot.
-CLOSER = {"knee": .66, "ankle": .55, "achilles": .80, "calf": .90}
-LABEL = {"hamstring": "Hamstring", "quadriceps": "Quad", "groin": "Groin", "calf": "Calf", "achilles": "Achilles tendon", "knee": "Knee ligaments", "ankle": "Ankle ligaments"}
+CLOSER = {"knee": .66, "acl": .27, "ankle": .55, "achilles": .80, "calf": .90}
+LABEL = {"hamstring": "Hamstring", "quadriceps": "Quad", "groin": "Groin", "calf": "Calf", "achilles": "Achilles tendon", "knee": "Knee ligaments", "acl": "ACL", "ankle": "Ankle ligaments"}

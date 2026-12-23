@@ -48,7 +48,7 @@ on:
         type: boolean
         default: false
       script_from:
-        description: "Render the script and voice from this run id"
+        description: "Render the script from this run id (new voice take)"
         type: string
         default: ""
 
@@ -72,8 +72,8 @@ jobs:
     timeout-minutes: 30
     outputs:
       source: ${{ steps.plan.outputs.source }}
-      render: ${{ steps.plan.outputs.only != 'true' && (steps.make.outputs.found == 'true' || steps.plan.outputs.script == 'reuse') }}
-      ready: ${{ steps.plan.outputs.only != 'true' && (steps.make.outputs.found == 'true' || steps.plan.outputs.script != 'new') }}
+      render: ${{ steps.plan.outputs.only != 'true' && steps.make.outputs.found == 'true' }}
+      ready: ${{ steps.plan.outputs.only != 'true' && (steps.make.outputs.found == 'true' || steps.plan.outputs.script == 'frames') }}
       upload: ${{ steps.plan.outputs.upload }}
     steps:
       - id: plan
@@ -86,15 +86,18 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: "22" }
-      - if: steps.plan.outputs.script == 'new'
+      - if: steps.plan.outputs.script != 'frames'
         run: npm install @supabase/supabase-js ffmpeg-static --no-save
-      - if: steps.plan.outputs.script == 'new'
+      - if: steps.plan.outputs.script != 'frames'
         uses: actions/setup-python@v5
         with: { python-version: "3.13" }
-      - if: steps.plan.outputs.script == 'new'
+      - if: steps.plan.outputs.script != 'frames'
         run: pip install -q faster-whisper==1.2.1
+      - if: steps.plan.outputs.script == 'reuse'
+        uses: actions/download-artifact@v4
+        with: { name: prep, path: approved, run-id: "${{ env.SCRIPT_FROM }}", github-token: "${{ github.token }}" }
       - id: make
-        if: steps.plan.outputs.script == 'new'
+        if: steps.plan.outputs.script != 'frames'
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
@@ -102,11 +105,8 @@ jobs:
           FISH_API_KEY: ${{ secrets.FISH_API_KEY }}
           STORY_VOICE_ID: ${{ vars.STORY_VOICE_ID }}
           FISH_VOICE_ID: ${{ secrets.FISH_VOICE_ID }} # only if STORY_VOICE_ID is empty
-        run: node scripts/story3d/prepare.mjs prep
-      - if: steps.plan.outputs.script == 'reuse'
-        uses: actions/download-artifact@v4
-        with: { name: prep, path: prep, run-id: "${{ env.SCRIPT_FROM }}", github-token: "${{ github.token }}" }
-      - if: steps.make.outputs.found == 'true' || steps.plan.outputs.script == 'reuse'
+        run: node scripts/story3d/prepare.mjs prep $([ -n "$SCRIPT_FROM" ] && echo --script approved)
+      - if: steps.make.outputs.found == 'true'
         uses: actions/upload-artifact@v4
         with: { name: prep, path: prep, retention-days: 7, if-no-files-found: error }
 
