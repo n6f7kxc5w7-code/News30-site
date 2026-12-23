@@ -176,7 +176,7 @@ def build(tl, only=None):
             elif kind == "xray" and sh.get("after"): tear = 1.; pulse = .45 + .25 * math.cos(2 * math.pi * .9 * t)
             for lst, val in ((XRAY_VALUES, x), (PULSE_VALUES, pulse), (TEAR_VALUES, tear)):
                 for s_ in lst: s_.default_value = val; s_.keyframe_insert("default_value", frame=F_)
-            for s_ in places.CHART_VALUES: s_.default_value = min(1, .12 + 1.0 * u) if kind == "screen" and not sh.get("k0") else 1.; s_.keyframe_insert("default_value", frame=F_)
+            for s_ in places.CHART_VALUES: s_.default_value = min(1, .12 + 1.0 * u) if sh.get("draw") else 1.; s_.keyframe_insert("default_value", frame=F_)
             for l, e in LIGHTS.items(): l.energy = e * POWER * (1 - .70 * x); l.keyframe_insert("energy", frame=F_)
             bg.inputs[1].default_value = AMB * (1 - .45 * x); bg.inputs[1].keyframe_insert("default_value", frame=F_)
             for o, path in ((cam, "location"), (cam, "rotation_quaternion"), (cam_d, "lens"), (cam_d.dof, "focus_distance"), (rig, "location")): o.keyframe_insert(path, frame=F_)

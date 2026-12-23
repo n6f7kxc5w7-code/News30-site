@@ -63,7 +63,9 @@ export function stockOf(story) {
   for (const s of main.split(/(?<=[.!?;])\s+|,\s/)) {
     const pct = s.match(/(\d+(?:\.\d+)?)\s?(%|percent|per cent)/i);
     if (!pct || Number(pct[1]) < 5 || !/\b(shares?|stocks?)\b/i.test(main)) continue;
-    const d = DOWN.test(s), u = UP.test(s); if (d !== u) return d ? -1 : 1;
+    const d = DOWN.test(s), u = UP.test(s); if (d === u) continue;
+    // The headline must not point the other way ("worst drop" after a rally).
+    const hd = DOWN.test(story.headline || ""), hu = UP.test(story.headline || ""); return hd !== hu && hd !== d ? null : d ? -1 : 1;
   }
   return null;
 }
@@ -144,6 +146,7 @@ export function planShots(lines, total) {
     const run = b - a + 1; const s = { kind, line: i, frame0: from, frames: to - from, variant: (seen[kind] || 0) % SHOTS[kind].variants, k0: (i - a) / run, k1: (i - a + 1) / run };
     seen[kind] = (seen[kind] || 0) + 1;
     if (kind === "xray") { if (hit >= 0 && i > hit) s.after = true; if (!["xray", "injury"].includes(kinds[i - 1])) s.enter = true; }
+    if (kind === "screen" && kinds.indexOf("screen") === i) s.draw = true; // the line draws itself once
     if (l.headline) s.headline = true;
     if (kind === "recovery" || kind === "figures") { s.run = [i - a, run]; }
     shots.push(s);
