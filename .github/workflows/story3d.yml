@@ -51,7 +51,7 @@ permissions:
 
 env:
   UPLOAD: ${{ github.event_name == 'schedule' || inputs.upload || 'true' }}
-  FRAMES_FROM: ${{ inputs.frames_from || '51296323161' }}
+  FRAMES_FROM: ${{ inputs.frames_from || '51297016766' }}
   STORY_ID: ${{ inputs.story_id || '5cbcad0e-b85f-4d50-9719-5a10737d0dcd' }}
 
 concurrency: { group: story3d, cancel-in-progress: false }
