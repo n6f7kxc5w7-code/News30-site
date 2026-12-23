@@ -60,7 +60,7 @@ tl.shots.forEach((s, i) => {
 await writeBed(path.join(work, "bed.wav"), { seconds: tl.seconds, mood: "article", duck: voices.map((v) => [v.at, v.at + v.dur]), sfx });
 const args = ["-hide_banner", "-loglevel", "error", "-y", "-i", path.join(work, "bed.wav")]; const af = [];
 voices.forEach((v, i) => { args.push("-i", path.join(prep, v.file)); const ms = Math.round(v.at * 1000); af.push(`[${i + 1}:a]aresample=44100,aformat=channel_layouts=stereo,adelay=${ms}|${ms},apad=whole_dur=${tl.seconds}[v${i}]`); });
-af.push("[0:a]" + voices.map((_, i) => `[v${i}]`).join("") + `amix=inputs=${voices.length + 1}:normalize=0:duration=first,alimiter=limit=0.95[a]`);
+af.push("[0:a]" + voices.map((_, i) => `[v${i}]`).join("") + `amix=inputs=${voices.length + 1}:normalize=0:duration=first,alimiter=limit=0.89[a]`);
 const audio = path.join(work, "a.m4a");
 await exec(ffmpeg, [...args, "-filter_complex", af.join(";"), "-map", "[a]", "-c:a", "aac", "-b:a", "160k", "-t", String(tl.seconds), audio]);
 await exec(ffmpeg, ["-hide_banner", "-loglevel", "error", "-y", "-framerate", String(tl.fps), "-i", path.join(work, "%05d.jpg"), "-i", audio, "-map", "0:v", "-map", "1:a", "-c:v", "libx264", "-preset", "medium", "-crf", "19", "-pix_fmt", "yuv420p", "-r", String(tl.fps), "-c:a", "copy", "-t", String(tl.seconds), "-movflags", "+faststart", outFile], { maxBuffer: 1 << 24 });
