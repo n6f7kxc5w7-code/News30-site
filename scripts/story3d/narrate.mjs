@@ -96,11 +96,12 @@ export async function narrate(lines, dir, { minimum, stub }) {
   if (!process.env.STORY_VOICE_ID) console.log("::warning::3D story: the repository variable STORY_VOICE_ID is empty, so the normal news voice was used.");
   for (let k = 0; k < 3; k++) {
     // If a take is off, the last try leaves out the delivery cues.
-    await take(spokenText(lines, k < 2), raw); await exec(process.env.PYTHON || "python", [fileURLToPath(new URL("./words.py", import.meta.url)), raw, json], { maxBuffer: 1 << 26 });
+    await take(spokenText(lines, k < 2), raw); const wav = path.join(dir, "take16k.wav"); await exec(ffmpeg, ["-y", "-v", "error", "-i", raw, "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", wav]);
+    await exec(process.env.PYTHON || "python", [fileURLToPath(new URL("./words.py", import.meta.url)), wav, json], { maxBuffer: 1 << 26 });
     const heard = JSON.parse(await fs.readFile(json, "utf8")), r = align(lines, heard); log("take " + (k + 1) + ":", heard.length, "words heard,", Math.round(r.matched * 100) + "% of the script matched,", Math.round(r.extra * 100) + "% extra");
     if (r.matched >= .93 && r.extra <= .05) { best = r; break; }
     log("  heard:", heard.map((h) => h.w).join(" "));
   }
-  if (!best) throw new Error("Fish Audio did not read the script correctly in 3 takes"); const r = await layOut(raw, lines, best.words, out, { minimum }); await fs.rm(raw, { force: true });
+  if (!best) throw new Error("Fish Audio did not read the script correctly in 3 takes"); const r = await layOut(raw, lines, best.words, out, { minimum }); for (const f of [raw, path.join(dir, "take16k.wav")]) await fs.rm(f, { force: true });
   const pace = best.words.length / r.lines.reduce((s, l) => s + l.dur, 0); log("voice:", pace.toFixed(1), "words a second,", r.seconds.toFixed(1) + "s"); if (pace < 1.8 || pace > 5.5) throw new Error("odd narration speed: " + pace.toFixed(1) + " words a second"); return r;
 }

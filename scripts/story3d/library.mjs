@@ -28,13 +28,13 @@ export const SHOTS = {
 
 // Injuries the 3D figure can show. `find` matches headlines and summaries.
 export const TARGETS = {
-  hamstring: { label: "Hamstring", find: /\bhamstrings?\b/i, curated: ["https://orthoinfo.aaos.org/en/diseases--conditions/hamstring-muscle-injuries/", "https://www.ncbi.nlm.nih.gov/books/NBK558936/", "https://pmc.ncbi.nlm.nih.gov/articles/PMC2867336/"] },
-  quadriceps: { label: "Quad", find: /\b(quad|quads|quadriceps)\b/i, curated: ["https://orthoinfo.aaos.org/en/diseases--conditions/muscle-strains-in-the-thigh/"] },
-  groin: { label: "Groin", find: /\b(groin|adductor)\b/i, curated: ["https://orthoinfo.aaos.org/en/diseases--conditions/muscle-strains-in-the-thigh/"] },
-  calf: { label: "Calf", find: /\b(calf|calves|soleus)\b/i, curated: [] },
-  achilles: { label: "Achilles tendon", find: /\bachilles\b/i, curated: [] },
-  knee: { label: "Knee ligaments", find: /\b(acl|mcl|lcl|cruciate|knee ligament)\b/i, curated: ["https://orthoinfo.aaos.org/en/diseases--conditions/anterior-cruciate-ligament-acl-injuries/"] },
-  ankle: { label: "Ankle ligaments", find: /\bankle\b/i, curated: ["https://orthoinfo.aaos.org/en/diseases--conditions/sprained-ankle/", "https://my.clevelandclinic.org/health/diseases/22249-high-ankle-sprains", "https://www.ncbi.nlm.nih.gov/books/NBK459212/"] },
+  hamstring: { label: "Hamstring", find: /\bhamstrings?\b/i, curated: ["https://my.clevelandclinic.org/health/diseases/17039-hamstring-injury", "https://www.mayoclinic.org/diseases-conditions/hamstring-injury/symptoms-causes/syc-20372985", "https://my.clevelandclinic.org/health/diseases/22336-muscle-strains", "https://medlineplus.gov/ency/patientinstructions/000551.htm", "https://orthoinfo.aaos.org/en/diseases--conditions/hamstring-muscle-injuries/"] },
+  quadriceps: { label: "Quad", find: /\b(quad|quads|quadriceps)\b/i, curated: ["https://my.clevelandclinic.org/health/diseases/22336-muscle-strains", "https://www.mayoclinic.org/diseases-conditions/muscle-strains/symptoms-causes/syc-20450507", "https://orthoinfo.aaos.org/en/diseases--conditions/muscle-strains-in-the-thigh/"] },
+  groin: { label: "Groin", find: /\b(groin|adductor)\b/i, curated: ["https://my.clevelandclinic.org/health/diseases/groin-strain", "https://my.clevelandclinic.org/health/diseases/22336-muscle-strains", "https://orthoinfo.aaos.org/en/diseases--conditions/muscle-strains-in-the-thigh/"] },
+  calf: { label: "Calf", find: /\b(calf|calves|soleus)\b/i, curated: ["https://my.clevelandclinic.org/health/diseases/21558-pulled-calf-muscle", "https://my.clevelandclinic.org/health/diseases/21696-torn-calf-muscle", "https://my.clevelandclinic.org/health/diseases/22336-muscle-strains", "https://www.mayoclinic.org/diseases-conditions/muscle-strains/symptoms-causes/syc-20450507"] },
+  achilles: { label: "Achilles tendon", find: /\bachilles\b/i, curated: ["https://my.clevelandclinic.org/health/diseases/21703-achilles-tendon-rupture", "https://www.mayoclinic.org/diseases-conditions/achilles-tendon-rupture/symptoms-causes/syc-20353234", "https://www.mayoclinic.org/diseases-conditions/achilles-tendon-rupture/diagnosis-treatment/drc-20353239", "https://medlineplus.gov/ency/patientinstructions/000546.htm"] },
+  knee: { label: "Knee ligaments", find: /\b(acl|mcl|lcl|cruciate|knee ligament)\b/i, curated: ["https://my.clevelandclinic.org/health/diseases/16576-acl-tear", "https://medlineplus.gov/ency/article/001074.htm", "https://my.clevelandclinic.org/health/diseases/knee-sprain", "https://orthoinfo.aaos.org/en/diseases--conditions/anterior-cruciate-ligament-acl-injuries/"] },
+  ankle: { label: "Ankle ligaments", find: /\bankle\b/i, curated: ["https://my.clevelandclinic.org/health/diseases/22048-sprained-ankle", "https://www.mayoclinic.org/diseases-conditions/sprained-ankle/symptoms-causes/syc-20353225", "https://my.clevelandclinic.org/health/diseases/22249-high-ankle-sprains", "https://medlineplus.gov/ency/patientinstructions/000574.htm"] },
 };
 
 // Where The Runner is and what they wear (outfits.py, places.py). All
@@ -97,10 +97,15 @@ const NEWS = ["espn.com", "apnews.com", "reuters.com", "bbc.com", "bbc.co.uk", "
 const MONEY = ["sec.gov", "cnbc.com", "bloomberg.com", "ft.com", "wsj.com", "marketwatch.com", "nasdaq.com", "nyse.com", "investopedia.com", "federalreserve.gov", "businesswire.com", "prnewswire.com", "globenewswire.com"];
 const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } };
 const within = (h, list) => list.some((d) => h === d || h.endsWith("." + d));
-export const isMedical = (url) => within(hostOf(url), MEDICAL);
+// Patient forums on hospital sites are not sources.
+const FORUM = /(^|\.)(connect|community|communities|forums?|blogs?)\./i;
+export const isMedical = (url) => within(hostOf(url), MEDICAL) && !FORUM.test(hostOf(url));
 export const isReliable = (url, story) => isMedical(url) || within(hostOf(url), NEWS) || within(hostOf(url), MONEY) || (!!hostOf(story.article_url) && hostOf(url) === hostOf(story.article_url));
 
 export const wordCount = (lines) => lines.map((l) => l.text).join(" ").split(/\s+/).filter((w) => /\w/.test(w)).length;
+
+// Textbook words nobody says out loud. (Say "ACL", not its full name.)
+const JARGON = /\b(valgus|varus|multiplanar|eccentric\w*|concentric\w*|tibia\w*|femur|femor\w*|translation|anterior|posterior|cruciate|medial\w*|lateral\w*|proximal\w*|distal\w*|biomechanic\w*|kinematic\w*|perturbation\w*|terminal swing|deceleration|musculotendinous|myofib\w*|extensive rehabilitation|high loads?|subjected to|orthopa?edic)\b/i;
 
 const run7 = (t) => { const w = t.toLowerCase().replace(/[^a-z0-9' ]+/g, " ").split(/\s+/).filter(Boolean); return w.slice(6).map((_, i) => w.slice(i, i + 7).join(" ")); };
 
@@ -121,6 +126,7 @@ export function problems(script, topic = "injury", trend = -1, example = "") {
     if (l.text.split(/\s+/).length > 20) out.push("Line " + (i + 1) + " is too long for one shot; keep it under 20 words.");
     if (/[\u2014\u2013*#<>]/.test(l.text)) out.push("Line " + (i + 1) + ": no dashes, markdown or symbols; it is read aloud.");
   }
+  for (const [i, l] of L.entries()) { const j = l.text.match(JARGON); if (j) out.push("Line " + (i + 1) + ' uses "' + j[0] + '"; say it the way you would to a 12-year-old.'); }
   if (example) { const seen = new Set(run7(example)); for (const [i, l] of L.slice(0, -1).entries()) { const hit = !l.headline && run7(l.text).find((r) => seen.has(r)); if (hit) out.push("Line " + (i + 1) + ' copies the example ("' + hit + '"); say it your own way.'); } }
   if (topic === "injury") {
     if (!L.some((l) => l.shot === "injury")) out.push("One line must use the injury shot.");
@@ -135,7 +141,7 @@ export function problems(script, topic = "injury", trend = -1, example = "") {
   if (!L.some((l) => l.headline)) out.push("The second-to-last line must tie back to the headline (headline: true).");
   const R = script.recovery || [];
   if (L.some((l) => l.shot === "recovery") && (R.length < 2 || R.length > 3)) out.push("Give 2 or 3 recovery rows.");
-  if (R.some((r) => !(r.weeks > 0) || String(r.time).length > 18 || String(r.name).length > 16)) out.push("Each recovery row needs a short name, a short time and weeks (a number).");
+  for (const r of R) if (!(r.weeks > 0) || String(r.time).length > 18 || String(r.name).length > 16) out.push('Recovery row "' + r.name + ": " + r.time + '": name at most 16 characters, time at most 18 characters, weeks a plain number.');
   return out;
 }
 

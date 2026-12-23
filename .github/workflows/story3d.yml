@@ -21,6 +21,8 @@
 # Quota: one upload is 1600 of the 10,000 daily units, so on such a day the
 # 15:00 news upload may stop one video early; that video waits in the queue.
 #
+# To read a script before spending 35 minutes on the render, start a run with
+# script_only, then a second one with script_from = the id of the first.
 # To redo only the last step, pass frames_from = the id of an earlier run.
 # Stop everything: repo variable PIPELINE_ENABLED=false.
 
@@ -41,6 +43,14 @@ on:
         description: "Reuse script, narration and frames from this run id"
         type: string
         default: ""
+      script_only:
+        description: "Only write the script and the voice (read it in the log)"
+        type: boolean
+        default: false
+      script_from:
+        description: "Render the script and voice from this run id"
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -50,6 +60,8 @@ env:
   UPLOAD: ${{ github.event_name == 'schedule' || inputs.upload || 'false' }}
   FRAMES_FROM: ${{ inputs.frames_from || '' }}
   STORY_ID: ${{ inputs.story_id || '' }}
+  SCRIPT_ONLY: ${{ inputs.script_only || 'false' }}
+  SCRIPT_FROM: ${{ inputs.script_from || '' }}
 
 concurrency: { group: story3d, cancel-in-progress: false }
 
@@ -60,27 +72,29 @@ jobs:
     timeout-minutes: 30
     outputs:
       source: ${{ steps.plan.outputs.source }}
-      render: ${{ steps.make.outputs.found == 'true' }}
-      ready: ${{ steps.make.outputs.found == 'true' || steps.plan.outputs.render == 'false' }}
+      render: ${{ steps.plan.outputs.only != 'true' && (steps.make.outputs.found == 'true' || steps.plan.outputs.script == 'reuse') }}
+      ready: ${{ steps.plan.outputs.only != 'true' && (steps.make.outputs.found == 'true' || steps.plan.outputs.script != 'new') }}
       upload: ${{ steps.plan.outputs.upload }}
     steps:
       - id: plan
         run: |
           echo "source=${FRAMES_FROM:-$GITHUB_RUN_ID}" >> "$GITHUB_OUTPUT"
-          echo "render=$([ -z "$FRAMES_FROM" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          # new: write one; reuse: from SCRIPT_FROM; frames: everything from FRAMES_FROM
+          echo "script=$([ -n "$FRAMES_FROM" ] && echo frames || { [ -n "$SCRIPT_FROM" ] && echo reuse || echo new; })" >> "$GITHUB_OUTPUT"
+          echo "only=$SCRIPT_ONLY" >> "$GITHUB_OUTPUT"
           echo "upload=$UPLOAD" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: "22" }
-      - if: steps.plan.outputs.render == 'true'
+      - if: steps.plan.outputs.script == 'new'
         run: npm install @supabase/supabase-js ffmpeg-static --no-save
-      - if: steps.plan.outputs.render == 'true'
+      - if: steps.plan.outputs.script == 'new'
         uses: actions/setup-python@v5
         with: { python-version: "3.13" }
-      - if: steps.plan.outputs.render == 'true'
+      - if: steps.plan.outputs.script == 'new'
         run: pip install -q faster-whisper==1.2.1
       - id: make
-        if: steps.plan.outputs.render == 'true'
+        if: steps.plan.outputs.script == 'new'
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
@@ -89,7 +103,10 @@ jobs:
           STORY_VOICE_ID: ${{ vars.STORY_VOICE_ID }}
           FISH_VOICE_ID: ${{ secrets.FISH_VOICE_ID }} # only if STORY_VOICE_ID is empty
         run: node scripts/story3d/prepare.mjs prep
-      - if: steps.make.outputs.found == 'true'
+      - if: steps.plan.outputs.script == 'reuse'
+        uses: actions/download-artifact@v4
+        with: { name: prep, path: prep, run-id: "${{ env.SCRIPT_FROM }}", github-token: "${{ github.token }}" }
+      - if: steps.make.outputs.found == 'true' || steps.plan.outputs.script == 'reuse'
         uses: actions/upload-artifact@v4
         with: { name: prep, path: prep, retention-days: 7, if-no-files-found: error }
 

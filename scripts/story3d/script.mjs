@@ -126,12 +126,13 @@ STYLE
 - Then drop the viewer into the action. Second person, present tense ("You're sprinting full speed..."). Follow the body moment by moment: one physical step per sentence, and each sentence is one shot.
 - Short, punchy, spoken sentences, most of them 5 to 12 words. Mix in a very short one for impact. Say what is seen and felt, in concrete words; no medical jargon without a plain meaning.
 - Build tension: things look fine, then something starts to go wrong, then it gives. The injury line says it with a word like "tears", "snaps" or "pop".
-- At least one everyday comparison (your own, not one from the example) and one surprising twist near the end, the fact people will repeat to a friend.
+- Write for a 12-year-old. If a source says it in textbook words, say what that looks or feels like instead: "your knee caves inward", not "valgus collapse". Vivid plain verbs are welcome as long as the meaning is what the source says.
+- At least one everyday comparison (your own, not one from the example) that makes the mechanics click, and one surprising twist near the end, the fact people will repeat to a friend. Set the twist up ("And the cruel part:", "Here's the strange thing:") in your own words.
 - The second-to-last line ties back to the headline and may name the person. The last line is exactly: "${LAST_LINE}"
 - ${WORDS.min}-${WORDS.max} words in total, last line included. One sentence per line, 9 to 18 lines.
 FACTS
 - Every factual claim must be stated in the SOURCES. If they disagree, use the more cautious one. No numbers that are not in them.
-- The person's name appears only in the headline line, with only what the source says about them. The "you" is never that person, and never say or imply how that person got hurt.
+- The person's name appears only in the headline line, with only what the source says about them. The "you" is never that person, and never say or imply how that person got hurt. No "just", "today" or "now" about the news unless it is dated today.
 - No gore. Plain words. American spelling. No dashes, emoji or markdown: it is read aloud.
 SHOTS: give each line the template that fits what it says:
 ${Object.entries(SHOTS).filter(([, v]) => (v.topic || "injury") === "injury").map(([k, v]) => "- " + k + ": " + v.use).join("\n")}
@@ -161,11 +162,11 @@ figures: 2 or 3 numbers, all from the sources and all said in the lines that use
 const SHAPE = `Reply as JSON:
 {"title": "YouTube title, under 70 characters, a hook, no person's name", "lines": [{"text": "...", "shot": "sprint", "headline": false}],
  "recovery": [{"name": "Mild strain", "time": "up to 3 weeks", "weeks": 3}], "headline_card": "the headline in under 70 characters, person's name included"}
-recovery: 2 or 3 rows from mild to severe, weeks = the upper end as a number, all from the sources. headline: true only on the second-to-last line.`;
+recovery: 2 or 3 rows from mild to severe, all from the sources. name: at most 16 characters. time: at most 18 characters, like "4 to 6 months". weeks: the upper end as a plain number, only used to draw the bar. If the sources give no healing times, leave recovery empty and do not use the recovery shot. headline: true only on the second-to-last line.`;
 
 async function write(story, target, trend, sources, notes, previous, feedback) {
-  const { text, version: model } = await ask({ json: true, system: target ? STYLE : STOCK_STYLE, contents: [{ role: "user", text: `${target ? "INJURY: " + TARGETS[target].label : "THE PRICE " + (trend < 0 ? "FELL" : "ROSE")}\nHEADLINE: ${story.headline} (${story.source})\n\nSOURCES\n${pack(sources)}\n\nRESEARCH NOTES (only usable where the sources say the same)\n${notes}\n\n${previous ? "YOUR LAST VERSION\n" + JSON.stringify(previous) + "\n\nFIX THIS\n- " + feedback.join("\n- ") + "\n\n" : ""}${target ? SHAPE : STOCK_SHAPE}` }] });
-  const s = parse(text); s.lines = (s.lines || []).map((l) => ({ text: String(l.text || "").trim(), shot: l.shot, headline: !!l.headline })); s.recovery = (target && s.recovery) || []; s.figures = (!target && s.figures) || []; s.model = model; return s;
+  const { text, version: model } = await ask({ json: true, system: target ? STYLE : STOCK_STYLE, contents: [{ role: "user", text: `${target ? "INJURY: " + TARGETS[target].label : "THE PRICE " + (trend < 0 ? "FELL" : "ROSE")}\nHEADLINE: ${story.headline} (${story.source}, ${String(story.article_published || story.created_at || "").slice(0, 10)}; today is ${new Date().toISOString().slice(0, 10)})\n\nSOURCES\n${pack(sources)}\n\nRESEARCH NOTES (only usable where the sources say the same)\n${notes}\n\n${previous ? "YOUR LAST VERSION\n" + JSON.stringify(previous) + "\n\nFIX THIS\n- " + feedback.join("\n- ") + "\n\n" : ""}${target ? SHAPE : STOCK_SHAPE}` }] });
+  const s = parse(text); s.lines = (s.lines || []).map((l) => ({ text: String(l.text || "").trim(), shot: l.shot, headline: !!l.headline })); s.recovery = ((target && s.recovery) || []).map((r) => ({ ...r, weeks: Number(r.weeks) || Math.max(0, ...(String(r.weeks).match(/[\d.]+/g) || []).map(Number)) })); s.figures = (!target && s.figures) || []; s.model = model; return s;
 }
 
 /** Second pass. → [{ i, line, verdict, source, quote, fix, why }] */
@@ -173,9 +174,14 @@ export async function factCheck(script, sources) {
   const items = [...script.lines.slice(0, -1).map((l) => l.text), ...script.recovery.map((r) => "Recovery card: " + r.name + ": " + r.time), ...(script.figures || []).map((r) => "Figures card: " + r.name + ": " + r.value), "Headline card: " + script.headline_card, "Title: " + script.title];
   const { text, version: model } = await ask({ json: true, system: `You are a strict fact-checker for a news channel. Judge each numbered item ONLY against the SOURCES, not your own knowledge.
 verdict:
-- "supported": the sources state it. Copy a quote of 6 to 30 consecutive words, exactly as written, that proves it.
-- "no_claim": it makes no checkable claim (setting the scene like "You're sprinting", or a comparison that is clearly a figure of speech). Be sparing: anatomy, causes, feelings, times, risks, numbers and anything about a named person ARE claims.
-- "unsupported": anything else, including exaggerations and numbers that differ. Give "fix": a rewrite in the same voice and about the same length that the sources DO support, or "" to remove it.
+- "supported": the sources state it, in these or other words. Copy a quote of 6 to 30 consecutive words, exactly as written, that proves it.
+- "no_claim": it makes no checkable claim (setting the scene like "You're sprinting", or a comparison or figure of speech, such as "It's like...", "acts like a seatbelt").
+- "unsupported": a fact the sources do not state, or state differently. Give "fix": a rewrite that the sources DO support, or "" to remove it.
+HOW STRICT
+- This is spoken storytelling for a general audience. Judge the MEANING, not the wording. Plain or vivid words for the same event are fine: a rupture "snaps", "tears", "gives way" or "rips"; a knee that collapses "caves in" or "buckles"; the body part may be called by an everyday name. Do not fail a line for tone, for leaving out detail, or because the exact phrase is not in a source.
+- Be strict about substance: numbers, times, how often or how likely something is, causes, which body part does what, superlatives ("most", "main", "only"), what a patient feels, and everything about a named person must match a source. A claim that is broader, more certain or more severe than the source is unsupported.
+- The title and the hook may be dramatic but must be true. A title needs no quote of its own words, only a source for what it claims.
+- A fix keeps the script's voice: short, spoken, second person, under 14 words, no medical jargon, no copied textbook sentences.
 Reply as JSON: {"checks": [{"n": 1, "verdict": "...", "source": "S2", "quote": "...", "fix": "", "why": "short"}]}`, contents: [{ role: "user", text: `SOURCES\n${pack(sources)}\n\nITEMS\n${items.map((t, i) => i + 1 + ". " + t).join("\n")}` }] });
   const got = parse(text).checks || []; const pages = Object.fromEntries(sources.map((s) => [s.id, norm(s.text)]));
   log("fact-check by", model);
@@ -209,11 +215,11 @@ export async function makeScript(story, { target = null, trend = null }) {
     // Let the checker's own rewrites and removals stand if the result
     // still meets the rules and passes a fresh check.
     const n = script.lines.length - 1; const fixed = { ...script, lines: script.lines.map((l, i) => { const f = fails.find((c) => c.i === i); return f ? { ...l, text: f.fix } : l; }).filter((l) => l.text) };
-    if (fails.every((c) => c.i < n) && !problems(fixed, topic, trend, EXAMPLE).length) {
+    if (fails.length <= 2 && fails.every((c) => c.i < n) && !problems(fixed, topic, trend, EXAMPLE).length) {
       checks = await factCheck(fixed, sources); history.push({ round: round + "b", checks }); logChecks(checks, "round " + round + " after fixes");
       if (checks.every((c) => c.verdict !== "unsupported")) return { script: fixed, checks, sources, history, changes: logChanges(history) };
     }
-    feedback = fails.map((c) => `"${c.line}" is not supported by the sources (${c.why}). ${c.fix ? "Use something like: " + c.fix : "Remove or replace it with something the sources say."}`);
+    feedback = fails.map((c) => `"${c.line}" is not supported by the sources (${c.why}). ${c.fix ? "This would be supported, but say it in your own punchy way: " + c.fix : "Remove or replace it with something the sources say."}`); feedback.push("Keep every other line that already worked, and keep the energy.");
   }
   throw Object.assign(new Error("no script passed the fact-check after 5 rounds"), { unfit: true });
 }
