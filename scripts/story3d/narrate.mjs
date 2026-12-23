@@ -39,9 +39,12 @@ export async function checkFish(chars = 900) {
   if (!(have >= need)) throw outOfCredit("not enough Fish Audio API credit for " + MODEL); log("fish: enough credit for", MODEL);
 }
 
+// The voice ID, also when the whole fish.audio/m/<id> link was pasted.
+export const voiceId = (v) => { const t = String(v || "").trim(); return (t.match(/fish\.audio\/(?:[a-z-]+\/)?m\/([A-Za-z0-9_-]+)/i) || [])[1] || t; };
+
 let bytes = 0; export const fishCost = () => ({ model: MODEL, bytes, usd: FREE ? 0 : bytes * USD_PER_BYTE });
 async function take(text, file) {
-  const voice = process.env.STORY_VOICE_ID || process.env.FISH_VOICE_ID; let err;
+  const voice = voiceId(process.env.STORY_VOICE_ID) || voiceId(process.env.FISH_VOICE_ID); let err;
   for (let i = 0; i < 3; i++) {
     const r = await fetch("https://api.fish.audio/v1/tts", { method: "POST", signal: AbortSignal.timeout(180000), headers: { Authorization: "Bearer " + process.env.FISH_API_KEY, "Content-Type": "application/json", model: MODEL }, body: JSON.stringify({ text, reference_id: voice, format: "mp3", mp3_bitrate: 192, latency: "normal", language: "en", chunk_length: 300, temperature: 0.75, top_p: 0.75, prosody: { speed: SPEED, volume: 0 } }) }).catch((e) => ({ ok: false, status: e.name }));
     if (r.ok) { const b = Buffer.from(await r.arrayBuffer()); bytes += Buffer.byteLength(text); if (b.length > 20000) return fs.writeFile(file, b); err = "only " + b.length + " bytes"; }
