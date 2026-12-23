@@ -29,6 +29,9 @@
 name: 3D story behind the headline
 
 on:
+  push:
+    branches: [claude/gracious-dijkstra-ead7df]
+    paths: [".github/workflows/story3d.yml"]
   workflow_dispatch:
     inputs:
       story_id:
@@ -61,7 +64,7 @@ env:
   FRAMES_FROM: ${{ inputs.frames_from || '' }}
   STORY_ID: ${{ inputs.story_id || '' }}
   SCRIPT_ONLY: ${{ inputs.script_only || 'false' }}
-  SCRIPT_FROM: ${{ inputs.script_from || '' }}
+  SCRIPT_FROM: ${{ inputs.script_from || '51357402975' }}
 
 concurrency: { group: story3d, cancel-in-progress: false }
 
@@ -95,7 +98,7 @@ jobs:
         run: pip install -q faster-whisper==1.2.1
       - if: steps.plan.outputs.script == 'reuse'
         uses: actions/download-artifact@v4
-        with: { name: prep, path: approved, run-id: "${{ env.SCRIPT_FROM }}", github-token: "${{ github.token }}" }
+        with: { name: prep-0, path: approved, run-id: "${{ env.SCRIPT_FROM }}", github-token: "${{ github.token }}" }
       - id: make
         if: steps.plan.outputs.script != 'frames'
         env:

@@ -28,7 +28,7 @@ def parts(Lt, Ls):
         "lig_cross":        (S, "knee", bez((-.012, .012, .020), (0, 0, -.002), (.010, -.014, -.024)), [.0080] * 26, .8, t),
         # ACL stories: that one ligament is the hot part, a bit thicker so it
         # reads on a phone; the one crossing behind it stays healthy.
-        "lig_acl":          (S, "acl", bez((-.013, .004, .026), (0, -.010, -.002), (.010, -.017, -.026)), [.0122 - .0026 * np.sin(np.pi * u) for u in np.linspace(0, 1, 26)], .8, t),
+        "lig_acl":          (S, "acl", bez((-.013, .004, .026), (0, -.010, -.002), (.008, -.010, -.021)), [.0122 - .0026 * np.sin(np.pi * u) for u in np.linspace(0, 1, 26)], .8, t),
         "lig_pcl":          (S, "pcl", bez((.011, -.004, .020), (.004, .012, -.002), (-.004, .024, -.028)), [.0080] * 26, .8, t),
         "lig_ankle_front":  (S, "ankle", bez((-.026, .000, -Ls * .965), (-.034, -.018, -Ls * .995), (-.022, -.036, -Ls * 1.015)), [.0074] * 26, .6, t),
         "lig_ankle_mid":    (S, "ankle", bez((-.026, .006, -Ls * .965), (-.037, .012, -Ls * 1.01), (-.028, .022, -Ls * 1.07)), [.0074] * 26, .6, t),
