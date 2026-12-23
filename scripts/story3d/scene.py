@@ -172,7 +172,7 @@ def build(tl, only=None):
                 track[g] = [round(.5 + c.x * z_ * tl["height"] / tl["width"], 4), round(.5 - c.y * z_, 4)]   # where the label points
             x = 0. if kind not in ("xray", "injury") else S(-.05, .40, t) if sh.get("enter") else 1.
             tear = pulse = 0.
-            if kind == "injury": tear = S(.18, .75, u); pulse = min(1, max(0, (u - .14) / .06)) * (.62 + .38 * math.cos(2 * math.pi * 1.6 * t))
+            if kind == "injury": h = sh.get("hit", .18); tear = S(h, min(1, h + .5), u); pulse = min(1, max(0, (u - h + .04) / .06)) * (.62 + .38 * math.cos(2 * math.pi * 1.6 * t))  # hit: when the word is said
             elif kind == "xray" and sh.get("after"): tear = 1.; pulse = .45 + .25 * math.cos(2 * math.pi * .9 * t)
             for lst, val in ((XRAY_VALUES, x), (PULSE_VALUES, pulse), (TEAR_VALUES, tear)):
                 for s_ in lst: s_.default_value = val; s_.keyframe_insert("default_value", frame=F_)

@@ -77,9 +77,10 @@ export function geminiConfigured() {
  * @param {number}  [o.timeoutMs]  per-attempt timeout
  * @param {number}  [o.totalMs]    budget for ALL attempts together (Vercel
  *                                 kills functions at 60s, so this matters)
- * @returns {Promise<{ text: string, model: string, grounding: object|null }>}
+ * @returns {Promise<{ text: string, model: string, grounding: object|null, usage: object|null, version: string }>}
  *          grounding: Google's groundingMetadata (the web sources) when
- *          search was used
+ *          search was used; usage: token counts; version: the exact model
+ *          behind a "latest" alias
  */
 export async function geminiGenerate({ system, contents, json = false, search = false, requireSearch = false, maxTokens = 4096, timeoutMs = 25000, totalMs = 45000 }) {
   const deadline = Date.now() + totalMs;
@@ -142,7 +143,7 @@ export async function geminiGenerate({ system, contents, json = false, search = 
           console.error("[gemini]", lastErr.message);
           break; // next model
         }
-        return { text, model, grounding: (cand && cand.groundingMetadata) || null };
+        return { text, model, grounding: (cand && cand.groundingMetadata) || null, usage: data.usageMetadata || null, version: data.modelVersion || model };
       } catch (e) {
         if (e && e.name === "AbortError") {
           lastErr = failure("Gemini " + model + " timed out", "timeout");

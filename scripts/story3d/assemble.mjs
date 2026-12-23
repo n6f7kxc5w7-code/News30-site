@@ -1,6 +1,6 @@
 // scripts/story3d/assemble.mjs <preparedDir> <framesDir> <out.mp4> [--frames 10,200,…]
 // Step 3 of 3: draw captions, labels and cards over the Blender frames
-// (Playwright), mix narration with synthesised music, encode.
+// (Playwright), mix the sound (sound.mjs), encode.
 // --frames only writes those frames as stills, for a quick look.
 import fs from "fs/promises";
 import path from "path";
@@ -8,7 +8,7 @@ import { execFile } from "child_process";
 import { promisify } from "util";
 import { createRequire } from "module";
 import { fileURLToPath } from "url";
-import { writeBed } from "../showcase/audio.js";
+import { mix } from "./sound.mjs";
 import { probe } from "../showcase/render.js";
 import { SHOTS } from "./library.mjs";
 
@@ -51,20 +51,9 @@ try {
 console.log("[story3d] overlay:", (only || { length: total }).length, "frames in", ((Date.now() - t0) / 1000).toFixed(0) + "s");
 if (only) process.exit(0);
 
-const at = (s) => s.frame0 / tl.fps; const voices = tl.lines; const sfx = [];
-tl.shots.forEach((s, i) => {
-  if (s.kind === "injury") sfx.push({ t: at(s) + (0.18 * s.frames) / tl.fps, type: "stamp" });
-  else if (s.kind === "shock" && tl.shots[i - 1]?.kind !== "shock") sfx.push({ t: at(s) + 0.1, type: "stamp" });
-  else if (s.kind === "cheer" && tl.shots[i - 1]?.kind !== "cheer") sfx.push({ t: at(s) + 0.1, type: "ding" });
-  else if (s.kind === "recovery" || s.kind === "figures") sfx.push({ t: at(s) + 0.15, type: "pop" });
-  else if (i && (s.kind !== tl.shots[i - 1].kind || s.kind === "sprint")) sfx.push({ t: Math.max(0, at(s) - 0.15), type: "whoosh" });
-});
-await writeBed(path.join(work, "bed.wav"), { seconds: tl.seconds, mood: "article", duck: voices.map((v) => [v.at, v.at + v.dur]), sfx });
-const args = ["-hide_banner", "-loglevel", "error", "-y", "-i", path.join(work, "bed.wav")]; const af = [];
-voices.forEach((v, i) => { args.push("-i", path.join(prep, v.file)); const ms = Math.round(v.at * 1000); af.push(`[${i + 1}:a]aresample=44100,aformat=channel_layouts=stereo,adelay=${ms}|${ms},apad=whole_dur=${tl.seconds}[v${i}]`); });
-af.push("[0:a]" + voices.map((_, i) => `[v${i}]`).join("") + `amix=inputs=${voices.length + 1}:normalize=0:duration=first,alimiter=limit=0.89[a]`);
-const audio = path.join(work, "a.m4a");
-await exec(ffmpeg, [...args, "-filter_complex", af.join(";"), "-map", "[a]", "-c:a", "aac", "-b:a", "160k", "-t", String(tl.seconds), audio]);
+const audio = path.join(work, "a.m4a"); const r = await mix({ tl, voice: path.join(prep, tl.narration), speech: tl.lines.map((l) => [l.at, l.at + l.dur]), out: audio, work });
+console.log("[story3d] sound:", r.lufs, "LUFS,", r.peak, "dBTP, music", r.musicUnderVoice, "dB under the voice,", r.cues.length, "effects; music:", JSON.stringify(r.recipe));
+console.log("[story3d] cues:", r.cues.map((c) => c.t.toFixed(2) + " " + c.name).join(", "));
 await exec(ffmpeg, ["-hide_banner", "-loglevel", "error", "-y", "-framerate", String(tl.fps), "-i", path.join(work, "%05d.jpg"), "-i", audio, "-map", "0:v", "-map", "1:a", "-c:v", "libx264", "-preset", "medium", "-crf", "19", "-pix_fmt", "yuv420p", "-r", String(tl.fps), "-c:a", "copy", "-t", String(tl.seconds), "-movflags", "+faststart", outFile], { maxBuffer: 1 << 24 });
 const info = await probe(outFile); const { size } = await fs.stat(outFile);
 if (!info.hasAudio || Math.abs(info.seconds - tl.seconds) > 0.5) throw new Error("bad output: " + JSON.stringify(info));

@@ -40,10 +40,10 @@ $("#tag").textContent=T.label; $("#head p").textContent=T.headline.text; $("#hea
 if(T.flip&&!figs)$("#bg").style.transform="scaleX(-1)";
 // Captions: 1-3 words at a time, big; each word turns amber as it is said.
 const groups=[];
-for(const l of T.lines){
-  const words=l.text.split(/\s+/), w=words.map(x=>x.replace(/\W/g,"").length+2+(/[.?!]$/.test(x)?2:/,$/.test(x)?3:0)), sum=w.reduce((a,c)=>a+c,0);
-  let t=l.at,cur=[];const flush=()=>{if(cur.length)groups.push(cur);cur=[]};
-  words.forEach((x,i)=>{const len=(a)=>a.map(c=>c.x).join(" ").length;if(cur.length&&len(cur)+1+x.length>17)flush();const d=w[i]/sum*l.dur;cur.push({x,a:t,z:t+d});t+=d;if(/[.?!,]$/.test(x)||cur.length>=3)flush()});flush();
+for(let n=0;n<T.lines.length;n++){
+  const words=T.words.filter(w=>w.line===n); // timed by whisper
+  let cur=[];const flush=()=>{if(cur.length)groups.push(cur);cur=[]};
+  words.forEach(({x,a,z})=>{const len=(a)=>a.map(c=>c.x).join(" ").length;if(cur.length&&len(cur)+1+x.length>17)flush();cur.push({x,a,z});if(/[.?!,]$/.test(x)||cur.length>=3)flush()});flush();
 }
 const COL=["#F2A93B","#E9924A","#E07A5F"], max=Math.max(...C.rows.map(r=>r.weeks||0),1);
 C.rows.forEach((r,i)=>{const e=document.createElement("div");e.className="row";e.innerHTML='<div><b></b><span></span></div><div class="ticks">'+"<i></i>".repeat(30)+"</div>";e.querySelector("b").textContent=r.name;e.querySelector("span").textContent=r.time||r.value;e.querySelector("span").style.color=COL[i];$("#rows").append(e)});

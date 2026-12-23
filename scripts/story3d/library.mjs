@@ -59,7 +59,7 @@ const UP = /\b(rose|rises?|rising|jump\w*|surg\w*|soar\w*|climb\w*|gain\w*|rall\
 /** \u2192 -1 (fell), 1 (rose) or null (not a stock story we can show) */
 export function stockOf(story) {
   const main = [story.headline, story.description].filter(Boolean).join(" ");
-  if (!/\b(shares?|stocks?)\b/i.test(main) || /\b(killed|dead|deaths?|war|attack)\b/i.test(main)) return null;
+  if (!/\b(shares?|stocks?)\b/i.test(main) || /\b(killed|dead|deaths?|victims?|war|attack|murder\w*|election)\b/i.test(main)) return null;
   for (const s of main.split(/(?<=[.!?;])\s+|,\s/)) {
     const pct = s.match(/(\d+(?:\.\d+)?)\s?(%|percent|per cent)/i);
     if (!pct || Number(pct[1]) < 5 || !/\b(shares?|stocks?)\b/i.test(main)) continue;
@@ -70,6 +70,11 @@ export function stockOf(story) {
   return null;
 }
 
+// Never make one of these stories into an animation: tragedies with
+// victims, crime, war and politics. Checked on headline and summary.
+const AVOID = /\b(killed|kills?|dead|dies|died|deaths?|deadly|fatal\w*|victims?|murder\w*|homicide|shooting|shot dead|gunman|stabb\w*|assault\w*|rape\w*|abus\w*|arrest\w*|police|charged with|indict\w*|sentenced|convict\w*|lawsuit|prison|kidnap\w*|terror\w*|war|airstrikes?|missiles?|troops|military|invasion|hostages?|protest\w*|election|elected|prime minister|congress|senate|senator|parliament|white house|earthquake|tornado|hurricane|crash(ed|es)?)\b/i;
+export const avoid = (story) => AVOID.test([story.headline, story.description].filter(Boolean).join(" "));
+
 const INJURY = /\b(injur\w*|strain\w*|tears?|tore|torn|sprain\w*|ruptur\w*|pulled|surgery|sidelined|questionable|doubtful|ruled out|injured reserve)\b/i;
 // We have no collision template, so injuries from contact don't fit:
 // showing a lone runner would misrepresent them.
@@ -78,7 +83,7 @@ const CONTACT = /\b(bruis\w*|contusion|collision|collided|tackle[ds]?|clattered|
 /** First filter, on our own stored text. → injury type or null */
 export function targetOf(story) {
   const text = [story.headline, story.description, story.script].filter(Boolean).join(" ");
-  if (!INJURY.test(text) || CONTACT.test(text)) return null;
+  if (!INJURY.test(text) || CONTACT.test(text) || avoid(story)) return null;
   // The headline or summary must name the body part, not just the script.
   const main = [story.headline, story.description].filter(Boolean).join(" ");
   const hits = Object.keys(TARGETS).filter((t) => TARGETS[t].find.test(main));
@@ -97,8 +102,11 @@ export const isReliable = (url, story) => isMedical(url) || within(hostOf(url), 
 
 export const wordCount = (lines) => lines.map((l) => l.text).join(" ").split(/\s+/).filter((w) => /\w/.test(w)).length;
 
-/** Every rule that can be checked without a model. → list of problems */
-export function problems(script, topic = "injury", trend = -1) {
+const run7 = (t) => { const w = t.toLowerCase().replace(/[^a-z0-9' ]+/g, " ").split(/\s+/).filter(Boolean); return w.slice(6).map((_, i) => w.slice(i, i + 7).join(" ")); };
+
+/** Every rule that can be checked without a model. → list of problems
+ *  example: the few-shot example, whose phrases must not be reused */
+export function problems(script, topic = "injury", trend = -1, example = "") {
   const out = []; const L = script.lines || [];
   if (L.length < 9 || L.length > 18) out.push("Use 9 to 18 lines, one sentence each (got " + L.length + ").");
   if (!L.length) return out;
@@ -109,9 +117,11 @@ export function problems(script, topic = "injury", trend = -1) {
   if (!L.some((l) => /\b(like|as if)\b/i.test(l.text))) out.push("Add one everyday comparison (\"It's like...\").");
   for (const [i, l] of L.entries()) {
     if (!SHOTS[l.shot] || (SHOTS[l.shot].topic || topic) !== topic) out.push("Line " + (i + 1) + ': unknown shot "' + l.shot + '".');
-    if ((l.text.match(/[.?!](\s|$)/g) || []).length > 2 && i < L.length - 1) out.push("Line " + (i + 1) + " has several sentences; split it.");
+    const parts = l.text.split(/(?<=[.?!])\s+/).filter(Boolean); if (i < L.length - 1 && (parts.length > 2 || (parts.length === 2 && parts.every((p) => p.split(/\s+/).length > 2)))) out.push("Line " + (i + 1) + " has several sentences; give each its own line.");
+    if (l.text.split(/\s+/).length > 20) out.push("Line " + (i + 1) + " is too long for one shot; keep it under 20 words.");
     if (/[\u2014\u2013*#<>]/.test(l.text)) out.push("Line " + (i + 1) + ": no dashes, markdown or symbols; it is read aloud.");
   }
+  if (example) { const seen = new Set(run7(example)); for (const [i, l] of L.slice(0, -1).entries()) { const hit = !l.headline && run7(l.text).find((r) => seen.has(r)); if (hit) out.push("Line " + (i + 1) + ' copies the example ("' + hit + '"); say it your own way.'); } }
   if (topic === "injury") {
     if (!L.some((l) => l.shot === "injury")) out.push("One line must use the injury shot.");
     if (!L.some((l) => l.shot === "xray")) out.push("At least one line must use the xray shot.");
@@ -131,10 +141,11 @@ export function problems(script, topic = "injury", trend = -1) {
 
 /**
  * Shot planner: one shot per line, from the template library.
- * lines: [{text, shot, at, dur}] with the narration timing filled in.
+ * lines: [{text, shot, at, dur}] and words: [{x, line, a, z}], both with
+ * the times whisper heard them.
  * Repeats of a template get a new camera and carry the movement on.
  */
-export function planShots(lines, total) {
+export function planShots(lines, total, words = []) {
   const kinds = lines.map((l, i) => (i === lines.length - 1 ? "end" : l.shot === "end" ? (lines.some((q) => q.shot === "screen") ? "screen" : "hold") : l.shot));
   // One injury moment only; later ones become x-ray shots of the damage.
   const hit = kinds.indexOf("injury"); kinds.forEach((k, i) => { if (k === "injury" && i !== hit) kinds[i] = "xray"; });
@@ -148,6 +159,8 @@ export function planShots(lines, total) {
     if (kind === "xray") { if (hit >= 0 && i > hit) s.after = true; if (!["xray", "injury"].includes(kinds[i - 1])) s.enter = true; }
     if (kind === "screen" && kinds.indexOf("screen") === i) s.draw = true; // the line draws itself once
     if (l.headline) s.headline = true;
+    // The tissue tears on the word that says so.
+    if (kind === "injury") { const w = words.find((w) => w.line === i && /^\W*(pop|snap\w*|tear\w*|tore|torn|rip\w*|ruptur\w*|break\w*|gives?|fail\w*|split\w*)\W*$/i.test(w.x)); s.hit = w ? Math.max(.12, Math.min(.8, (f(w.a) - from) / (to - from))) : .18; }
     if (kind === "recovery" || kind === "figures") { s.run = [i - a, run]; }
     shots.push(s);
   });

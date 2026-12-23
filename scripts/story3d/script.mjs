@@ -13,7 +13,16 @@ import { geminiGenerate } from "../../api/_gemini.js";
 import { SHOTS, TARGETS, LOOKS, LAST_LINE, WORDS, problems, isMedical, isReliable } from "./library.mjs";
 
 const log = (...a) => console.log("[story3d]", ...a);
-const ask = (o) => geminiGenerate({ maxTokens: 16384, timeoutMs: 90000, totalMs: 240000, ...o });
+// Prices in USD per million tokens and per 1,000 searches (the first 5,000
+// searches a month are free). Flash doubles on 1 January 2027. Flash-Lite,
+// the backup model, is cheaper; it is counted at the Flash price.
+const PRICE = Date.now() < Date.UTC(2027, 0, 1) ? { in: 0.75, out: 3.75, search: 14 } : { in: 1.5, out: 7.5, search: 14 };
+const spent = { calls: 0, in: 0, out: 0, searches: 0, models: new Set() };
+export const geminiCost = () => ({ ...spent, models: [...spent.models], tokensUsd: (spent.in * PRICE.in + spent.out * PRICE.out) / 1e6, searchUsd: (spent.searches * PRICE.search) / 1000 });
+async function ask(o) {
+  const r = await geminiGenerate({ maxTokens: 16384, timeoutMs: 90000, totalMs: 240000, ...o }); const u = r.usage || {};
+  spent.calls++; spent.in += (u.promptTokenCount || 0) + (u.toolUsePromptTokenCount || 0); spent.out += (u.candidatesTokenCount || 0) + (u.thoughtsTokenCount || 0); spent.searches += ((r.grounding && r.grounding.webSearchQueries) || []).length; spent.models.add(r.version || r.model); return r;
+}
 const parse = (t) => { const m = t.replace(/^```(?:json)?|```$/gm, "").match(/\{[\s\S]*\}/); if (!m) throw new Error("the model returned no JSON"); return JSON.parse(m[0]); };
 const norm = (s) => String(s).toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, " ").trim();
 
@@ -30,6 +39,7 @@ SCRIPT: ${story.script || ""}` }] });
   }
   const { text } = await ask({ json: true, contents: [{ role: "user", text: `Our 3D figure can only show a lone runner who injures the ${TARGETS[target].label.toLowerCase()} while sprinting, landing or changing direction. Decide if this news story fits.
 fit = true ONLY if a real person has, or is returning from, an injury to that exact body part, and the story does not say it came from contact, a blow or a fall.
+fit = false for tragedies with victims, crime, war and politics, whatever the injury.
 Reply as JSON: {"fit": true|false, "reason": "short", "person": "full name", "role": "e.g. Michigan quarterback", "side": "left"|"right"|"unknown", "sport": ${LOOKS.filter((l) => l !== "office").map((l) => JSON.stringify(l)).join("|")}}
 sport: "football" means American football, "soccer" means association football; "athletics" for every other sport.
 HEADLINE: ${story.headline}
@@ -79,7 +89,7 @@ Find, from major financial news outlets, company filings and exchanges only:
 Answer as a short list of facts, each with its date.`;
 
 export async function research(story, target) {
-  const { text, grounding, model } = await ask({ search: true, requireSearch: true, contents: [{ role: "user", text: !target ? STOCK_RESEARCH(story) : `Use Google Search. Research the ${TARGETS[target].label.toLowerCase()} injury behind this news story, for a short explainer video.
+  const { text, grounding, version: model } = await ask({ search: true, requireSearch: true, contents: [{ role: "user", text: !target ? STOCK_RESEARCH(story) : `Use Google Search. Research the ${TARGETS[target].label.toLowerCase()} injury behind this news story, for a short explainer video.
 HEADLINE: ${story.headline}
 SUMMARY: ${story.description || ""}
 Find, from medical sources (NIH/PubMed, AAOS OrthoInfo, Cleveland Clinic, Mayo Clinic, NHS, Johns Hopkins) and major news outlets only:
@@ -112,9 +122,11 @@ const EXAMPLE = `Your leg is about to tear itself, and you won't feel it coming.
 
 const STYLE = `You write 40-second scripts for "Story behind the headline", a 3D animation that shows what happens inside the body.
 STYLE
-- Line 1 is a hook: a strange or alarming claim that is TRUE. Never "today we're talking about", no greeting, no question.
-- Second person, present tense ("You're sprinting..."). One physical step per sentence. Short, spoken sentences.
-- At least one everyday comparison (your own, not one from the example) and one surprising twist near the end.
+- Line 1 is the hook: a strange or alarming claim that is TRUE, about YOUR body, under 16 words. It should make someone stop scrolling. Never "today we're talking about", no greeting, no question.
+- Then drop the viewer into the action. Second person, present tense ("You're sprinting full speed..."). Follow the body moment by moment: one physical step per sentence, and each sentence is one shot.
+- Short, punchy, spoken sentences, most of them 5 to 12 words. Mix in a very short one for impact. Say what is seen and felt, in concrete words; no medical jargon without a plain meaning.
+- Build tension: things look fine, then something starts to go wrong, then it gives. The injury line says it with a word like "tears", "snaps" or "pop".
+- At least one everyday comparison (your own, not one from the example) and one surprising twist near the end, the fact people will repeat to a friend.
 - The second-to-last line ties back to the headline and may name the person. The last line is exactly: "${LAST_LINE}"
 - ${WORDS.min}-${WORDS.max} words in total, last line included. One sentence per line, 9 to 18 lines.
 FACTS
@@ -152,14 +164,14 @@ const SHAPE = `Reply as JSON:
 recovery: 2 or 3 rows from mild to severe, weeks = the upper end as a number, all from the sources. headline: true only on the second-to-last line.`;
 
 async function write(story, target, trend, sources, notes, previous, feedback) {
-  const { text, model } = await ask({ json: true, system: target ? STYLE : STOCK_STYLE, contents: [{ role: "user", text: `${target ? "INJURY: " + TARGETS[target].label : "THE PRICE " + (trend < 0 ? "FELL" : "ROSE")}\nHEADLINE: ${story.headline} (${story.source})\n\nSOURCES\n${pack(sources)}\n\nRESEARCH NOTES (only usable where the sources say the same)\n${notes}\n\n${previous ? "YOUR LAST VERSION\n" + JSON.stringify(previous) + "\n\nFIX THIS\n- " + feedback.join("\n- ") + "\n\n" : ""}${target ? SHAPE : STOCK_SHAPE}` }] });
+  const { text, version: model } = await ask({ json: true, system: target ? STYLE : STOCK_STYLE, contents: [{ role: "user", text: `${target ? "INJURY: " + TARGETS[target].label : "THE PRICE " + (trend < 0 ? "FELL" : "ROSE")}\nHEADLINE: ${story.headline} (${story.source})\n\nSOURCES\n${pack(sources)}\n\nRESEARCH NOTES (only usable where the sources say the same)\n${notes}\n\n${previous ? "YOUR LAST VERSION\n" + JSON.stringify(previous) + "\n\nFIX THIS\n- " + feedback.join("\n- ") + "\n\n" : ""}${target ? SHAPE : STOCK_SHAPE}` }] });
   const s = parse(text); s.lines = (s.lines || []).map((l) => ({ text: String(l.text || "").trim(), shot: l.shot, headline: !!l.headline })); s.recovery = (target && s.recovery) || []; s.figures = (!target && s.figures) || []; s.model = model; return s;
 }
 
 /** Second pass. → [{ i, line, verdict, source, quote, fix, why }] */
 export async function factCheck(script, sources) {
   const items = [...script.lines.slice(0, -1).map((l) => l.text), ...script.recovery.map((r) => "Recovery card: " + r.name + ": " + r.time), ...(script.figures || []).map((r) => "Figures card: " + r.name + ": " + r.value), "Headline card: " + script.headline_card, "Title: " + script.title];
-  const { text, model } = await ask({ json: true, system: `You are a strict fact-checker for a news channel. Judge each numbered item ONLY against the SOURCES, not your own knowledge.
+  const { text, version: model } = await ask({ json: true, system: `You are a strict fact-checker for a news channel. Judge each numbered item ONLY against the SOURCES, not your own knowledge.
 verdict:
 - "supported": the sources state it. Copy a quote of 6 to 30 consecutive words, exactly as written, that proves it.
 - "no_claim": it makes no checkable claim (setting the scene like "You're sprinting", or a comparison that is clearly a figure of speech). Be sparing: anatomy, causes, feelings, times, risks, numbers and anything about a named person ARE claims.
@@ -180,20 +192,26 @@ export function logChecks(checks, label = "fact-check") {
   for (const c of checks) log(label, c.verdict === "supported" ? "OK  " + c.source : c.verdict === "no_claim" ? "--    " : "FAIL  ", "|", c.line, c.verdict === "supported" ? '| "' + c.quote.slice(0, 120) + '"' : c.verdict === "unsupported" ? "| " + c.why + (c.fix ? " → " + c.fix : " → remove") : "");
 }
 
+/** What the fact-check did to the script, line by line. */
+function logChanges(history) {
+  const all = history.flatMap((h) => h.checks.filter((c) => c.verdict === "unsupported").map((c) => ({ round: h.round, before: c.line, after: c.fix || "(removed or rewritten)", why: c.why })));
+  log("fact-check changes:", all.length || "none, every line was supported"); for (const c of all) log("  round " + c.round + ":", JSON.stringify(c.before), "→", JSON.stringify(c.after), "|", c.why); return all;
+}
+
 /** The whole chain. Throws if no version passes every check. */
 export async function makeScript(story, { target = null, trend = null }) {
   const topic = target ? "injury" : "stock"; const { notes, sources } = await research(story, target); if (target) await assertNoContact(story, notes); let script = null, feedback = []; const history = [];
   for (let round = 1; round <= 5; round++) {
-    script = await write(story, target, trend, sources, notes, script, feedback); let bad = problems(script, topic, trend);
+    script = await write(story, target, trend, sources, notes, script, feedback); let bad = problems(script, topic, trend, EXAMPLE);
     if (bad.length) { log("round " + round + ": rules not met:", bad.join(" ")); feedback = bad; continue; }
     let checks = await factCheck(script, sources); history.push({ round, checks }); logChecks(checks, "round " + round);
-    const fails = checks.filter((c) => c.verdict === "unsupported"); if (!fails.length) return { script, checks, sources, history };
+    const fails = checks.filter((c) => c.verdict === "unsupported"); if (!fails.length) return { script, checks, sources, history, changes: logChanges(history) };
     // Let the checker's own rewrites and removals stand if the result
     // still meets the rules and passes a fresh check.
     const n = script.lines.length - 1; const fixed = { ...script, lines: script.lines.map((l, i) => { const f = fails.find((c) => c.i === i); return f ? { ...l, text: f.fix } : l; }).filter((l) => l.text) };
-    if (fails.every((c) => c.i < n) && !problems(fixed, topic, trend).length) {
+    if (fails.every((c) => c.i < n) && !problems(fixed, topic, trend, EXAMPLE).length) {
       checks = await factCheck(fixed, sources); history.push({ round: round + "b", checks }); logChecks(checks, "round " + round + " after fixes");
-      if (checks.every((c) => c.verdict !== "unsupported")) return { script: fixed, checks, sources, history };
+      if (checks.every((c) => c.verdict !== "unsupported")) return { script: fixed, checks, sources, history, changes: logChanges(history) };
     }
     feedback = fails.map((c) => `"${c.line}" is not supported by the sources (${c.why}). ${c.fix ? "Use something like: " + c.fix : "Remove or replace it with something the sources say."}`);
   }

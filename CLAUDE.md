@@ -15,7 +15,7 @@
 | **Script, narration, FFmpeg render, publish** | **GitHub Actions**, after each ingest and every 15 min | `process.yml` → `scripts/render-queue.js` |
 | YouTube uploads | GitHub Actions, twice a day | `upload.yml` → `scripts/upload.js` |
 | Showcase Shorts | GitHub Actions, Sundays | `showcase.yml` → `scripts/showcase/` |
-| 3D "Story behind the headline" | GitHub Actions, daily check, only when a story fits | `story3d.yml` → `scripts/story3d/` |
+| 3D "Story behind the headline" | GitHub Actions, by hand only for now (not scheduled) | `story3d.yml` → `scripts/story3d/` |
 
 **Keep heavy work off Vercel.** Anything that runs FFmpeg or waits on slow APIs belongs in Actions (free, unlimited minutes for a public repo). GitHub's schedules are best-effort and often hours late, which is why `process.yml` also starts when ingest finishes.
 
@@ -30,10 +30,12 @@
 
 ### 3D "Story behind the headline"
 
-`story3d.yml` (daily check, usually ends with "no story fits"; manual runs make a draft) → `scripts/story3d/`:
+`story3d.yml` (**not scheduled yet**, started by hand, makes a private draft; the cron line to add is in its header) → `scripts/story3d/`:
 
-- `prepare.mjs` picks a story and narrates it; `script.mjs` researches (Gemini with Google Search), writes, and fact-checks against the saved sources; `library.mjs` holds the shot templates, script rules, reliable-source list and shot planner. No DeepSeek fallback: without search grounding there is no video.
-- `render.py` / `scene.py` / `motion.py` / `anatomy.py`: Blender (`bpy`, Cycles on CPU, 12 parallel runners). `assemble.mjs` + `overlay.html`: captions, cards, music. `upload.mjs`: always private.
+- `prepare.mjs` picks a story and narrates it; `script.mjs` researches (Gemini with Google Search), writes, and fact-checks against the saved sources; `library.mjs` holds the shot templates, script rules, story filters, reliable-source list and shot planner. No DeepSeek fallback: without search grounding there is no video. `script.mjs` logs every line the fact-check changed, and the Gemini cost.
+- `narrate.mjs`: one Fish Audio take of the whole script at 1.1x, voice from the **repository variable** `STORY_VOICE_ID` (falls back to the news voice with a warning). `words.py` (faster-whisper) times every word; captions, shot cuts and the tear follow those times. Fish credit is checked first; out of credit ends the run cleanly.
+- `sound.mjs`: tense synthesised music, different per story, about 14 dB under the voice; sound effects from `assets/sfx/` (**CC0 only**, listed in its `CREDITS.md`); final mix at -14 LUFS, max -1 dBTP, measured after encoding.
+- `render.py` / `scene.py` / `motion.py` / `anatomy.py`: Blender (`bpy`, Cycles on CPU, 12 parallel runners). `assemble.mjs` + `overlay.html`: captions, cards, final video. `upload.mjs`: always private.
 - Two topics: sports injuries (never ones from contact: there is no collision shot, so a lone runner would misrepresent them) and share price moves of 5% or more (no investment advice; the chart is a drawing without a scale, never real price data).
 - `drafts.json`: hand-written scripts by story id, which win over the generator in manual runs.
 - The character, "The Runner", is the same in every video and in the channel avatar: smooth grey athletic mannequin, no face, and the chunky striped hair from `runner.py` (our own design). Clothes and place follow the story: `outfits.py` and `places.py` (football, soccer, basketball, baseball, athletics, office), chosen by `lookOf()` in `library.mjs`. Always generic: teal and cream, no real kits, badges, names, numbers, stadiums or company offices. Never model a real person. Never use or imitate Roblox's hair, avatar body, logo or name. No gore.

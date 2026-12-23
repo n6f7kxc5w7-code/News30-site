@@ -6,16 +6,17 @@
 #
 #   prepare   finds a story our shot library can show (an injury or
 #             a big share price move), writes and fact-checks the script with
-#             Gemini, makes the narration, plans one shot per line
+#             Gemini, records the voice (Fish Audio), finds the time of
+#             every word (faster-whisper), plans one shot per line
 #   render    Blender (the bpy Python module, headless, Cycles on CPU),
 #             split over 12 runners that each draw every 12th 3D frame
-#   assemble  captions, cards, music, encode, upload
+#   assemble  captions, cards, music and sound effects, encode, upload
 #
-# Daily, but only makes a video when a suitable story exists: most days it
-# ends green after "prepare" with a notice. Scheduled videos go up PRIVATE
-# and publish themselves the next day at ~19:05 Oslo (the other showcase
-# Shorts use 17:05 on Mon/Wed/Fri), so one can still be stopped in Studio.
-# Manual runs make a private draft with no publish date.
+# NOT SCHEDULED YET: it only runs when started by hand, and then makes a
+# private draft with no publish date. To make it daily, add back
+#   schedule: [{ cron: "20 10 * * *" }]   # UTC, between the news uploads
+# Scheduled videos go up PRIVATE and publish themselves the next day at
+# ~19:05 Oslo, so one can still be stopped in Studio.
 #
 # Quota: one upload is 1600 of the 10,000 daily units, so on such a day the
 # 15:00 news upload may stop one video early; that video waits in the queue.
@@ -26,8 +27,6 @@
 name: 3D story behind the headline
 
 on:
-  schedule:
-    - cron: "20 10 * * *" # UTC, between the two news upload runs
   workflow_dispatch:
     inputs:
       story_id:
@@ -75,6 +74,11 @@ jobs:
         with: { node-version: "22" }
       - if: steps.plan.outputs.render == 'true'
         run: npm install @supabase/supabase-js ffmpeg-static --no-save
+      - if: steps.plan.outputs.render == 'true'
+        uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - if: steps.plan.outputs.render == 'true'
+        run: pip install -q faster-whisper==1.2.1
       - id: make
         if: steps.plan.outputs.render == 'true'
         env:
@@ -82,7 +86,8 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           FISH_API_KEY: ${{ secrets.FISH_API_KEY }}
-          FISH_VOICE_ID: ${{ secrets.FISH_VOICE_ID }}
+          STORY_VOICE_ID: ${{ vars.STORY_VOICE_ID }}
+          FISH_VOICE_ID: ${{ secrets.FISH_VOICE_ID }} # only if STORY_VOICE_ID is empty
         run: node scripts/story3d/prepare.mjs prep
       - if: steps.make.outputs.found == 'true'
         uses: actions/upload-artifact@v4
