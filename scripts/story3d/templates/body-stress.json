@@ -105,7 +105,13 @@
   "rules": [
    "scene: fits the sport. American football: \"1:30\", \"4TH\". Soccer: \"89:30\", \"\". Basketball: \"0:45\", \"4TH\". Baseball: \"9\" as clock, \"INN\". Other sports: a clock and \"\".",
    "meter: the ONE number that climbs while the body runs see-through (heart rate, body temperature, breaths a minute, miles), from the sources, in units Americans use. name at most 18 characters. If the sources give none, leave it out."
-  ]
+  ],
+  "angles": [
+   "Open on time running out.",
+   "Open on a body that has been begging him to stop for a while.",
+   "Open on one ordinary step that suddenly costs too much."
+  ],
+  "opening": "The opening has to warn that his body is close to its limit."
  },
  "limits": {
   "need": [

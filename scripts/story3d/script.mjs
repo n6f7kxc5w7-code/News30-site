@@ -255,7 +255,7 @@ async function write(c, sources, notes, { previous, feedback = [], angle = "" } 
 async function candidate(c, sources, notes, n, feedback) {
   let s = null, bad = [];
   for (let k = 0; k < 4; k++) {
-    s = await write(c, sources, notes, { previous: s, feedback: k ? bad : feedback, angle: ANGLES[(n - 1) % ANGLES.length] }); bad = problems(s, c.topic, c.trend, EXAMPLES); const name = (c.story.entities && c.story.entities.people) || [];
+    const angles = T(c.topic).script.angles || ANGLES; s = await write(c, sources, notes, { previous: s, feedback: k ? bad : feedback, angle: angles[(n - 1) % angles.length] }); bad = problems(s, c.topic, c.trend, EXAMPLES); const name = (c.story.entities && c.story.entities.people) || [];
     for (const p of name) if (p && s.lines.some((l) => l.text.toLowerCase().includes(String(p).toLowerCase()))) bad.push("Take the name " + p + " out of the lines; it belongs in headline_card.");
     if (!bad.length) return s;
   }
@@ -268,7 +268,7 @@ const MARKS = ["hook", "tension", "clarity", "pacing", "accuracy"];
 const onScreen = (s) => [...s.lines.filter((l) => l.label).map((l) => "label " + JSON.stringify(l.label)), ...s.recovery.map((r) => r.name + ": " + r.time), ...s.figures.map((r) => r.name + ": " + r.value), ...(s.meter ? [s.meter.name + ": " + s.meter.value + " " + s.meter.unit] : []), ...(s.versus ? [s.amount.say + " = " + s.versus.say + " at " + s.versus.each + " each"] : [])];
 /** Scores candidates 1-10 and runs the swipe test on every line.
  *  → [{ n, hook, tension, clarity, pacing, accuracy, total, notes, flagged: [{ i, line, why, fix }] }] */
-async function judge(list, sources) {
+async function judge(list, sources, topic) {
   const { text } = await ask({ json: true, what: "scores", system: `You are the hardest editor of a big short-video channel. You did not write these scripts. Score each one from 1 to 10, using the whole scale (5 = average, 8 = clearly better than most of what is on YouTube Shorts, 10 = perfect):
 - hook: would a bored 20-year-old stop scrolling within 2 seconds of line 1 and still be there at line 3?
 - tension: does it keep climbing to the impact word, and does the twist land?
@@ -280,7 +280,7 @@ THE SWIPE TEST. Go through each script line by line as a 15-year-old with a thum
 - it says a number, size, healing time or medical name that belongs on the screen;
 - it repeats what was already said or seen, or is filler anyone could write.
 A script may have ONE short explaining idea (one comparison or one look inside the body, at most two lines that belong together). Do not flag that one; flag every other line that explains. Do not flag a line for being short, for being a fragment, or for setting up the twist. Do not flag the line that stops time ("Freeze.", "Let's slow time down."), the one-word impact, the line that ties back to the headline or the last line. Do not invent flags: a tight script has none.
-The opening has to warn that something is about to go wrong. If the line that does so is weak, never answer with a cut: give a sharper "fix".
+${T(topic).script.opening || "The opening has to warn that something is about to go wrong."} If the line that does so is weak, never answer with a cut: give a sharper "fix".
 For each flag give "why" (a few words) and "fix": a rewrite of at most 10 words that moves the story and claims nothing new, or "" if the script is better without the line.
 Say in "notes" what would make the script better, and every claim you could not find.
 Reply as JSON: {"scores": [{"n": 1, "hook": 7, "tension": 7, "clarity": 8, "pacing": 7, "accuracy": 9, "flagged": [{"line": 6, "why": "explains", "fix": ""}], "notes": "short"}]}`,
@@ -299,7 +299,7 @@ async function bestOf(c, sources, notes) {
   let feedback = []; const all = [];
   for (const round of [1, 2]) {
     const list = (await Promise.all([1, 2, 3].map((n) => candidate(c, sources, notes, n, feedback)))).filter(Boolean); if (!list.length) { feedback = []; continue; }
-    const scores = await judge(list, sources); scores.forEach((r, i) => { r.round = round; r.first = list[i].lines[0].text; all.push(r); logScore(`round ${round}, script ${r.n}`, r); });
+    const scores = await judge(list, sources, c.topic); scores.forEach((r, i) => { r.round = round; r.first = list[i].lines[0].text; all.push(r); logScore(`round ${round}, script ${r.n}`, r); });
     const ok = scores.map((r, i) => ({ r, s: list[i] })).filter((x) => passes(x.r)).sort((a, b) => a.r.flagged.length - b.r.flagged.length || b.r.total - a.r.total || b.r.hook - a.r.hook);
     if (ok.length) { ok[0].r.chosen = true; log("chosen: round", round + ", script", ok[0].r.n + ", total", ok[0].r.total + "/50"); return { script: ok[0].s, flagged: ok[0].r.flagged, scores: all }; }
     log("no script reached accuracy " + NEED.accuracy + " and hook " + NEED.hook + " with at most " + NEED.flagged + " flagged line"); const top = scores.map((r, i) => ({ r, s: list[i] })).sort((a, b) => b.r.total - 3 * b.r.flagged.length - a.r.total + 3 * a.r.flagged.length)[0];
@@ -367,7 +367,7 @@ export async function makeScript(c) {
   if (best.flagged.length) { const m = mend(c, script, best.flagged); if (m) { script = m; log("swipe test: flagged line rewritten or cut"); } else feedback = [...swipeNotes(best.flagged), "Keep every other line."]; }
   // The last word on the final text. → true, or the script goes round again.
   let mends = 0; const swipe = async () => {
-    const [r] = await judge([script], sources); r.round = "final"; r.first = script.lines[0].text; scores.push(r); logScore("of the final text", r); // Every claim has just passed the fact-check, so here only the opening counts.
+    const [r] = await judge([script], sources, c.topic); r.round = "final"; r.first = script.lines[0].text; scores.push(r); logScore("of the final text", r); // Every claim has just passed the fact-check, so here only the opening counts.
     const opening = (q) => q.lines.slice(0, 4).map((l) => l.text).join("|"), weak = r.hook < NEED.hook && !(mends && r.hook === NEED.hook - 1 && opening(script) === opening(best.script));   // an opening that already scored 8 may get a 7 on the second look
     if (!weak && (!r.flagged.length || (mends > 1 && r.flagged.length <= NEED.flagged))) return true;
     if (++mends > 3) throw Object.assign(new Error("the final text did not pass the swipe test"), { unfit: true, scores });

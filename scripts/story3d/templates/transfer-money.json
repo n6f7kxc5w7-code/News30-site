@@ -94,9 +94,9 @@
    "- The character is \"he\" (\"she\" if the story is about women's sport): a nameless, made-up player in a made-up match. Never the person in the news.",
    "- Never say the sum or the number of things: both count up on the screen. The voice says what it is like to stand next to it.",
    "- No jealousy, no blame, no opinion on whether anyone is worth it. No betting. Say \"reported\" on a card if the fee is only reported.",
-   "- Do not explain the notes or bundles; the label does."
+   "- No injuries, no hits, no match action: the drama is the size of the pile. No money falls before the line that stops time. Every cash line shows a new step (past his knees, past his chest, he is gone behind it), never the same thing twice.\n- The voice makes clear once, early, that this is what he costs (\"This is what one player costs.\"). One line about the things after the impact word, no more.\n- The twist is one fact about the deal that IS in the sources. If the sources give no breakdown of the sum, do not make one up; never compare with other players' pay unless a source does."
   ],
-  "order": "stand, fans, stand, cash, cash, rain (time slows down), cash, cash, versus (the one word), shock, stand (the twist is set up), figures (the twist, while the numbers show), stand (headline), end",
+  "order": "stand, fans, stand (what is about to come down), rain (time slows down, the first loose notes), cash, cash, cash (one step higher each time), versus (the one word), shock, stand (the twist is set up), figures (the twist, while the numbers show), stand (headline), end",
   "impact": {
    "words": "\"Houses.\", \"Cars.\", \"All.\" or \"Sold.\"",
    "shots": [
@@ -108,7 +108,13 @@
    "amount: the ONE sum the video shows, in the currency of the story ($, € or £). value: the full number. say: short, as written on screen.",
    "versus: what that sum could buy, so that it feels real. price: what ONE costs, from the sources, in the same currency. say: how many, rounded, and what (\"286 average U.S. homes\"). thing: which model stands in rows; worker = one person's pay for a year (\"1,900 years of average pay\"). Between 3 and 5,000 of them; 50 to 600 looks best.",
    "figures: simple sums from the deal are fine (per year, per day, per game), if the length of the deal is in the sources."
-  ]
+  ],
+  "angles": [
+   "Open on the silence of the stadium at night, just before something impossible comes down out of the dark.",
+   "Open on him standing there with no idea what someone just agreed to pay for him.",
+   "Open on the thing itself: something is about to grow next to him until he looks small."
+  ],
+  "opening": "The opening has to promise something hard to believe: that a price or a pile is about to show up next to him that no person should be worth."
  },
  "limits": {
   "need": [
@@ -116,7 +122,7 @@
    "versus"
   ],
   "most": {
-   "cash": 5,
+   "cash": 4,
    "rain": 2,
    "versus": 2,
    "shock": 1,
@@ -127,6 +133,10 @@
   "before": [
    [
     "cash",
+    "versus"
+   ],
+   [
+    "rain",
     "versus"
    ]
   ]
