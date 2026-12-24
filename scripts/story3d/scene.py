@@ -204,7 +204,7 @@ def build(tl, only=None):
             t = (i - 1) / fps; u = min(1, max(0, t * fps / max(1, sh["frames"] - 1))); hip = np.array([0, ysm[i], .92]); mid = at(fb, al, off, f); lens = 50
             def orbit(c, az, r, dz): a = math.radians(az); r *= anatomy.CLOSER.get(target, near_ if inside else 1) if kind in ("xray", "injury") and c is mid else 1; p_ = c + np.array([-math.cos(a) * r, math.sin(a) * r, dz]); p_[2] = max(p_[2], .13); return p_
             chest = at("spine02", np.eye(3), chest0, f)
-            new = shots.camera(kind, var, u, dict(C, low=target != "concussion", hip=hip, mid=mid, chest=chest, az=az0, close=near_, orbit=orbit, grow=C["grown"](b0 + i) if "grown" in C else 1.))
+            new = shots.camera(kind, var, sh.get("k0", 0) + (sh.get("k1", 1) - sh.get("k0", 0)) * u if kind == "rise" else u, dict(C, low=target != "concussion", hip=hip, mid=mid, chest=chest, az=az0, close=near_, orbit=orbit, grow=C["grown"](b0 + i) if "grown" in C else 1.))
             if new: pos, aim, lens = new
             elif kind == "flow": pos, aim, lens = organs.AT + [.25 * math.sin(2 * u), 3.0 - 1.6 * u, .15 * math.cos(2.4 * u)], organs.AT + [.35, -9., .1], 30
             elif kind == "sprint":
@@ -224,7 +224,7 @@ def build(tl, only=None):
             elif kind in ("shock", "cheer"): pos, aim, lens = [(hip + [-.75 + .1 * u, -2.35 + .55 * u, .34], hip + [0, 0, .42 + .06 * u], 34), (hip + [-2.1 + .2 * u, .95, .42], hip + [0, -.1, .30], 34)][var % 2]
             elif kind == "slump": pos, aim, lens = [(hip + [-2.35 + .2 * u, 1.35 + .1 * u, .55], hip + [0, -.55, .16], 30), (hip + [-1.2, -2.25 + .3 * u, .10], hip + [0, 0, .26], 34)][var % 2]
             else: pos, aim, lens = [(hip + [-2.5 + .3 * u, 1.75 - .2 * u, .12], hip + [0, -.16, -.08], 47), (hip + [-1.7 + .2 * u, -2.9 + .3 * u, .0], hip + [0, -.12, -.08], 47)][var % 2]
-            if sh.get("headline"): pos, aim, lens = (np.array([-1.5 + .1 * u, -2.75 + .15 * u, .62]), np.array([0, -.2, 1.02]), 40) if kind == "down" else (hip + [-.62 + .06 * u, -2.95 + .15 * u, .20], hip + [0, 0, .42], 32) if tl.get("topic") == "crowd" else (hip + [-1.2 + .1 * u, -2.75 + .15 * u, .20], hip + [0, 0, .42], 30) if place in ("office", "clinic") else (hip + [-1.9 + .2 * u, -3.5 + .3 * u, .25], hip + [0, -.12, .26], 46)  # room for the headline card above the head
+            if sh.get("headline"): pos, aim, lens = (np.array([-1.5 + .1 * u, -2.75 + .15 * u, .62]), np.array([0, -.2, 1.02]), 40) if kind == "down" else (hip + [-.62 + .06 * u, -2.95 + .15 * u, .20], hip + [0, 0, .42], 32) if tl.get("topic") in ("crowd", "scale") else (hip + [-1.2 + .1 * u, -2.75 + .15 * u, .20], hip + [0, 0, .42], 30) if place in ("office", "clinic") else (hip + [-1.9 + .2 * u, -3.5 + .3 * u, .25], hip + [0, -.12, .26], 46)  # room for the headline card above the head
             F_ = b0 + i; cam.location = pos; q = (Vector(aim) - Vector(pos)).to_track_quat("-Z", "Y")
             if prevq and prevq.dot(q) < 0: q = -q
             prevq = q; cam.rotation_quaternion = q; cam_d.lens = lens; far_ = float(np.linalg.norm(np.array(aim) - pos)); cam_d.dof.focus_distance = far_; cam_d.dof.aperture_fstop = 4.0 if far_ < 6 and kind != "flow" else 40.; rig.location = (0, ysm[i], 0)
