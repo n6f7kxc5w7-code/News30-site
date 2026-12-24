@@ -103,7 +103,7 @@
    "- The character is \"he\" (\"she\" if the story is about women's sport): a nameless, made-up player in a made-up match. Never the person in the news.",
    "- scene: the match clock and score on our scoreboard are fiction, and the ONLY things you may invent. Say at most the time left and that the score is tied, and put the same in \"scene\". Line 1 shows the runner himself (shot \"sprint\").",
    "- The other player is only \"another player\": never blame anyone, and never say or suggest this is how the person in the news got hurt.",
-   "- No blood, no gore, no scare tactics about later life. The horror is how quiet it is."
+   "- No blood, no gore. Never say or hint that a hit can kill or do lasting damage: a real person is in the headline. The horror is how quiet it is."
   ],
   "order": "sprint, board, sprint, sprint (another player closes in), xray (time stops), clash, xray, jolt (the one word), daze, down (the twist is set up), recovery (the twist, while the bars fill), down (headline), end",
   "impact": {
@@ -144,7 +144,18 @@
    "fans",
    "feet"
   ],
-  "labels": true
+  "labels": true,
+  "ban": [
+   "fatal",
+   "deadly",
+   "kill\\w*",
+   "dies?",
+   "dying",
+   "death",
+   "permanent\\w*",
+   "forever",
+   "never be the same"
+  ]
  },
  "card": {
   "rows": "recovery",

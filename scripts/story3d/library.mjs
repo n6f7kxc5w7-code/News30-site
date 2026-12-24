@@ -254,6 +254,7 @@ export function problems(script, topic = "injury", trend = -1, examples = []) {
   if (Q.any && !Q.any.some(has)) out.push("At least one line must use the " + Q.any.join(" or ") + " shot.");
   if (Q.open && !L.slice(0, 6).some((l) => Q.open.includes(l.shot))) out.push("Start at the stadium, not in the lab.");
   for (const [a, b] of Q.before || []) { const i = L.findIndex((l) => l.shot === a), j = L.findIndex((l) => l.shot === b); if (i >= 0 && j >= 0 && i > j) out.push("The first " + a + " line must come before the first " + b + " line."); }
+  for (const w of Q.ban || []) { const m = lines.map((l) => l.text).join(" ").match(new RegExp("\\b" + w + "\\b", "i")); if (m) out.push('Never say "' + m[0] + '" in this video.'); }
   for (const k of (Q.never || {})[dir] || []) if (has(k)) out.push("The price " + (trend < 0 ? "fell" : "rose") + ": do not use " + k + ".");
   if (script.speed && !(Number(script.speed.value) > 0 && String(script.speed.unit).length < 16)) out.push("speed needs a number and a unit, both from the sources, or leave it out.");
   const data = M.data || [];

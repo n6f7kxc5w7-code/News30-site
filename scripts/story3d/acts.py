@@ -109,7 +109,7 @@ def clip(body, kind, sh, tl, fps):
         warm = {"L": None, "R": None}; SPENT_ = flat(body, dict(SPENT))
         for i, t in enumerate(ts + 2 * sh.get("k0", 0)):
             b = np.sin(2 * np.pi * .62 * t); a = dict(SPENT_); a["lean"] += 3.2 * b; a["head"] += 5 * np.sin(2 * np.pi * .62 * t + .9) + 3 * np.sin(1.3 * t); a["chest_yaw"] += 2 * np.sin(.9 * t)
-            for s_, m in (("R", -1), ("L", 1)): warm[s_] = M.reach(body, a, s_, lambda F, s_=s_, m=m: F["lowerleg01." + s_][1] + V(m * .010, -.070, .055), warm[s_]); a["sh" + s_], a["sa" + s_], a["el" + s_] = warm[s_]
+            for s_, m in (("R", -1), ("L", 1)): warm[s_] = M.reach(body, a, s_, lambda F, s_=s_, m=m: F["lowerleg01." + s_][1] + V(m * .012, -.005, .105), warm[s_]); a["sh" + s_], a["sa" + s_], a["el" + s_] = warm[s_]
             F = body.fk(a); out.append(dict(fk=F, root=V(0, 0, grounded(body, F)), phase=0.))
         return out
     if kind == "engine":      # running on the spot, half speed, so it can be read
