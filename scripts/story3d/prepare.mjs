@@ -48,7 +48,7 @@ async function pick() {
   if (STORY_ID && drafts[STORY_ID]) { const d = drafts[STORY_ID]; return { story: data[0], made: d, topic: topicOf(d), target: d.target || null, trend: d.trend }; }
   if (!geminiConfigured()) throw new Error("GEMINI_API_KEY is not set; scripts can't be written without it");
   if (!data.length) await nothing("no unused stories from the last " + DAYS + " days");
-  const fits = (await choose(data)).filter((c) => !ONLY || c.topic === ONLY); log(data.length, "stories,", fits.length, "fit a 3D template:"); for (const c of fits) log("  ", c.score + "/10", c.topic, "|", c.story.headline, "|", c.reason);
+  const all = await choose(data), fits = all.filter((c) => !ONLY || c.topic === ONLY); log(data.length, "stories,", all.length, "fit a 3D template" + (ONLY ? ", " + fits.length + " of them " + ONLY : "") + ":"); for (const c of all) log("  ", c.score + "/10", c.topic, "|", c.story.headline, "|", c.reason);
   if (!fits.length) await nothing("no story fits the 3D templates");
   // Best first. A story whose facts can't be confirmed gives way to the next.
   for (const c of fits.slice(0, 5)) {
