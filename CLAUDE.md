@@ -36,7 +36,7 @@ The site makes and publishes its own videos; YouTube gets other ones. Everything
 - **No story fits:** a showcase Short (quiz, article, weekly top 5) takes that publish time.
 - **Errors are red.** A failed try is repeated by the next run; after 2 failed tries that publish time gets a showcase Short.
 - Booked times and tries are workflow artifacts (`slot-<time>`, `try-<time>`), not database rows. Deleting a `slot-…` artifact frees its time.
-- Quota: 2 uploads = 3,200 of 10,000 units a day.
+- Quota: 2 uploads = 3,200 of 10,000 units a day at the old price of 1,600 per upload (10 uploads in one quota day went through in December 2026, so it is lower now).
 
 | Variable (GitHub → Settings → Secrets and variables → Actions → Variables) | Default | Effect |
 | --- | --- | --- |
@@ -76,7 +76,7 @@ Gemini first (paid tier, prepaid credits), DeepSeek only when Gemini errors, for
 | Supabase | Pro | 100 GB storage, 250 GB egress a month, **spend cap on**: going over restricts the project instead of billing |
 | Vercel | Pro, $20/month with $20 usage credit | Spend budgets: $30 team, $25 project |
 | GitHub Actions | Public repo | Free minutes |
-| YouTube Data API | Default quota | 10,000 units a day; one upload is 1,600 |
+| YouTube Data API | Default quota | 10,000 units a day; one upload was 1,600, now less (see above) |
 
 Media retention (`api/cron/ingest.js`): video and narration 45 days, thumbnails 90 days, and the newest 45 videos are never deleted. Expected steady state is 4–8 GB. The arithmetic is in that file: redo it if file sizes, story volume or retention change.
 

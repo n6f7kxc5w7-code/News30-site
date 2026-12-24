@@ -39,8 +39,14 @@ const norm = (s) => String(s).toLowerCase().normalize("NFKD").replace(/[^a-z0-9]
 const list = (o) => Object.entries(o).map(([k, v]) => k + " (" + v + ")").join(", ");
 /** Reads all candidate headlines at once. → the stories that fit, best first:
  *  [{ story, topic, score, target, trend, organ, agent, place, sport, side, reason }] */
-export async function choose(stories) {
-  const all = stories.filter((s) => !avoid(s)).slice(0, 240); if (!all.length) return [];
+export async function choose(stories, made = []) {
+  // In small batches: given hundreds at once, the model overlooks good ones.
+  const all = stories.filter((s) => !avoid(s)).slice(0, 240), out = [];
+  for (let i = 0; i < all.length; i += 40) out.push(...(await chooseFrom(all.slice(i, i + 40), made)));
+  return out.sort((a, b) => b.score - a.score);
+}
+const hint = (s) => { const t = targetOf(s), m = !t && stockOf(s); return t ? " (our text check: " + TARGETS[t].label.toLowerCase() + " injury)" : m ? " (our text check: share price move)" : ""; };
+async function chooseFrom(all, made) {
   const { text } = await ask({ json: true, system: `You pick stories for "Story behind the headline": 40-second 3D animations that explain ONE physical thing behind a news story. Each video uses one template:
 - injury: a lone runner hurts the hamstring, quadriceps, groin, calf, achilles, acl, knee or ankle, without contact. The story must be about a named athlete with that injury.
 - contact: two players collide; the runner is left with a concussion or an acl, knee or ankle ligament injury. The story must be about a named athlete with that injury.
@@ -53,8 +59,10 @@ RULES
 - The template must explain the story, not just decorate it. Would someone say "oh, THAT is how it works" or "I had no idea it was that big"?
 - Score 1 to 10: 10 = the story is exactly this, vivid and surprising; 7 = good; 5 = forced. Use each story once, with its best template.
 - Go through EVERY story, one by one, and ask what physical thing is behind it: the injury in a team report, the size of the machine, the number in a business or sports headline, the organ in a health story. Two of these videos are made every day, so list all that score 6 or more, but never raise a score to fill the list.
-Reply as JSON, best first, at most 20: {"picks": [{"n": 12, "template": "scale", "score": 9, "reason": "short", "target": "acl" (injury and contact only), "direction": "up"|"down" (stock only), "object": "rocket" (scale only), "organ": "heart", "agent": "what the blood carries, one of: ${Object.keys(AGENTS).join(", ")}" (body only), "place": "clinic"|"track" (body only: track when the story is about exercise or sport), "sport": ${LOOKS.filter((l) => l !== "office").map((l) => JSON.stringify(l)).join("|")} (injury and contact only: "football" is American football, "soccer" is association football, "athletics" every other sport), "side": "left"|"right"|"unknown" (injury and contact only)}]}`,
-    contents: [{ role: "user", text: "STORIES\n" + all.map((s, i) => i + 1 + ". [" + s.category + "] " + s.headline + (s.description ? " | " + String(s.description).slice(0, 260) : "")).join("\n") }] });
+- ALREADY MADE lists our recent videos. Never pick a story about the same event or the same person's same injury, also when another outlet reports it. Take 2 points off a story that would show the same thing (the same body part, object or organ) as one of the newest 4.
+A hint from our text check means the words are there; judge the story yourself.
+Reply as JSON, best first, or an empty list: {"picks": [{"n": 12, "template": "scale", "score": 9, "reason": "short", "target": "acl" (injury and contact only), "direction": "up"|"down" (stock only), "object": "rocket" (scale only), "organ": "heart", "agent": "what the blood carries, one of: ${Object.keys(AGENTS).join(", ")}" (body only), "place": "clinic"|"track" (body only: track when the story is about exercise or sport), "sport": ${LOOKS.filter((l) => l !== "office").map((l) => JSON.stringify(l)).join("|")} (injury and contact only: "football" is American football, "soccer" is association football, "athletics" every other sport), "side": "left"|"right"|"unknown" (injury and contact only)}]}`,
+    contents: [{ role: "user", text: (made.length ? "ALREADY MADE, newest first\n" + made.map((h) => "- " + h).join("\n") + "\n\n" : "") + "STORIES\n" + all.map((s, i) => i + 1 + ". [" + s.category + "] " + s.headline + (s.description ? " | " + String(s.description).slice(0, 260) : "") + hint(s)).join("\n") }] });
   const out = [], used = new Set();
   for (const p of parse(text).picks || []) {
     const story = all[Number(p.n) - 1], topic = p.template, no = (why) => log("  not used:", story ? story.headline : "#" + p.n, "|", topic, "|", why);
@@ -68,7 +76,7 @@ Reply as JSON, best first, at most 20: {"picks": [{"n": 12, "template": "scale",
     if (topic === "body") { c.organ = ORGANS[p.organ] ? p.organ : null; if (!c.organ) { no("no model of " + p.organ); continue; } c.agent = AGENTS[p.agent] ? p.agent : "cells"; c.place = p.place === "track" ? "track" : "clinic"; }
     out.push(c);
   }
-  return out.sort((a, b) => b.score - a.score);
+  return out;
 }
 
 /** After the research: a hit needs the collision shots, and only then. */
@@ -150,7 +158,7 @@ Find, from medical sources (NIH/PubMed, AAOS OrthoInfo, Cleveland Clinic, Mayo C
 Answer as a short list of facts.`;
   const sources = []; const seen = new Set(), tried = new Set(); let notes = "";
   // Our own stored summary of the outlet's report always counts as a source.
-  sources.push({ id: "S1", url: story.article_url, title: story.source + ": " + story.headline, text: [story.headline, story.description].filter(Boolean).join("\n") });
+  sources.push({ id: "S1", url: story.article_url, title: story.source + ": " + story.headline, text: [story.headline, story.description, "This news story was reported by " + story.source + "."].filter(Boolean).join("\n") });
   const medical = () => sources.filter((s) => isMedical(s.url)).length;
   const lacking = () => (target ? medical() < 2 && "fewer than 2 reliable medical sources could be read" : sources.length < 3 ? "fewer than 2 reliable outlets could be read" : c.topic === "body" && !medical() && "no reliable medical source could be read");
   // A second search names good places to look, if the first found too little.
@@ -193,7 +201,7 @@ FACTS
 - No gore. Plain words. American spelling. No dashes, emoji or markdown: it is read aloud.
 SHOTS: give each line the template that fits what it says:
 ${shotsFor(topic)}
-A good order: ${topic === "contact" ? "sprint, clash, xray, injury, down, recovery, down, end. The other player is just \"another player\": never blame anyone, and never say this is how the person in the news got hurt" : "sprint, slow, xray, injury, pullup, recovery, hold, end"}.
+A good order: ${topic === "contact" ? "sprint, clash, xray, injury, down, recovery, down, end. The other player is just \"another player\": never blame anyone, and never say or suggest this is how the person in the news got hurt: the headline line says \"the same kind of injury\" or \"a concussion like this\", not \"that hit\"" : "sprint, slow, xray, injury, pullup, recovery, hold, end"}.
 STYLE EXAMPLE (for rhythm only; do not reuse its facts, phrases or comparisons):
 "${EXAMPLE}"`;
 
@@ -284,6 +292,8 @@ verdict:
 HOW STRICT
 - This is spoken storytelling for a general audience. Judge the MEANING, not the wording. Plain or vivid words for the same event are fine: a rupture "snaps", "tears", "gives way" or "rips"; a knee that collapses "caves in" or "buckles"; the body part may be called by an everyday name. Do not fail a line for tone, for leaving out detail, or because the exact phrase is not in a source.
 - Be strict about substance: numbers, times, how often or how likely something is, causes, which body part does what, superlatives ("most", "main", "only"), what a patient feels, and everything about a named person must match a source. A claim that is broader, more certain or more severe than the source is unsupported.
+- The group must match: a source about children, one team, mice or one study does not support "most people" or "you". Fix it by naming the group, or with a source about people in general.
+- Every claim in the sentence must be covered. If the quote proves only half of it, the item is unsupported: fix it by dropping the other half.
 - Simple arithmetic from a number in the sources (doubling, dividing by a well-known size or population, unit conversion, rounding) is "supported" if it is correct: quote the number it starts from and show the sum in "why". Check the sum yourself.
 - "You" is an ordinary viewer in a made-up scene. "You look up" or "They appear around you" is "no_claim".
 - A one-word sound like "Pop." or "Snap." is "no_claim" if a source says the injury can pop, snap or tear.
@@ -314,18 +324,24 @@ function logChanges(history) {
 
 /** The whole chain. Throws if no version passes every check. */
 export async function makeScript(c) {
-  const { trend } = c, { notes, sources } = await research(c); if (c.target) await settleContact(c, notes); const topic = c.topic; let script = null, feedback = []; const history = [];
+  const { trend } = c, { notes, sources } = await research(c); if (c.target) await settleContact(c, notes); const topic = c.topic; let script = null, feedback = []; const history = [], refused = new Map();
+  // What the checker refused once stays refused, even if a later check lets it through.
+  const check = async (s, round, label) => {
+    const checks = await factCheck(s, sources); for (const k of checks) { const was = refused.get(norm(k.line)); if (was && k.verdict !== "unsupported") Object.assign(k, { verdict: "unsupported", why: was.why + " (refused in an earlier round)", fix: was.fix }); else if (k.verdict === "unsupported" && !/^the quote is not in/.test(k.why)) refused.set(norm(k.line), k); }
+    history.push({ round, checks }); logChecks(checks, label); return checks;
+  };
   for (let round = 1; round <= 5; round++) {
     script = await write(c, sources, notes, script, feedback); let bad = problems(script, topic, trend, EXAMPLE);
     if (bad.length) { log("round " + round + ": rules not met:", bad.join(" ")); feedback = bad; continue; }
-    let checks = await factCheck(script, sources); history.push({ round, checks }); logChecks(checks, "round " + round);
-    const fails = checks.filter((c) => c.verdict === "unsupported"); if (!fails.length) return { script, checks, sources, history, changes: logChanges(history) };
+    let checks = await check(script, round, "round " + round);
+    let fails = checks.filter((c) => c.verdict === "unsupported"); if (!fails.length) return { script, checks, sources, history, changes: logChanges(history) };
     // Let the checker's own rewrites and removals stand if the result
     // still meets the rules and passes a fresh check.
     const n = script.lines.length - 1; const fixed = { ...script, lines: script.lines.map((l, i) => { const f = fails.find((c) => c.i === i); return f ? { ...l, text: f.fix } : l; }).filter((l) => l.text) };
     if (fails.length <= 2 && fails.every((c) => c.i > 0 && c.i < n) && !problems(fixed, topic, trend, EXAMPLE).length) {
-      checks = await factCheck(fixed, sources); history.push({ round: round + "b", checks }); logChecks(checks, "round " + round + " after fixes");
+      checks = await check(fixed, round + "b", "round " + round + " after fixes");
       if (checks.every((c) => c.verdict !== "unsupported")) return { script: fixed, checks, sources, history, changes: logChanges(history) };
+      script = fixed; fails = checks.filter((k) => k.verdict === "unsupported"); // go on from the better version
     }
     feedback = fails.map((c) => `"${c.line}" is not supported by the sources (${c.why}). ${c.fix ? "This would be supported, but say it in your own punchy way: " + c.fix : "Remove or replace it with something the sources say."}`); feedback.push("Keep every other line that already worked, and keep the energy.");
   }
