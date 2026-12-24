@@ -71,7 +71,7 @@ const catalog = (ids) => ids.map((id) => { const t = T(id), v = { objects: list(
  *  still being tested and the template of the video next to this one. */
 export async function choose(stories, made = [], use = live()) {
   // In small batches: given hundreds at once, the model overlooks good ones.
-  const all = stories.filter((s) => !avoid(s, use)).slice(0, 240), out = [];
+  const all = stories.filter((s) => !avoid(s, use)).slice(0, use.length > 1 ? 240 : 800), out = [];
   for (let i = 0; i < all.length; i += 40) out.push(...(await chooseFrom(all.slice(i, i + 40), made, use)));
   return out.sort((a, b) => b.score - a.score);
 }
@@ -93,7 +93,7 @@ Reply as JSON with one entry for EVERY story, in order: {"stories": [{"n": 1, "t
   const out = [], used = new Set(), got = parse(text).stories || []; let skipped = 0;
   for (const p of got) {
     const story = all[Number(p.n) - 1], no = (why) => log("  not used:", story ? story.headline : "#" + p.n, "|", p.template, "|", why);
-    if (!story || used.has(story.id)) continue; used.add(story.id); if (p.template === "skip") { skipped++; if (all.length < 4) no(p.reason); continue; }
+    if (!story || used.has(story.id)) continue; used.add(story.id); if (p.template === "skip") { skipped++; log("  skip:", story.headline.slice(0, 90), "|", String(p.reason || "").slice(0, 60)); continue; }
     if (!use.includes(p.template)) { no("not a template we can use now"); continue; }
     const c = { story, topic: p.template, score: Number(p.fit) || 0, reason: String(p.reason || ""), target: null, trend: null };
     if (c.score < FIT) { no("fit " + c.score + ": " + c.reason); continue; }

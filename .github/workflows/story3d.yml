@@ -75,6 +75,10 @@ on:
         type: string
         default: ""
 
+      days:
+        description: "How many days back to look for a story (tests; the schedule uses 5)"
+        type: string
+        default: "5"
       voice_speed:
         description: "Multiplies the speaking speed of every line (1.0 = as designed)"
         type: string
@@ -93,6 +97,7 @@ env:
   SCRIPT_ONLY: ${{ inputs.script_only || 'false' }}
   SCRIPT_FROM: ${{ inputs.script_from || '' }}
   VOICE_SPEED: ${{ inputs.voice_speed || '1.0' }}
+  DAYS: ${{ inputs.days || '5' }}
 
 # One video at a time; a run that only writes a script waits for nobody.
 concurrency: { group: "${{ inputs.script_only && github.run_id || 'story3d' }}", cancel-in-progress: false }
