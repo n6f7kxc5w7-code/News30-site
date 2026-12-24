@@ -47,7 +47,7 @@ async function pick() {
   const { createClient } = await import("@supabase/supabase-js");
   const db = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY);
   let q = db.from("published_stories").select("*");
-  q = STORY_ID ? (/^[0-9a-f-]{36}$/i.test(STORY_ID) ? q.eq("id", STORY_ID) : q.ilike("headline", "%" + STORY_ID.replace(/[%_\\]/g, " ") + "%").order("created_at", { ascending: false }).limit(1)) : q.eq("status", "ready").is("showcased_at", null).gte("created_at", new Date(Date.now() - DAYS * 864e5).toISOString()).order("created_at", { ascending: false }).limit(400);
+  q = STORY_ID ? (/^[0-9a-f-]{36}$/i.test(STORY_ID) ? q.eq("id", STORY_ID) : q.ilike("headline", "%" + STORY_ID.replace(/[%_\\]/g, " ") + "%").order("created_at", { ascending: false }).limit(1)) : q.eq("status", "ready").is("showcased_at", null).gte("created_at", new Date(Date.now() - DAYS * 864e5).toISOString()).order("created_at", { ascending: false }).limit(ONLY ? 1000 : 400);
   const { data, error } = await q; if (error) throw new Error("could not read stories: " + error.message + (/showcased_at/.test(error.message) ? ". Run in Supabase: alter table published_stories add column if not exists showcased_at timestamptz; notify pgrst, 'reload schema';" : ""));
   if (STORY_ID && !data.length) throw new Error("story not found: " + STORY_ID);
   if (kept) return { ...kept, story: data[0] };
