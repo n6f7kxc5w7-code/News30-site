@@ -265,16 +265,31 @@ def reach(body, a, S, goal, warm):
         F = body.fk({**a, **dict(zip(K, x))}); W, wp = F["wrist." + S]; return np.concatenate([wp + W @ (body.b["finger3-1." + S]["h"] - body.b["wrist." + S]["h"]) * .8 - goal(F), .0006 * (x - np.array([55, 12, 40]))])
     for _ in range(14): e = err(x); J = np.stack([(err(x + d) - e) / .5 for d in np.eye(3) * .5], 1); x = np.clip(x - np.linalg.lstsq(J, e, rcond=None)[0].clip(-12, 12), [-20, -25, 2], [130, 70, 140])
     return x
+SEAT = .090      # the hip joint of someone sitting on the ground, in metres
+def seat(body, a):
+    """Sitting for real: the seat on the ground and both heels too. The legs
+    turn at the hip until they do; the feet keep their angle."""
+    a = dict(a)
+    for S in "LR":
+        k, n = "hip" + S, "ankle" + S; h0, n0 = a[k], a[n]
+        def low(h): a[k], a[n] = h, n0 - (h - h0); F = body.fk(a); return body.soles(F)[S][:, 2].min() + SEAT - min(F["upperleg01.L"][1][2], F["upperleg01.R"][1][2])
+        x, y = h0, h0 + 4; fx, fy = low(x), low(y)
+        for _ in range(6):
+            if abs(fy) < .001 or fy == fx: break
+            x, y, fx = y, float(np.clip(y - fy * (y - x) / (fy - fx), h0 - 35, h0 + 35)), fy; fy = low(y)
+    return a
+
 def down_clip(body, seconds, fps, target, k0=0.0):
     n = int(round(seconds * fps)) + 2; frames = []; warm = {"L": None, "R": None}; head = target == "concussion"
     for i in range(n):
         t = (i - 1) / fps + 3 * k0; a = dict(SIT); b = 2 * np.pi * .38 * t; a["lean"] += 2.2 * np.sin(b) + (8 if head else 0); a["head"] += 3 * np.sin(b + .8) + (6 if head else 0); a["kneeR"] += 1.2 * np.sin(b); a["hipR"] += .6 * np.sin(b)
         if head: a.update(hipR=122, kneeR=80, ankleR=-42)
+        a = seat(body, a)
         for S, m in (("R", -1), ("L", 1)):
             if head: warm[S] = solve_head(body, a, S, warm[S])
             else: warm[S] = reach(body, a, S, lambda F, m=m: F["lowerleg01.R"][1] + np.array([m * .058, -.030, .050]), warm[S])
             a["sh" + S], a["sa" + S], a["el" + S] = warm[S]
-        F = body.fk(a); hip = min(F["upperleg01.L"][1][2], F["upperleg01.R"][1][2]); frames.append(dict(fk=F, root=np.array([0, 0, max(.125 - hip, -min(p[:, 2].min() for p in body.soles(F).values()))]), phase=0.))
+        F = body.fk(a); frames.append(dict(fk=F, root=np.array([0, 0, SEAT - min(F["upperleg01.L"][1][2], F["upperleg01.R"][1][2])]), phase=0.))
     return frames
 
 def plant(body, a, S, dy, w):
