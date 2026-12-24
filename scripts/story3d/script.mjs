@@ -1,48 +1,69 @@
 // scripts/story3d/script.mjs
-// Script generator for "Story behind the headline":
-//   1. research    Gemini with Google Search grounding finds the facts; we
-//                  fetch the pages it used and keep only reliable ones
-//   2. write       three candidates, 110-140 words, using only those pages;
-//                  each line says how it is spoken (delivery, pause, emphasis)
-//   3. judge       a separate call scores them 1-10 on hook, tension,
-//                  clarity, pacing and accuracy. Only a script with accuracy
-//                  9+ and hook 8+ goes on; if there is none, three new ones,
-//                  and then the story is skipped
-//   4. factCheck   another Gemini call checks every line against the saved
-//                  pages, and must quote the source. A quote we can't find
-//                  in the page counts as unsupported. Unsupported lines are
-//                  rewritten or removed, then checked again.
+// Script generator for "Story behind the headline". One video is about 7
+// Gemini calls, and never more than 14:
+//   1. research    ONE Google Search per story, ever; we fetch the pages it
+//                  used and keep only reliable ones
+//   2. drafts      three short versions in one answer
+//   3. scores      a separate call scores them (hook, tension, clarity,
+//                  pacing, accuracy, swipe test) and lists what is wrong
+//   4. final script  the only call that may "think": it writes the final
+//                  version from the best draft and the editor's notes
+//   5. fact-check  every line against the saved pages, with a quote that code
+//                  looks up in the page; and the scores of the final text
+//   6. what failed is replaced by the checker's own correction or cut, by
+//      code, and only the new words are checked again. If that is not enough
+//      there is ONE rewrite; then the story is skipped for good.
+// Rules code can check (problems() in library.mjs) are repaired by code
+// (tidy), not by asking again. Every answer is saved (saved.mjs), so a test
+// or a second try never pays for the same question twice.
 // No fallback to another model: without grounding there is no video.
 
 import { geminiGenerate } from "../../api/_gemini.js";
+import { PRICE as price } from "../../api/_gemini-budget.js";
+import * as saved from "./saved.mjs";
 import { SHOTS, TARGETS, LOOKS, LAST_LINE, WORDS, DELIVERY, impactOf, settle, OBJECTS, LONG, SIZE, ORGANS, AGENTS, MOVES, HIT_TARGETS, problems, isMedical, isReliable, avoid, targetOf, stockOf, headHit, STRESS } from "./library.mjs";
 import { TEMPLATES, T, live, fill, way } from "./registry.mjs";
 
 const log = (...a) => console.log("[story3d]", ...a);
-// Prices in USD per million tokens and per 1,000 searches (the first 5,000
-// searches a month are free). Flash doubles on 1 January 2027.
-const PRICE = Date.now() < Date.UTC(2027, 0, 1) ? { in: 0.75, out: 3.75, search: 14 } : { in: 1.5, out: 7.5, search: 14 };
-const spent = { calls: 0, in: 0, out: 0, searches: 0, models: new Set() };
+const PRICE = { ...price(), search: 14 };       // searches: USD per 1,000, after 5,000 free ones a month
+const spent = { calls: 0, in: 0, out: 0, searches: 0, retries: 0, models: new Set() };
 export const geminiCost = () => ({ ...spent, models: [...spent.models], tokensUsd: (spent.in * PRICE.in + spent.out * PRICE.out) / 1e6, searchUsd: (spent.searches * PRICE.search) / 1000 });
-// Never spend more than this on one video, searches included. Counted before
-// every call, with the most that call can cost, so the cap can't be passed.
-export const MAX_USD = 2;
-const worst = (o) => (o.contents.reduce((n, m) => n + (m.images || []).length, 0) * 1600 / 1e6) * PRICE.in + ((o.contents.reduce((n, m) => n + m.text.length, 0) + String(o.system || "").length) / 3 / 1e6) * PRICE.in + ((o.search ? 60000 : 0) / 1e6) * PRICE.in + (32768 / 1e6) * PRICE.out + (o.search ? (10 * PRICE.search) / 1000 : 0);
-const usd = () => { const c = geminiCost(); return c.tokensUsd + c.searchUsd; };
+// Never more than this in one run. The limit for the whole day, everything
+// together, is in api/_gemini-budget.js.
+export const MAX_USD = 0.3;
+// Each step: the most it may write, "thinking" included. Only the final
+// script thinks; everywhere else that was most of the bill.
+const STEPS = {
+  "story pick": { max: 3000 }, research: { max: 2500 }, drafts: { max: 6500 }, scores: { max: 2500 }, "final script": { max: 16000, thinking: "medium" },
+  "fact-check": { max: 4000 }, "final scores": { max: 1000 }, pictures: { max: 1500 },
+};
+const usd = () => geminiCost().tokensUsd;
 // Always the full Flash model: Flash-Lite let false claims through the
 // fact-check. When Flash is busy we wait; there is no hurry here.
 const MODELS = [process.env.GEMINI_MODEL || "gemini-flash-latest"];
-export const alreadySpent = (c) => { spent.calls += c.calls; spent.in += c.in; spent.out += c.out; spent.searches += c.searches; for (const m of c.models) spent.models.add(m); };
-export async function ask(o) {
-  // Now and then the model breaks its own JSON; then we simply ask again.
-  for (let i = 1; ; i++) { const r = await askOnce(o); if (!o.json) return r; try { parse(r.text); return r; } catch (e) { if (i >= 4) throw new Error("the model returned broken JSON " + i + " times: " + e.message); log("broken JSON from the model, asking again"); } }
+export const alreadySpent = (c) => { spent.calls += c.calls; spent.in += c.in; spent.out += c.out; spent.searches += c.searches; spent.retries += c.retries || 0; for (const m of c.models) spent.models.add(m); };
+// ONE second try per video, whatever went wrong: a busy model, a broken
+// answer, a rewrite or a picture. After that the run stops.
+export const canRetry = () => spent.retries < 1;
+export function useRetry(why) { if (!canRetry()) throw new Error("stopped: " + why + ", and the one retry for this video is used"); spent.retries++; log("the one retry for this video goes to:", why); }
+export async function ask({ what, ...o }) {
+  const step = STEPS[what]; if (!step) throw new Error("no output limit set for the step " + what);
+  const key = "ask:" + saved.hash([MODELS, what, step, o]), fresh = process.env.REUSE === "script" && !["story pick", "research", "pictures"].includes(what), old = fresh ? null : await saved.get(key); if (old) { log("$0.000", what, "(saved answer)"); return old; }
+  for (;;) {
+    let r, why = "";
+    const most = (o.contents.reduce((n, m) => n + m.text.length + (m.images || []).length * 4800, String(o.system || "").length) / 3 * PRICE.in + step.max * PRICE.out) / 1e6;
+    if (usd() + most > MAX_USD) throw new Error("stopped before passing the Gemini limit of $" + MAX_USD + " per run (spent $" + usd().toFixed(2) + ")");
+    try { r = await geminiGenerate({ ...o, what, maxTokens: step.max, thinking: step.thinking || "minimal", timeoutMs: 120000, totalMs: 240000, models: MODELS }); }
+    catch (e) { if (!/^(timeout|empty|network|429-(?!credits)|5\d\d)/.test(e.reason || "network")) throw e; why = what + ": " + (e.reason || e.message); }
+    if (r) {
+      const u = r.usage || {}, was = usd();
+      spent.calls++; spent.in += (u.promptTokenCount || 0) + (u.toolUsePromptTokenCount || 0); spent.out += (u.candidatesTokenCount || 0) + (u.thoughtsTokenCount || 0); spent.searches += ((r.grounding && r.grounding.webSearchQueries) || []).length; spent.models.add(r.version || r.model); log("$" + (usd() - was).toFixed(3), what, "(" + (u.promptTokenCount || 0) + " in, " + (u.candidatesTokenCount || 0) + " out, " + (u.thoughtsTokenCount || 0) + " thinking)");
+      try { if (o.json) parse(r.text); const keep = { text: r.text, grounding: r.grounding, version: r.version, model: r.model }; await saved.put({ [key]: keep }); return keep; } catch (e) { if (!(e instanceof SyntaxError) && !/no JSON/.test(e.message)) throw e; why = what + (r.cut ? ": the answer was too long" : ": broken JSON"); }
+    }
+    useRetry(why); await new Promise((q) => setTimeout(q, WAIT));
+  }
 }
-async function askOnce(o) {
-  if (usd() + worst(o) > MAX_USD) throw new Error("stopped before passing the Gemini limit of $" + MAX_USD + " per video (spent $" + usd().toFixed(2) + ")");
-  let r; for (let i = 0; ; i++) try { r = await geminiGenerate({ maxTokens: 32768, timeoutMs: 120000, totalMs: 240000, models: MODELS, ...o }); break; } catch (e) { if (o.thinking && /^400/.test(e.reason || "")) { log("this model does not take a thinking level"); o = { ...o, thinking: null }; continue; } if (i >= 4 || !/^(timeout|empty|network|429-(?!credits)|5\d\d)/.test(e.reason || "network")) throw e; log("gemini is busy (" + (e.reason || e.message) + "), waiting"); await new Promise((q) => setTimeout(q, 15000 * (i + 1))); }
-  const u = r.usage || {}, was = usd();
-  spent.calls++; spent.in += (u.promptTokenCount || 0) + (u.toolUsePromptTokenCount || 0); spent.out += (u.candidatesTokenCount || 0) + (u.thoughtsTokenCount || 0); spent.searches += ((r.grounding && r.grounding.webSearchQueries) || []).length; spent.models.add(r.version || r.model); log("$" + (usd() - was).toFixed(3), o.what || (o.search ? "research" : "call"), "(" + (u.promptTokenCount || 0) + " in, " + (u.candidatesTokenCount || 0) + " out, " + (u.thoughtsTokenCount || 0) + " thinking)"); return r;
-}
+const WAIT = Number(process.env.GEMINI_WAIT_MS || 20000);
 export const parse = (t) => { const m = t.replace(/^```(?:json)?|```$/gm, "").match(/\{[\s\S]*\}/); if (!m) throw new Error("the model returned no JSON"); return JSON.parse(m[0]); };
 const norm = (s) => String(s).toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, " ").trim();
 
@@ -65,19 +86,24 @@ const FIELDS = {
 };
 const catalog = (ids) => ids.map((id) => { const t = T(id), v = { objects: list(OBJECTS), organs: list(ORGANS), ...SIZE }; return "- " + id + ": " + fill(t.fits, v) + (t.pick || []).filter((k) => FIELDS[k]).map((k, i) => (i ? "; " : " ALSO GIVE ") + FIELDS[k].ask(t)).join("") + (t.pick && t.pick.length ? "." : ""); }).join("\n");
 
-/** Reads every candidate story. → the ones that fit, best first:
- *  [{ story, topic, score, reason, target, trend, organ, … }]
- *  use: the templates that may be used now; the daily run leaves out what is
- *  still being tested and the template of the video next to this one. */
-export async function choose(stories, made = [], use = live()) {
-  // In small batches: given hundreds at once, the model overlooks good ones.
-  const all = stories.filter((s) => !avoid(s, use)).slice(0, use.length > 1 ? 240 : 800), out = [];
-  for (let i = 0; i < all.length; i += 40) out.push(...(await chooseFrom(all.slice(i, i + 40), made, use)));
+/** Reads every candidate story ONCE; the answer is kept, so a run only pays
+ *  for stories that are new since the last one. → the ones that fit, best
+ *  first: [{ story, topic, score, reason, target, trend, organ, … }]
+ *  use: the templates in the list; not: the templates of the videos next to
+ *  this one. A story whose best template is taken waits for a later slot. */
+export async function choose(stories, made = [], use = live(), not = []) {
+  const rules = saved.hash([catalog(use), use]), key = (s) => "pick:" + rules + ":" + s.id, all = stories.filter((s) => !avoid(s, use)).slice(0, use.length > 1 ? 240 : 160), known = await saved.getMany(all.map(key));
+  const fresh = all.filter((s) => !(key(s) in known)); log("picker:", all.length, "stories,", all.length - fresh.length, "already judged");
+  for (let i = 0; i < Math.min(fresh.length, 120); i += 40) { const part = fresh.slice(i, i + 40), got = await pickFrom(part, made, use), put = Object.fromEntries(part.map((s, k) => [key(s), got[k] || { template: "skip", fit: 0, reason: "no answer" }])); await saved.put(put); Object.assign(known, put); }
+  const out = []; for (const s of all) { const p = known[key(s)], c = p && settlePick(s, p, use); if (c && !not.includes(c.topic) && !made.some((h) => sameEvent(s, h))) out.push(c); }
   return out.sort((a, b) => b.score - a.score);
 }
+/** Our own check against recent videos, because a saved answer is older. */
+const big = (t) => new Set(String(t).toLowerCase().replace(/['’]s\b/g, "").split(/[^a-z0-9$]+/).filter((w) => w.length > 3));
+export function sameEvent(s, headline) { const people = (s.entities && s.entities.people) || []; if (people.some((p) => p && headline.toLowerCase().includes(String(p).toLowerCase()))) return true; const a = big(s.headline), b = big(headline), n = [...a].filter((w) => b.has(w)).length; return n >= 3 && n / Math.min(a.size, b.size) >= .5; }
 const hint = (s) => { const t = targetOf(s), m = !t && stockOf(s); return t ? " (our text check: " + TARGETS[t].label.toLowerCase() + " injury)" : m ? " (our text check: share price move)" : ""; };
-async function chooseFrom(all, made, use) {
-  const { text } = await ask({ json: true, what: "story pick", system: `You pick stories for "Story behind the headline": 30-second 3D animations that show ONE physical moment behind a news story. Read EVERY story and give it the one template that shows it best, or "skip".
+async function pickFrom(all, made, use) {
+  const { text } = await ask({ what: "story pick", system: `You pick stories for "Story behind the headline": 30-second 3D animations that show ONE physical moment behind a news story. Read EVERY story and give it the one template that shows it best, or "skip".
 TEMPLATES
 ${catalog(use)}
 RULES
@@ -88,26 +114,23 @@ RULES
 - Go through the stories one by one and ask what physical thing is behind each: the injury in a team report, the ball in a record kick, the money in a transfer, the size of the machine, the organ in a health story.
 - ALREADY MADE lists our recent videos. "skip" a story about the same event or the same person's same injury, also when another outlet reports it. Take 2 points off a story that would show the same thing (the same body part, object or organ) as one of the newest 4.
 A hint from our text check means the words are there; judge the story yourself.
-Reply as JSON with one entry for EVERY story, in order: {"stories": [{"n": 1, "template": "skip", "fit": 0, "reason": "at most 8 words"}, {"n": 2, "template": "${use[0]}", "fit": 8, "reason": "at most 12 words", …what that template says to also give}]}`,
+Reply as JSON with one entry for EVERY story, in order: {"stories": [{"n": 1, "template": "skip", "fit": 0, "reason": "at most 5 words"}, {"n": 2, "template": "${use[0]}", "fit": 8, "reason": "at most 10 words", …what that template says to also give}]}`,
     contents: [{ role: "user", text: (made.length ? "ALREADY MADE, newest first\n" + made.map((h) => "- " + h).join("\n") + "\n\n" : "") + "STORIES\n" + all.map((s, i) => i + 1 + ". [" + s.category + "] " + s.headline + (s.description ? " | " + String(s.description).slice(0, 260) : "") + hint(s)).join("\n") }] });
-  const out = [], used = new Set(), got = parse(text).stories || []; let skipped = 0;
-  for (const p of got) {
-    const story = all[Number(p.n) - 1], no = (why) => log("  not used:", story ? story.headline : "#" + p.n, "|", p.template, "|", why);
-    if (!story || used.has(story.id)) continue; used.add(story.id); if (p.template === "skip") { skipped++; log("  skip:", story.headline.slice(0, 90), "|", String(p.reason || "").slice(0, 60)); continue; }
-    if (!use.includes(p.template)) { no("not a template we can use now"); continue; }
-    const c = { story, topic: p.template, score: Number(p.fit) || 0, reason: String(p.reason || ""), target: null, trend: null };
-    if (c.score < FIT) { no("fit " + c.score + ": " + c.reason); continue; }
-    // The model proposes; our own stored text and models have to agree.
-    const t = T(c.topic), why = (t.pick || []).filter((k) => FIELDS[k]).map((k) => FIELDS[k].check(c, p, t)).find((r) => r !== true); if (why) { no(why); continue; }
-    out.push(c);
-  }
-  log("picker:", all.length, "stories read,", skipped, "skipped,", out.length, "fit" + (used.size < all.length ? "; no answer for " + (all.length - used.size) : "")); return out;
+  // Read entry by entry, so one broken entry does not cost the whole answer.
+  const out = []; for (const m of text.match(/\{[^{}]*"n"[^{}]*\}/g) || []) try { const p = JSON.parse(m); if (all[p.n - 1]) out[p.n - 1] ??= p; } catch { /* that story counts as skipped */ } if (!out.some(Boolean)) throw new Error("the story picker gave no usable answer"); return out;
+}
+/** One saved answer → a candidate, or null. The model proposes; our own
+ *  stored text and models have to agree. */
+function settlePick(story, p, use) {
+  const no = (why) => { log("  not used:", story.headline, "|", p.template, "|", why); return null; }; if (p.template === "skip") return null; if (!use.includes(p.template)) return no("not a template we can use now");
+  const c = { story, topic: p.template, score: Number(p.fit) || 0, reason: String(p.reason || ""), target: null, trend: null }; if (c.score < FIT) return no("fit " + c.score + ": " + c.reason);
+  const t = T(c.topic), why = (t.pick || []).filter((k) => FIELDS[k]).map((k) => FIELDS[k].check(c, p, t)).find((r) => r !== true); return why ? no(why) : c;
 }
 
 /** After the research: a hit needs the collision shots, and only then. */
-async function settleContact(c, notes) {
-  const { text } = await ask({ json: true, thinking: "low", what: "contact check", contents: [{ role: "user", text: `From these notes only: was the injury in this story caused by contact (a tackle, collision, blow, fall onto someone)? Reply as JSON: {"contact": "yes"|"no"|"unknown", "why": "short"}\nHEADLINE: ${c.story.headline}\nNOTES:\n${notes}` }] });
-  const r = parse(text), hit = r.contact === "yes" || (c.target === "concussion" && r.contact !== "no"); log("caused by contact:", r.contact, "(" + r.why + ")");
+function settleContact(c, notes) {
+  const m = notes.match(/CONTACT:\W*(yes|no|unknown)\W*(.*)/i) || [], r = { contact: (m[1] || "unknown").toLowerCase(), why: (m[2] || "").slice(0, 120) };
+  const hit = r.contact === "yes" || (c.target === "concussion" && r.contact !== "no"); log("caused by contact:", r.contact, "(" + r.why + ")");
   if (hit && !HIT_TARGETS.includes(c.target)) throw Object.assign(new Error("the injury came from contact, which we can't show for this body part: " + r.why), { unfit: true });
   if (!hit && c.target === "concussion") throw Object.assign(new Error("a concussion without a collision: " + r.why), { unfit: true });
   if (!(hit && T(c.topic).shots.clash)) c.topic = hit ? "contact" : "injury";
@@ -160,6 +183,7 @@ const vars = (c) => ({
   kind: c.object, object: OBJECTS[c.object], measure: LONG.includes(c.object) ? "length" : "height", organ: c.organ && T(c.topic).id === "body" ? ORGANS[c.organ] : STRESS[c.organ], carries: !c.agent || c.agent === "cells" ? "" : "In the flow shot, " + AGENTS[c.agent] + " drifts among the blood cells.", inside: ["virus", "bacteria", "fat", "sugar", "medicine"].includes(c.agent) ? "flow, " : "organ, ",
   sport: { football: "American football" }[c.sport] || c.sport, ...(MOVES[c.move] ? { move: MOVES[c.move].name, moving: MOVES[c.move].doing, ball: { football: "football", soccer: "soccer ball", basketball: "basketball", baseball: "baseball" }[c.sport], goal: MOVES[c.move].goal[c.sport] } : {}),
 });
+const PAGE = 5000;         // characters kept of one page: every call after this reads them all
 export async function research(c) {
   const { story, target } = c;
   const M = T(c.topic), question = M.research.map((l) => fill(l, vars(c))).join("\n");
@@ -171,23 +195,22 @@ export async function research(c) {
   const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } }, others = () => sources.filter((s) => host(s.url) !== host(story.article_url)).length;
   const known = (u) => (M.sources.also || []).some((d) => (d[0] === "." ? host(u).endsWith(d) : host(u) === d || host(u).endsWith("." + d)));
   const lacking = () => (M.sources.need === "other sites" && others() < 2 ? "fewer than 2 reliable pages from other sites could be read" : target ? medical() < 2 && "fewer than 2 reliable medical sources could be read" : sources.length < 3 ? "fewer than 2 reliable outlets could be read" : M.sources.need === "medical once" && !medical() && "no reliable medical source could be read");
-  // A second search names good places to look, if the first found too little.
-  for (const round of [1, 2]) {
-    if (round === 2) { if (!lacking()) break; log("searching again:", lacking()); }
-    const { text, grounding, version: model } = await ask({ search: true, requireSearch: true, contents: [{ role: "user", text: question + (round === 2 ? "\nUse pages from these sites, and search for each of them by name: " + M.sources.lookAt.join(", ") + "." : "") }] }); notes += text + "\n";
-    const chunks = ((grounding && grounding.groundingChunks) || []).map((c) => c.web && c.web.uri).filter(Boolean);
-    if (!chunks.length) throw new Error("Gemini answered without Google Search sources");
-    const urls = [...new Set([story.article_url, ...(target ? TARGETS[target].curated : []), ...chunks].filter(Boolean))].slice(0, 24);
-    const pages = await Promise.all(urls.filter((u) => !tried.has(u)).map((u) => (tried.add(u), fetchPage(u))));
-    for (const p of pages) {
-      const key = p.url.split(/[?#]/)[0]; const ok = isReliable(p.url, story) || known(p.url); const body = ok ? relevant(p.text, target) : "";
-      if (!ok || body.length < 200 || seen.has(key)) { if (!seen.has(key)) log("source skipped:", key.slice(0, 110), ok ? "(no usable text, " + p.status + ")" : "(not on the reliable list)"); seen.add(key); continue; }
-      // Four papers are plenty; every page is read again in each check.
-      if (/\/articles\/PMC/.test(key) && ++papers > 4) { seen.add(key); continue; }
-      seen.add(key); sources.push({ id: "S" + (sources.length + 1), url: key, title: p.title, text: body });
-    }
-    log("research by", model + ":", chunks.length, "search results,", sources.length, "usable sources"); for (const s of sources) log("  ", s.id, s.url);
+  // One search per story, ever. So it also names good places to look.
+  const kept = await saved.get("research:" + story.id); if (kept) { log("research: saved earlier,", kept.sources.length, "sources"); if (kept.lacking) throw Object.assign(new Error(kept.lacking), { unfit: true }); return kept; }
+  const { text, grounding, version: model } = await ask({ what: "research", search: true, requireSearch: true, contents: [{ role: "user", text: question + "\nGood places to look: " + M.sources.lookAt.join(", ") + ". Use at least 3 different sites. Answer in at most 500 words." + (target ? '\nEnd with one line: "CONTACT: yes", "CONTACT: no" or "CONTACT: unknown", and in a few words why: was the injury in this story caused by a tackle, a collision, a blow or a fall onto someone?' : "") }] }); notes = text;
+  const chunks = ((grounding && grounding.groundingChunks) || []).map((c) => c.web && c.web.uri).filter(Boolean);
+  if (!chunks.length) throw new Error("Gemini answered without Google Search sources");
+  const urls = [...new Set([story.article_url, ...(target ? TARGETS[target].curated : []), ...chunks].filter(Boolean))].slice(0, 24);
+  const pages = await Promise.all(urls.filter((u) => !tried.has(u)).map((u) => (tried.add(u), fetchPage(u))));
+  for (const p of pages) {
+    const key = p.url.split(/[?#]/)[0]; const ok = isReliable(p.url, story) || known(p.url); const body = ok ? relevant(p.text, target, PAGE) : "";
+    if (!ok || body.length < 200 || seen.has(key)) { if (!seen.has(key)) log("source skipped:", key.slice(0, 110), ok ? "(no usable text, " + p.status + ")" : "(not on the reliable list)"); seen.add(key); continue; }
+    // Four papers are plenty; every page is read again in each check.
+    if (/\/articles\/PMC/.test(key) && ++papers > 4) { seen.add(key); continue; }
+    seen.add(key); if (sources.length < 9) sources.push({ id: "S" + (sources.length + 1), url: key, title: p.title, text: body });
   }
+  log("research by", model + ":", chunks.length, "search results,", sources.length, "usable sources"); for (const s of sources) log("  ", s.id, s.url);
+  await saved.put({ ["research:" + story.id]: { notes, sources, lacking: lacking() || "" } });
   if (lacking()) throw Object.assign(new Error(lacking()), { unfit: true });
   return { notes, sources };
 }
@@ -245,21 +268,45 @@ label: for lines in x-ray or organ shots: 1 to 4 words written next to the glowi
 ${a.rules}${T(c.topic).card.rows === "recovery" ? "" : FIGURES}
 headline: true only on the second-to-last line.`; };
 
-async function write(c, sources, notes, { previous, feedback = [], angle = "" } = {}) {
-  const { story, target, trend, topic } = c;
-  const { text, version: model } = await ask({ json: true, what: previous ? "repair" : "script", thinking: previous ? "low" : "medium", system: styleOf(c), contents: [{ role: "user", text: `${target ? "INJURY: " + (TARGETS[target].name || TARGETS[target].label) : trend ? "THE PRICE " + (trend < 0 ? "FELL" : "ROSE") : "TEMPLATE: " + topic}\nHEADLINE: ${story.headline} (${story.source}, ${String(story.article_published || story.created_at || "").slice(0, 10)}; today is ${new Date().toISOString().slice(0, 10)})\n\nSOURCES\n${pack(sources)}\n\nRESEARCH NOTES (only usable where the sources say the same)\n${notes}\n\n${angle ? "ANGLE FOR THIS VERSION: " + angle + "\n\n" : ""}${previous ? "YOUR LAST VERSION\n" + JSON.stringify(previous) + "\n\n" : ""}${feedback.length ? "FIX THIS\n- " + feedback.join("\n- ") + "\n\n" : ""}${shapeOf(c)}` }] });
-  const s = parse(text); s.lines = (s.lines || []).map((l) => ({ text: String(l.text || "").replace(/\.\.\./g, "…").trim(), shot: l.shot, delivery: l.delivery, pause_after_ms: l.pause_after_ms, emphasis: l.emphasis, ...(l.label ? { label: l.label } : {}), headline: !!l.headline })).filter((l) => l.text); s.recovery = ((target && s.recovery) || []).map((r) => ({ ...r, weeks: Number(r.weeks) || Math.max(0, ...(String(r.weeks).match(/[\d.]+/g) || []).map(Number)) })); s.figures = (!target && s.figures) || []; if (s.object) s.object.meters = Number(s.object.meters); if (s.amount) s.amount.value = Number(String(s.amount.value).replace(/[^\d.]/g, "")); if (!s.speed || !Number(s.speed.value)) delete s.speed; if (s.versus) s.versus.price = Number(String(s.versus.price).replace(/[^\d.]/g, "")); if (s.meter) { s.meter.value = Number(String(s.meter.value).replace(/[^\d.]/g, "")); if (!s.meter.value) delete s.meter; } if (!T(topic).environments.includes("stadium")) delete s.scene; s.model = model; return settle(s);
+const task = (c, sources, notes) => { const { story, target, trend, topic } = c; return `${target ? "INJURY: " + (TARGETS[target].name || TARGETS[target].label) : trend ? "THE PRICE " + (trend < 0 ? "FELL" : "ROSE") : "TEMPLATE: " + topic}\nHEADLINE: ${story.headline} (${story.source}, ${String(story.article_published || story.created_at || "").slice(0, 10)})\n\nSOURCES\n${pack(sources)}\n\nRESEARCH NOTES (only usable where the sources say the same)\n${notes}\n\n`; };
+/** The model's JSON → a script our code can work with. */
+function read(s, c) {
+  const { target, topic } = c; s.lines = (s.lines || []).map((l) => ({ text: String(l.text || "").replace(/\.\.\./g, "…").trim(), shot: l.shot, delivery: l.delivery, pause_after_ms: l.pause_after_ms, emphasis: l.emphasis, ...(l.label ? { label: l.label } : {}), headline: !!l.headline })).filter((l) => l.text); s.recovery = ((target && s.recovery) || []).map((r) => ({ ...r, weeks: Number(r.weeks) || Math.max(0, ...(String(r.weeks).match(/[\d.]+/g) || []).map(Number)) })); s.figures = (!target && s.figures) || []; if (s.object) s.object.meters = Number(s.object.meters); if (s.amount) s.amount.value = Number(String(s.amount.value).replace(/[^\d.]/g, "")); if (!s.speed || !Number(s.speed.value)) delete s.speed; if (s.versus) s.versus.price = Number(String(s.versus.price).replace(/[^\d.]/g, "")); if (s.meter) { s.meter.value = Number(String(s.meter.value).replace(/[^\d.]/g, "")); if (!s.meter.value) delete s.meter; } if (!T(topic).environments.includes("stadium")) delete s.scene; return settle(s);
 }
-
-/** One candidate that meets every rule code can check, or null. */
-async function candidate(c, sources, notes, n, feedback) {
-  let s = null, bad = [];
-  for (let k = 0; k < 4; k++) {
-    const angles = T(c.topic).script.angles || ANGLES; s = await write(c, sources, notes, { previous: s, feedback: k ? bad : feedback, angle: angles[(n - 1) % angles.length] }); bad = problems(s, c.topic, c.trend, EXAMPLES); const name = (c.story.entities && c.story.entities.people) || [];
-    for (const p of name) if (p && s.lines.some((l) => l.text.toLowerCase().includes(String(p).toLowerCase()))) bad.push("Take the name " + p + " out of the lines; it belongs in headline_card.");
-    if (!bad.length) return s;
+/** Three versions in one answer. */
+async function drafts(c, sources, notes) {
+  const angles = T(c.topic).script.angles || ANGLES, one = shapeOf(c), { text } = await ask({ json: true, what: "drafts", system: styleOf(c), contents: [{ role: "user", text: task(c, sources, notes) + "Write THREE versions that differ as much as possible.\n" + [0, 1, 2].map((n) => "Version " + (n + 1) + ": " + angles[n % angles.length]).join("\n") + "\n\nEach version has this shape. " + one + '\nPut the three in one JSON object: {"versions": [version 1, version 2, version 3]}' }] });
+  return (parse(text).versions || []).slice(0, 3).map((v) => tidy(read(v, c), c)).filter((v) => v.lines.length > 6);
+}
+/** The final version, or its one rewrite: the only call that may think. */
+async function final(c, sources, notes, best, feedback, second) {
+  const { text, version: model } = await ask({ json: true, what: "final script", system: styleOf(c), contents: [{ role: "user", text: task(c, sources, notes) + (second ? "YOUR LAST VERSION" : "THE STRONGEST DRAFT SO FAR") + "\n" + JSON.stringify(best) + "\n\n" + (second ? "FIX THIS, and keep every line that already works" : "AN EDITOR READ THE DRAFTS. Write the final version: keep what is strong, fix all of this, and check every rule yourself before you answer. It needs hook 8+ and accuracy 9+ out of 10, with no line that bores or lectures") + "\n- " + feedback.join("\n- ") + "\n\n" + shapeOf(c) }] });
+  const v = tidy(read(parse(text), c), c); v.model = model; return v;
+}
+/** Every rule code can check, names included. */
+function broken(s, c) {
+  const bad = problems(s, c.topic, c.trend, EXAMPLES);
+  for (const p of (c.story.entities && c.story.entities.people) || []) if (p && s.lines.some((l) => l.text.toLowerCase().includes(String(p).toLowerCase()))) bad.push("Take the name " + p + " out of the lines; it belongs in headline_card.");
+  return bad;
+}
+/** Repairs the slips that need no writer: form, shots, delivery, and a line
+ *  too many. It never writes new words. */
+export function tidy(s, c) {
+  const M = T(c.topic), Q = M.limits, plain = M.plain, allowed = (k) => SHOTS[k] && SHOTS[k].use[c.topic], short = (t) => String(t).replace(/\bweeks\b/gi, "wks").replace(/\bweek\b/gi, "wk").replace(/\bmonths\b/gi, "mos").replace(/\b(about|around|roughly|approximately) /gi, "").trim();
+  s.lines = s.lines.flatMap((l) => { const t = l.text.replace(/\s*[\u2014\u2013]\s*/g, ", ").replace(/[*#<>\[\]]/g, "").trim(), parts = l.text === LAST_LINE || (Q.exactly || {})[l.shot] ? [t] : t.split(/(?<=[.?!])\s+/).filter((p) => /\w/.test(p)); return parts.map((text, i) => ({ ...l, text, ...(i ? { label: undefined } : {}) })); });
+  const L = s.lines; if (!L.length) return s; if (/news30/i.test(L.at(-1).text)) L.at(-1).text = LAST_LINE; else L.push({ text: LAST_LINE, shot: "end", delivery: "outro", emphasis: [], headline: false }); L.forEach((l, i) => { l.headline = i === L.length - 2; if (!allowed(l.shot)) l.shot = i === L.length - 1 ? "end" : plain; });
+  const hit = impactOf(L); if (hit > 0) {
+    const shots = M.script.impact.shots; if (!shots.includes(L[hit].shot)) { L[hit].shot = shots[0]; } if (L[hit - 1].delivery !== "slow") L[hit - 1].delivery = "build";
+    let tw = L.findIndex((l, i) => i > hit && l.delivery === "punch" && l.text.split(/\s+/).length > 2); if (tw < 0) { tw = L.findIndex((l, i) => i > hit && i < L.length - 2 && /\?$/.test(l.text)); if (tw > 0) L[tw].delivery = "punch"; }
+    L.forEach((l, i) => { if (l.delivery === "punch" && i !== hit && i !== tw) l.delivery = "normal"; });
+    L.forEach((l, i) => { if (i < hit && ["recovery", "figures"].includes(l.shot)) l.shot = plain; });
   }
-  log("candidate " + n + " dropped:", bad.join(" ")); return null;
+  for (const [k, n] of [...Object.entries(Q.most || {}), ...Object.entries(Q.exactly || {})]) { let seen = 0; const from = (Q.exactly || {})[k] && hit > 0 && L[hit].shot === k ? hit : -1; L.forEach((l, i) => { if (l.shot === k && (from >= 0 ? i !== from : ++seen > n)) l.shot = plain; }); }
+  s.recovery = (s.recovery || []).map((r) => ({ ...r, name: String(r.name).slice(0, 16).trim(), time: String(r.time).length > 18 ? short(r.time) : r.time })).filter((r, i, all) => r.weeks > 0 && (all.length <= 2 || r.time.length <= 18)).slice(0, 3); if (s.headline_card && s.headline_card.length > 90 && c.story.headline.length <= 90) s.headline_card = c.story.headline;
+  settle(s);
+  // A line that breaks a rule goes, if the script is better without it.
+  for (let k = 0; k < 4; k++) { const now = broken(s, c).length; if (!now) break; let best = null; s.lines.forEach((l, i) => { if (i < 1 || i >= s.lines.length - 2 || i === impactOf(s.lines)) return; const t = settle({ ...s, lines: s.lines.filter((_, j) => j !== i).map((q) => ({ ...q })) }), n = broken(t, c).length; if (n < now && (!best || n < best.n)) best = { n, t, l }; }); if (!best) break; log("  cut by code:", JSON.stringify(best.l.text)); s = best.t; }
+  return s;
 }
 
 /* ── the judge ── */
@@ -269,7 +316,7 @@ const onScreen = (s) => [...s.lines.filter((l) => l.label).map((l) => "label " +
 /** Scores candidates 1-10 and runs the swipe test on every line.
  *  → [{ n, hook, tension, clarity, pacing, accuracy, total, notes, flagged: [{ i, line, why, fix }] }] */
 async function judge(list, sources, topic) {
-  const { text } = await ask({ json: true, what: "scores", system: `You are the hardest editor of a big short-video channel. You did not write these scripts. Score each one from 1 to 10, using the whole scale (5 = average, 8 = clearly better than most of what is on YouTube Shorts, 10 = perfect):
+  const { text } = await ask({ json: true, what: list.length > 1 ? "scores" : "final scores", system: `You are the hardest editor of a big short-video channel. You did not write these scripts. Score each one from 1 to 10, using the whole scale (5 = average, 8 = clearly better than most of what is on YouTube Shorts, 10 = perfect):
 - hook: would a bored 20-year-old stop scrolling within 2 seconds of line 1 and still be there at line 3?
 - tension: does it keep climbing to the impact word, and does the twist land?
 - clarity: would a 15-year-old follow the story, hearing it once, with the on-screen texts?
@@ -292,28 +339,19 @@ Reply as JSON: {"scores": [{"n": 1, "hook": 7, "tension": 7, "clarity": 8, "paci
     return r;
   });
 }
-const passes = (r) => r.accuracy >= NEED.accuracy && r.hook >= NEED.hook && r.flagged.length <= NEED.flagged;
 const logScore = (label, r) => { log(`scores ${label}: ${MARKS.map((m) => m + " " + r[m]).join(", ")}, swipe test ${r.flagged.length ? r.flagged.length + " flagged" : "clean"} | "${r.first}" | ${r.notes}`); for (const f of r.flagged) log("  swipe test:", JSON.stringify(f.line), "|", f.why, f.fix ? "→ " + f.fix : "→ cut"); };
-/** Best of three; once more with the judge's notes; then the story is out. */
-async function bestOf(c, sources, notes) {
-  let feedback = []; const all = [];
-  for (const round of [1, 2]) {
-    const list = (await Promise.all([1, 2, 3].map((n) => candidate(c, sources, notes, n, feedback)))).filter(Boolean); if (!list.length) { feedback = []; continue; }
-    const scores = await judge(list, sources, c.topic); scores.forEach((r, i) => { r.round = round; r.first = list[i].lines[0].text; all.push(r); logScore(`round ${round}, script ${r.n}`, r); });
-    const ok = scores.map((r, i) => ({ r, s: list[i] })).filter((x) => passes(x.r)).sort((a, b) => a.r.flagged.length - b.r.flagged.length || b.r.total - a.r.total || b.r.hook - a.r.hook);
-    if (ok.length) { ok[0].r.chosen = true; log("chosen: round", round + ", script", ok[0].r.n + ", total", ok[0].r.total + "/50"); return { script: ok[0].s, flagged: ok[0].r.flagged, scores: all }; }
-    log("no script reached accuracy " + NEED.accuracy + " and hook " + NEED.hook + " with at most " + NEED.flagged + " flagged line"); const top = scores.map((r, i) => ({ r, s: list[i] })).sort((a, b) => b.r.total - 3 * b.r.flagged.length - a.r.total + 3 * a.r.flagged.length)[0];
-    feedback = ["An editor turned down the first versions. Needed: hook " + NEED.hook + "+, accuracy " + NEED.accuracy + "+, and at most " + NEED.flagged + " line that bores or lectures. Write a clearly better one, with a new opening. Take out or correct everything the editor could not find in the sources. The notes were:", ...scores.map((r) => "hook " + r.hook + ", accuracy " + r.accuracy + ", opening \"" + r.first + "\": " + r.notes + (r.flagged.length ? " Boring or lecturing: " + r.flagged.map((f) => '"' + f.line + '" (' + f.why + ")").join("; ") : "")), "The strongest version so far, to build on:\n" + top.s.lines.map((l) => l.text).join("\n")];
-  }
-  throw Object.assign(new Error("no script scored accuracy " + NEED.accuracy + "+ and hook " + NEED.hook + "+ with at most " + NEED.flagged + " flagged line in two rounds"), { unfit: true, scores: all });
-}
-/** The script with the flagged lines rewritten or cut, or null if that breaks a rule. */
-const mend = (c, s, flagged) => { const m = settle({ ...s, lines: s.lines.map((l, i) => { const f = flagged.find((q) => q.i === i); return f ? { ...l, text: f.fix } : { ...l }; }).filter((l) => l.text) }); return problems(m, c.topic, c.trend, EXAMPLES).length ? null : m; };
+/** The script with these lines rewritten (fix) or cut, or null if that breaks a rule. */
+const mend = (c, s, list) => { const m = tidy(settle({ ...s, lines: s.lines.map((l, i) => { const f = list.find((q) => q.i === i); return f ? { ...l, text: f.fix || "" } : { ...l }; }).filter((l) => l.text) }), c); return broken(m, c).length ? null : m; };
 const swipeNotes = (flagged) => flagged.map((f) => `"${f.line}" fails the swipe test (${f.why}). Cut it, or turn it into something that happens.`);
 
+/** Everything a viewer hears or reads. */
+const itemsOf = (script) => [...script.lines.slice(0, -1).map((l) => l.text), ...script.recovery.map((r) => "Recovery card: " + r.name + ": " + r.time), ...script.lines.filter((l) => l.label).map((l) => 'Label on screen, next to the highlighted part, during "' + l.text + '": ' + l.label), ...(script.speed ? ["Speed meter on screen: " + script.speed.value + " " + script.speed.unit] : []), ...(script.figures || []).map((r) => "Figures card: " + r.name + ": " + r.value), ...(script.object ? ["Label on screen: " + script.object.name + ", " + script.object.say] : []), ...(script.meter ? ["Meter on screen: " + script.meter.name + " " + script.meter.value + " " + script.meter.unit] : []), ...(script.amount ? ["Label on screen: " + script.amount.say] : []), ...(script.versus ? ["Label on screen: " + script.amount.say + " is about " + script.versus.say + ", at " + script.versus.each + " each"] : []), "Headline card: " + script.headline_card, "Title: " + script.title];
+const textsOf = (s) => itemsOf(s).map(norm);
 /** Second pass. → [{ i, line, verdict, source, quote, fix, why }] */
-export async function factCheck(script, sources) {
-  const items = [...script.lines.slice(0, -1).map((l) => l.text), ...script.recovery.map((r) => "Recovery card: " + r.name + ": " + r.time), ...script.lines.filter((l) => l.label).map((l) => 'Label on screen, next to the highlighted part, during "' + l.text + '": ' + l.label), ...(script.speed ? ["Speed meter on screen: " + script.speed.value + " " + script.speed.unit] : []), ...(script.figures || []).map((r) => "Figures card: " + r.name + ": " + r.value), ...(script.object ? ["Label on screen: " + script.object.name + ", " + script.object.say] : []), ...(script.meter ? ["Meter on screen: " + script.meter.name + " " + script.meter.value + " " + script.meter.unit] : []), ...(script.amount ? ["Label on screen: " + script.amount.say] : []), ...(script.versus ? ["Label on screen: " + script.amount.say + " is about " + script.versus.say + ", at " + script.versus.each + " each"] : []), "Headline card: " + script.headline_card, "Title: " + script.title];
+/** only: a set of texts; nothing else is asked about. */
+export async function factCheck(script, sources, only = null) {
+  const items = itemsOf(script).map((line, i) => ({ line, i })).filter((x) => !only || only.has(norm(x.line)));
+  if (!items.length) return [];
   const { text, version: model } = await ask({ json: true, what: "fact-check", system: `You are a strict fact-checker for a news channel. Judge each numbered item ONLY against the SOURCES, not your own knowledge.
 verdict:
 - "supported": the sources state it, in these or other words. Copy a quote of 6 to 30 consecutive words, exactly as written, that proves it.
@@ -331,11 +369,11 @@ HOW STRICT
 - A one-word sound like "Pop." or "Snap." is "no_claim" if a source says the injury can pop, snap or tear.
 - The title and the hook may be dramatic but must be true. A title needs no quote of its own words, only a source for what it claims.
 - A fix keeps the script's voice: a short line of the story, present tense, 2 to 10 words. It never explains, defines or lectures, and a spoken line never gets a number, a healing time or a medical name (those are only for labels, cards and the title). If a spoken line can only be saved by explaining more, give "".
-Reply as JSON: {"checks": [{"n": 1, "verdict": "...", "source": "S2", "quote": "...", "fix": "", "why": "short"}]}`, contents: [{ role: "user", text: `SOURCES\n${pack(sources)}\n\nITEMS\n${items.map((t, i) => i + 1 + ". " + t).join("\n")}` }] });
+Reply as JSON: {"checks": [{"n": 1, "verdict": "...", "source": "S2", "quote": "...", "fix": "", "why": "short"}]}`, contents: [{ role: "user", text: `SOURCES\n${pack(sources)}\n\nITEMS\n${items.map((t, i) => i + 1 + ". " + t.line).join("\n")}` }] });
   const got = parse(text).checks || []; const pages = Object.fromEntries(sources.map((s) => [s.id, norm(s.text)]));
   log("fact-check by", model);
-  return items.map((line, i) => {
-    const c = got.find((x) => Number(x.n) === i + 1) || { verdict: "unsupported", why: "not checked by the model", fix: "" };
+  return items.map(({ line, i }, k) => {
+    const c = got.find((x) => Number(x.n) === k + 1) || { verdict: "unsupported", why: "not checked by the model", fix: "" };
     let verdict = ["supported", "no_claim"].includes(c.verdict) ? c.verdict : "unsupported", why = c.why || "";
     if (/^\W*(then,? )?(pop|snap|tear)\W*$/i.test(line) && sources.some((s) => /\b(pop|popping|snap|snapping|tears?|torn|tearing)\b/i.test(s.text))) { verdict = "no_claim"; why = ""; }
     // Trust the quote, not the verdict: it has to be in the saved page.
@@ -354,57 +392,57 @@ function logChanges(history) {
   log("fact-check changes:", all.length || "none, every line was supported"); for (const c of all) log("  round " + c.round + ":", JSON.stringify(c.before), "→", JSON.stringify(c.after), "|", c.why); return all;
 }
 
-/** The whole chain. Throws if no version passes every check. */
 /** Texts that are only on the screen: the checker's own correction is taken
  *  over as it is, without a new script. The next check reads it again.
  *  → [script, what is left to repair] */
 function repairScreen(c, script, fails) {
   const s = { ...script, lines: script.lines.map((l) => ({ ...l })) }, left = [];
   for (const f of fails) {
-    const kind = (String(f.line).match(/^(Title|Headline card|Meter on screen|Label on screen, next to)/) || [])[1], fix = String(f.fix || "").replace(/^(Title|Headline card|Label[^:]*): */i, "").replace(/^"|"$|\.$/g, "").trim();
+    const kind = (String(f.line).match(/^(Title|Headline card|Recovery card|Figures card|Meter on screen|Label on screen, next to)/) || [])[1], fix = String(f.fix || "").replace(/^(Title|Headline card|Recovery card|Figures card|Label[^:]*): */i, "").replace(/^"|"$|\.$/g, "").trim();
     if (kind === "Title" && fix.length >= 10 && fix.length <= 90) s.title = fix;
     else if (kind === "Headline card" && (fix.length >= 10 ? fix.length <= 90 : c.story.headline.length <= 90)) s.headline_card = fix.length >= 10 ? fix : c.story.headline;
     else if (kind === "Meter on screen") delete s.meter;
+    else if (kind === "Recovery card" || kind === "Figures card") {
+      // The corrected row, if it still fits on the card; otherwise the row goes.
+      const list = kind === "Recovery card" ? "recovery" : "figures", val = list === "recovery" ? "time" : "value", rows = (s[list] || []).map((r) => ({ ...r })), k = rows.findIndex((r) => String(f.line).endsWith(r.name + ": " + r[val])), m = fix.match(/^([^:]{2,26}): *(.{1,18})$/); if (k < 0) { left.push(f); continue; }
+      if (m) { const nums = (m[2].match(/[\d.]+/g) || []).map(Number); rows[k] = { ...rows[k], name: m[1].trim(), [val]: m[2].trim(), ...(list === "recovery" && nums.length ? { weeks: Math.max(...nums) * (/mo/i.test(m[2]) ? 4.3 : /da/i.test(m[2]) ? 1 / 7 : /y/i.test(m[2]) ? 52 : 1) } : {}) }; } else rows.splice(k, 1); s[list] = rows;
+    }
     else if (kind === "Label on screen, next to") { const l = s.lines.find((l) => l.label && String(f.line).includes('"' + l.text + '": ' + l.label)); if (!l) { left.push(f); continue; } if (fix && fix.length <= 26) l.label = fix; else delete l.label; }
     else { left.push(f); continue; }
-    log("  on screen, corrected:", String(f.line).slice(0, 90), "→", kind === "Meter on screen" ? "no meter" : fix || "(standard text)");
+    log("  on screen, corrected:", String(f.line).slice(0, 90), "→", kind === "Meter on screen" ? "no meter" : fix || "(removed or standard text)");
   }
-  return left.length < fails.length && !problems(settle(s), c.topic, c.trend, EXAMPLES).length ? [settle(s), left] : [script, fails];
+  return left.length < fails.length && !broken(settle(s), c).length ? [settle(s), left] : [script, fails];
 }
 
+/** The whole chain for one story. Throws with unfit when the story gives no
+ *  script that passes; it is then never tried again (prepare.mjs). */
 export async function makeScript(c) {
-  const { trend } = c, { notes, sources } = await research(c); if (c.target) await settleContact(c, notes); const topic = c.topic, best = await bestOf(c, sources, notes), { scores } = best; let script = best.script, feedback = []; const history = [], refused = new Map();
-  const done = (s, checks) => ({ script: settle(s), checks, sources, history, scores, changes: logChanges(history) });
-  // What the checker refused once stays refused, even if a later check lets it through.
-  const check = async (s, round, label) => {
-    const checks = await factCheck(s, sources); for (const k of checks) { const was = refused.get(norm(k.line)); if (was && k.verdict !== "unsupported") Object.assign(k, { verdict: "unsupported", why: was.why + " (refused in an earlier round)", fix: was.fix }); else if (k.verdict === "unsupported" && !/^the quote is not in/.test(k.why)) refused.set(norm(k.line), k); }
-    history.push({ round, checks }); logChecks(checks, label); return checks;
+  const { notes, sources } = await research(c); if (c.target) settleContact(c, notes); const history = [], scores = [], refused = new Map(), unfit = (why) => Object.assign(new Error(why), { unfit: true, scores });
+  const list = await drafts(c, sources, notes); if (!list.length) throw unfit("no usable draft");
+  const rated = await judge(list, sources, c.topic), bads = list.map((s) => broken(s, c)); rated.forEach((r, i) => { r.round = 1; r.first = list[i].lines[0].text; scores.push(r); logScore("draft " + r.n + (bads[i].length ? " (" + bads[i].length + " rules broken)" : ""), r); });
+  const k = rated.map((r, i) => ({ i, v: r.total + r.hook - 2 * r.flagged.length - bads[i].length })).sort((a, b) => b.v - a.v)[0].i, best = list[k]; rated[k].chosen = true; log("best draft:", k + 1);
+  const others = list.filter((_, i) => i !== k).map((s, i) => "Another draft, to borrow a stronger line from: " + s.lines.slice(0, -1).map((l) => l.text).join(" "));
+  let script = await final(c, sources, notes, best, [...bads[k], "Editor: hook " + rated[k].hook + ", accuracy " + rated[k].accuracy + ". " + rated[k].notes, ...swipeNotes(rated[k].flagged), ...others], false);
+  const again = async (why, feedback) => { if (!canRetry()) throw unfit(why + ", and the one rewrite is used"); useRetry(why); script = await final(c, sources, notes, script, feedback, true); const bad = broken(script, c); if (bad.length) throw unfit("the rewrite still breaks rules: " + bad.join(" ")); };
+  const check = async (only, label) => {
+    const checks = await factCheck(script, sources, only); for (const q of checks) { const was = refused.get(norm(q.line)); if (was && q.verdict !== "unsupported") Object.assign(q, { verdict: "unsupported", why: was.why + " (refused before)", fix: was.fix }); else if (q.verdict === "unsupported") refused.set(norm(q.line), q); }
+    history.push({ round: label, checks }); logChecks(checks, label); return checks.filter((q) => q.verdict === "unsupported");
   };
-  // A flagged line never stays as it is: it is rewritten or cut.
-  if (best.flagged.length) { const m = mend(c, script, best.flagged); if (m) { script = m; log("swipe test: flagged line rewritten or cut"); } else feedback = [...swipeNotes(best.flagged), "Keep every other line."]; }
-  // The last word on the final text. → true, or the script goes round again.
-  let mends = 0; const swipe = async () => {
-    const [r] = await judge([script], sources, c.topic); r.round = "final"; r.first = script.lines[0].text; scores.push(r); logScore("of the final text", r); // Every claim has just passed the fact-check, so here only the opening counts.
-    const opening = (q) => q.lines.slice(0, 4).map((l) => l.text).join("|"), weak = r.hook < NEED.hook && !(mends && r.hook === NEED.hook - 1 && opening(script) === opening(best.script));   // an opening that already scored 8 may get a 7 on the second look
-    if (!weak && (!r.flagged.length || (mends > 1 && r.flagged.length <= NEED.flagged))) return true;
-    if (++mends > 3) throw Object.assign(new Error("the final text did not pass the swipe test"), { unfit: true, scores });
-    const m = !weak && mend(c, script, r.flagged); if (m && r.flagged.every((f) => !f.fix && f.i > 3)) { script = m; log("swipe test: cut"); return r.flagged.length <= NEED.flagged || swipe(); }   // only cuts after the opening: nothing new to check
-    if (m) { script = m; feedback = []; } else feedback = [...swipeNotes(r.flagged), ...(weak ? ["An editor scored the opening " + r.hook + " (needed " + NEED.hook + "). Write new first lines: a concrete danger nobody has seen coming yet, in lines 1 to 3. " + r.notes] : []), "Keep every other line."];
-    return false;
-  };
-  for (let round = 1; round <= 7; round++) {
-    if (feedback.length) { script = await write(c, sources, notes, { previous: script, feedback }); const bad = problems(script, topic, trend, EXAMPLES); if (bad.length) { log("round " + round + ": rules not met:", bad.join(" ")); feedback = [...feedback.filter((f) => /not supported|swipe test/.test(f)), ...bad]; continue; } }
-    let checks = await check(script, round, "round " + round);
-    let fails = checks.filter((c) => c.verdict === "unsupported"); if (!fails.length) { if (await swipe()) return done(script, checks); continue; }
-    let left; [script, left] = repairScreen(c, script, fails); if (!left.length) { feedback = []; continue; } fails = left;
-    // Let the checker's own rewrites and removals stand if the result
-    // still meets the rules and passes a fresh check.
-    const n = script.lines.length - 1; const fixed = settle({ ...script, lines: script.lines.map((l, i) => { const f = fails.find((c) => c.i === i); return f ? { ...l, text: f.fix } : { ...l }; }).filter((l) => l.text) });
-    if (fails.length <= 3 && fails.every((c) => c.i > 0 && c.i < n) && !problems(fixed, topic, trend, EXAMPLES).length) {
-      checks = await check(fixed, round + "b", "round " + round + " after fixes"); script = fixed; fails = checks.filter((k) => k.verdict === "unsupported"); // go on from the better version
-      if (!fails.length) { feedback = []; if (await swipe()) return done(script, checks); continue; }
+  const bad = broken(script, c); if (bad.length) await again("rules not met: " + bad.join(" "), bad);
+  for (;;) {
+    let fails = await check(null, canRetry() ? "check" : "check 2"); const [r] = await judge([script], sources, c.topic); r.round = "final"; r.first = script.lines[0].text; scores.push(r); logScore("of the final text", r);
+    // Every claim is checked separately, so here the opening and the dull lines count.
+    const weak = r.hook < NEED.hook && !(r.hook === NEED.hook - 1 && scores.some((q) => q.first === r.first && q.hook >= NEED.hook)); let ok = !weak;
+    // First by code: the checker's corrections, and dull lines out. Only new words are checked again.
+    if (ok) for (const cutOnly of [false, true]) {
+      const before = new Set(textsOf(script)); let left = fails; if (fails.length) [script, left] = repairScreen(c, script, cutOnly ? fails.map((f) => ({ ...f, fix: "" })) : fails);
+      const list = [...left.filter((f) => f.i >= 0 && f.i < script.lines.length - 1).map((f) => ({ i: script.lines.findIndex((l) => l.text === f.line), fix: cutOnly ? "" : f.fix })), ...(cutOnly ? [] : r.flagged.map((f) => ({ i: script.lines.findIndex((l) => l.text === f.line), fix: f.i < 4 ? f.fix : "" })))].filter((f, n, all) => f.i >= 0 && all.findIndex((q) => q.i === f.i) === n);
+      if (left.some((f) => !script.lines.some((l, i) => l.text === f.line && (i > 0 || (f.fix && !cutOnly))))) { ok = false; break; }
+      if (list.length) { const m = mend(c, script, list) || (cutOnly ? null : mend(c, script, list.map((f) => ({ ...f, fix: "" })))); if (!m) { ok = false; break; } script = m; log("repaired by code:", list.length, "line(s)"); }
+      const added = textsOf(script).filter((t) => !before.has(t)); if (!added.length) { fails = []; break; }
+      fails = await check(new Set(added), "check of the new words"); if (!fails.length) break;
     }
-    feedback = fails.map((c) => `"${c.line}" is not supported by the sources (${c.why}). ${c.fix ? "This would be supported, but say it in your own punchy way: " + c.fix : "Remove or replace it with something the sources say."}`); feedback.push("Keep every other line that already worked, and keep the energy. Never add an explanation, a number or a medical name to a spoken line.");
+    if (ok && !fails.length) { if (broken(script, c).length) throw unfit("the repaired script breaks a rule: " + broken(script, c).join(" ")); return { script: settle(script), checks: history.flatMap((h) => h.checks), sources, history, scores, changes: logChanges(history) }; }
+    await again(weak ? "the opening scored " + r.hook : "claims without a source", [...fails.map((f) => `"${f.line}" is not supported by the sources (${f.why}). ${f.fix ? "This would be supported, but say it in your own punchy way: " + f.fix : "Remove or replace it with something the sources say."}`), ...swipeNotes(r.flagged), ...(weak ? ["An editor scored the opening " + r.hook + " (needed " + NEED.hook + "). Write new first lines. " + (T(c.topic).script.opening || "Lines 1 to 3 need a concrete danger nobody has seen coming yet.") + " " + r.notes] : []), "Never add an explanation, a number or a medical name to a spoken line."]);
   }
-  throw Object.assign(new Error("no script passed the fact-check after 7 rounds"), { unfit: true });
 }

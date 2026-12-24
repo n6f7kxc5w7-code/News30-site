@@ -1,0 +1,167 @@
+{
+ "story": "test-scale",
+ "topic": "scale",
+ "target": null,
+ "trend": null,
+ "look": "crew",
+ "pick": {
+  "organ": null
+ },
+ "script": {
+  "title": "Test: scale",
+  "lines": [
+   {
+    "text": "Your neck is about to hurt.",
+    "shot": "stand",
+    "delivery": "hook",
+    "emphasis": [
+     "neck"
+    ],
+    "headline": false,
+    "pause_after_ms": 160
+   },
+   {
+    "text": "Something is blocking out the sky.",
+    "shot": "meet",
+    "delivery": "normal",
+    "emphasis": [
+     "sky"
+    ],
+    "headline": false,
+    "pause_after_ms": 90
+   },
+   {
+    "text": "You take a step back.",
+    "shot": "stand",
+    "delivery": "normal",
+    "emphasis": [],
+    "headline": false,
+    "pause_after_ms": 90
+   },
+   {
+    "text": "It doesn't help.",
+    "shot": "meet",
+    "delivery": "normal",
+    "emphasis": [],
+    "headline": false,
+    "pause_after_ms": 90
+   },
+   {
+    "text": "Stop, and look up.",
+    "shot": "meet",
+    "delivery": "slow",
+    "emphasis": [
+     "up"
+    ],
+    "headline": false,
+    "pause_after_ms": 320
+   },
+   {
+    "text": "Past the clouds of steam.",
+    "shot": "rise",
+    "delivery": "normal",
+    "emphasis": [],
+    "headline": false,
+    "pause_after_ms": 600
+   },
+   {
+    "text": "Past every light you can see…",
+    "shot": "rise",
+    "delivery": "build",
+    "emphasis": [
+     "every"
+    ],
+    "headline": false,
+    "pause_after_ms": 400
+   },
+   {
+    "text": "Enormous.",
+    "shot": "compare",
+    "delivery": "punch",
+    "emphasis": [
+     "Enormous"
+    ],
+    "headline": false,
+    "pause_after_ms": 900
+   },
+   {
+    "text": "You feel like an ant at a bus stop.",
+    "shot": "shock",
+    "delivery": "normal",
+    "emphasis": [
+     "ant"
+    ],
+    "headline": false,
+    "pause_after_ms": 90
+   },
+   {
+    "text": "And the wild part?",
+    "shot": "figures",
+    "delivery": "punch",
+    "emphasis": [
+     "wild"
+    ],
+    "headline": false,
+    "pause_after_ms": 320
+   },
+   {
+    "text": "All of this is built to fly.",
+    "shot": "figures",
+    "delivery": "normal",
+    "emphasis": [
+     "fly"
+    ],
+    "headline": false,
+    "pause_after_ms": 380
+   },
+   {
+    "text": "And then land standing up.",
+    "shot": "around",
+    "delivery": "normal",
+    "emphasis": [
+     "land"
+    ],
+    "headline": false,
+    "pause_after_ms": 90
+   },
+   {
+    "text": "That's the giant in this week's headline.",
+    "shot": "stand",
+    "delivery": "normal",
+    "emphasis": [
+     "giant"
+    ],
+    "headline": true,
+    "pause_after_ms": 90
+   },
+   {
+    "text": "The rest of the story, in 30 seconds, on news30.live.",
+    "shot": "end",
+    "delivery": "outro",
+    "emphasis": [],
+    "headline": false,
+    "pause_after_ms": 0
+   }
+  ],
+  "recovery": [],
+  "figures": [
+   {
+    "name": "Weight, full",
+    "value": "5,000 tons"
+   },
+   {
+    "name": "Engines",
+    "value": "33"
+   }
+  ],
+  "headline_card": "Test headline, not a real story",
+  "object": {
+   "kind": "rocket",
+   "name": "Starship",
+   "meters": 121,
+   "say": "397 feet"
+  }
+ },
+ "sources": [],
+ "checks": []
+}

@@ -4,7 +4,12 @@
 // endpoint.
 //
 // Runs on the paid tier with PREPAID credits: when they run out, calls
-// fail with 429 and callers fall back to DeepSeek until it's topped up.
+// fail with 402 or 429 and callers fall back to DeepSeek until it's topped up.
+//
+// COST. "Thinking" tokens are billed as output and were 71% of all output on
+// 24 December 2026. So thinking is "minimal" unless a caller asks for more,
+// every call says how much it may write, and api/_gemini-budget.js refuses
+// the call once the day's limit is reached.
 //
 // Setup in Vercel → Settings → Environment Variables:
 // (and as a GitHub Actions secret, for scripts/render-queue.js):
@@ -19,6 +24,8 @@
 // order and moves on when one is missing (404), rate-limited (429) or
 // overloaded (5xx), so one retired name or one exhausted quota never
 // stops the pipeline on its own.
+
+import { reserve, settle, usdOf } from "./_gemini-budget.js";
 
 const API = "https://generativelanguage.googleapis.com/v1beta/models/";
 
@@ -42,11 +49,13 @@ const RETRYABLE = new Set([404, 408, 429, 500, 502, 503, 504]);
    message text: Google's can name the project). Callers put it in their
    response so a silent switch to DeepSeek can be diagnosed from outside:
      no-key · timeout · empty · network
-     429-credits (prepaid balance used up) · 429-free-tier (the key's
+     day-limit (our own daily limit) · no-budget-check (gemini-budget.sql
+     not run, or the database is down)
+     429-credits, 402-credits (prepaid balance used up) · 429-free-tier (the key's
      project isn't on the paid tier) · 403-PERMISSION_DENIED · … */
 function reasonFor(status, error) {
   const text = JSON.stringify(error || {});
-  if (status === 429 && /prepa(y|id)|credit/i.test(text)) return "429-credits";
+  if ((status === 429 || status === 402) && /prepa(y|id)|credit/i.test(text)) return status + "-credits";
   if (status === 429 && /free_?tier/i.test(text)) return "429-free-tier";
   if (/API_KEY_INVALID|api key not valid/i.test(text)) return status + "-invalid-key";
   if (/API_KEY_[A-Z_]*BLOCKED/.test(text)) return status + "-key-restricted";
@@ -72,10 +81,10 @@ export function geminiConfigured() {
  * @param {boolean} [o.search]     ground answers with Google Search
  * @param {boolean} [o.requireSearch] with search: fail rather than answer
  *                                 without grounding
- * @param {string}  [o.thinking]   "low" for simple questions: far fewer hidden
- *          "thinking" tokens, which are billed as output
- * @param {number}  [o.maxTokens]  output cap (includes "thinking" tokens on
- *                                 newer models, so keep it generous)
+ * @param {string}  [o.thinking]   "minimal" (default), "low", "medium", "high":
+ *          hidden "thinking" tokens, which are billed as output
+ * @param {number}  [o.maxTokens]  output cap, "thinking" tokens included
+ * @param {string}  [o.what]       name of this step in gemini_usage
  * @param {number}  [o.timeoutMs]  per-attempt timeout
  * @param {number}  [o.totalMs]    budget for ALL attempts together (Vercel
  *                                 kills functions at 60s, so this matters)
@@ -83,10 +92,10 @@ export function geminiConfigured() {
  *                                 usual chain with its Flash-Lite backup
  * @returns {Promise<{ text: string, model: string, grounding: object|null, usage: object|null, version: string }>}
  *          grounding: Google's groundingMetadata (the web sources) when
- *          search was used; usage: token counts; version: the exact model
+ *          search was used; cut: stopped at maxTokens; usage: token counts; version: the exact model
  *          behind a "latest" alias
  */
-export async function geminiGenerate({ system, contents, json = false, search = false, requireSearch = false, maxTokens = 4096, timeoutMs = 25000, totalMs = 45000, models = null, thinking = null }) {
+export async function geminiGenerate({ system, contents, json = false, search = false, requireSearch = false, maxTokens = 2048, timeoutMs = 25000, totalMs = 45000, models = null, thinking = "minimal", what = "other" }) {
   const deadline = Date.now() + totalMs;
   const key = process.env.GEMINI_API_KEY;
   if (!key) throw failure("GEMINI_API_KEY not set", "no-key");
@@ -96,19 +105,24 @@ export async function geminiGenerate({ system, contents, json = false, search = 
       role: m.role === "model" || m.role === "assistant" ? "model" : "user",
       parts: [{ text: m.text }, ...(m.images || []).map((d) => ({ inlineData: { mimeType: "image/jpeg", data: d } }))],
     })),
-    generationConfig: { maxOutputTokens: maxTokens, ...(thinking ? { thinkingConfig: { thinkingLevel: thinking } } : {}) },
+    generationConfig: { maxOutputTokens: maxTokens, thinkingConfig: { thinkingLevel: thinking } },
     safetySettings: SAFETY,
   };
   if (system) body.systemInstruction = { parts: [{ text: system }] };
   if (json) body.generationConfig.responseMimeType = "application/json";
   if (search) body.tools = [{ google_search: {} }];
 
+  // The most this call can cost; 3 characters a token is on the high side.
+  const chars = contents.reduce((n, m) => n + m.text.length, String(system || "").length), pics = contents.reduce((n, m) => n + (m.images || []).length, 0);
+  const most = usdOf(chars / 3 + pics * 1600 + (search ? 5000 : 0), maxTokens);
+
   let lastErr = null;
   for (const model of models || modelChain()) {
     let attemptBody = body;
-    for (let attempt = 0; attempt < 2; attempt++) {
+    for (let attempt = 0; attempt < 3; attempt++) {
       const left = deadline - Date.now();
       if (left < 3000) throw lastErr || failure("Gemini: out of time", "timeout");
+      const ticket = await reserve(most, !!attemptBody.tools); // throws at the day's limit
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), Math.min(timeoutMs, left));
       try {
@@ -121,7 +135,13 @@ export async function geminiGenerate({ system, contents, json = false, search = 
         const data = await r.json().catch(() => ({}));
 
         if (!r.ok) {
+          await settle(ticket, what, null); // refused calls are not billed
           const msg = (data.error && data.error.message) || "";
+          // A model without "minimal": the next lowest, never its default.
+          if (r.status === 400 && /thinking/i.test(msg) && attemptBody.generationConfig.thinkingConfig.thinkingLevel === "minimal") {
+            attemptBody = { ...attemptBody, generationConfig: { ...attemptBody.generationConfig, thinkingConfig: { thinkingLevel: "low" } } };
+            continue;
+          }
           // Search grounding not allowed on this model/key → same model, no search.
           if (r.status === 400 && attemptBody.tools && !requireSearch) {
             const { tools, ...rest } = attemptBody;
@@ -135,6 +155,8 @@ export async function geminiGenerate({ system, contents, json = false, search = 
         }
 
         const cand = data.candidates && data.candidates[0];
+        const grounding = (cand && cand.groundingMetadata) || null;
+        await settle(ticket, what, data.usageMetadata || {}, ((grounding && grounding.webSearchQueries) || []).length);
         const text = ((cand && cand.content && cand.content.parts) || [])
           .filter((p) => !p.thought)
           .map((p) => p.text || "")
@@ -147,8 +169,9 @@ export async function geminiGenerate({ system, contents, json = false, search = 
           console.error("[gemini]", lastErr.message);
           break; // next model
         }
-        return { text, model, grounding: (cand && cand.groundingMetadata) || null, usage: data.usageMetadata || null, version: data.modelVersion || model };
+        return { text, model, grounding, cut: !!cand && cand.finishReason === "MAX_TOKENS", usage: data.usageMetadata || null, version: data.modelVersion || model };
       } catch (e) {
+        // The reservation stays: Google may bill a call we stopped waiting for.
         if (e && e.name === "AbortError") {
           lastErr = failure("Gemini " + model + " timed out", "timeout");
           console.error("[gemini]", lastErr.message);

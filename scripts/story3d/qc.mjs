@@ -1,16 +1,19 @@
 // scripts/story3d/qc.mjs: Gemini looks at the pictures before anything goes up.
 //   node qc.mjs shots <prep>        one small test frame per 3D shot, before
 //       the long render. A shot that looks broken or empty gets another
-//       camera, then a plain shot; if that fails too, the run stops here.
+//       camera and is looked at once more. Still broken: a plain shot takes
+//       its place, or the run stops here.
 //   node qc.mjs final <prep> <dir>  the six stills of the finished video.
-//       Anything broken stops the upload.
+//       Anything broken stops the upload. One call, and a second look only if
+//       this video's one retry is still free.
+// Only for videos that go to YouTube; test renders are not sent to Gemini.
 // Ratings: premium, fine, empty, broken.
 import fs from "fs/promises";
 import path from "path";
 import { execFile } from "child_process";
 import { promisify } from "util";
 import { fileURLToPath } from "url";
-import { ask, parse, geminiCost, alreadySpent } from "./script.mjs";
+import { ask, parse, geminiCost, alreadySpent, canRetry, useRetry } from "./script.mjs";
 import { SHOTS, templateOf } from "./library.mjs";
 
 const exec = promisify(execFile), log = (...a) => console.log("[story3d]", ...a), [mode, prep, dir] = process.argv.slice(2);
@@ -25,9 +28,9 @@ Rate each picture:
 ${mode === "shots" ? "These are raw test frames: labels, captions, numbers, bars and logos are drawn on later. Their absence is NEVER a fault; judge only the 3D picture.\n" : ""}Be strict about real faults and do not invent any; a runner in mid-stride has both feet in the air.
 Reply as JSON: {"pictures": [{"n": 1, "rating": "...", "why": "short"}]}`;
 async function rate(pics) {
-  const out = []; for (let i = 0; i < pics.length; i += 9) {
-    const part = pics.slice(i, i + 9), images = await Promise.all(part.map(async (p) => (await fs.readFile(p.file)).toString("base64")));
-    const { text } = await ask({ json: true, thinking: "low", what: "pictures", system: LOOK, contents: [{ role: "user", text: part.map((p, k) => "Picture " + (k + 1) + ": " + p.about).join("\n"), images }] }), got = parse(text).pictures || [];
+  const out = []; for (let i = 0; i < pics.length; i += 20) {
+    const part = pics.slice(i, i + 20), images = await Promise.all(part.map(async (p) => (await fs.readFile(p.file)).toString("base64")));
+    const { text } = await ask({ json: true, what: "pictures", system: LOOK, contents: [{ role: "user", text: part.map((p, k) => "Picture " + (k + 1) + ": " + p.about).join("\n"), images }] }), got = parse(text).pictures || [];
     part.forEach((p, k) => { const g = got.find((x) => Number(x.n) === k + 1) || { rating: "broken", why: "not rated" }; out.push({ ...p, rating: g.rating, why: String(g.why || "") }); });
   }
   return out;
@@ -39,15 +42,16 @@ const picture = (s) => (SHOTS[s.kind].use[tl.topic] || "").split(".")[0].replace
 const about = (s) => s.kind + ": " + picture(s) + '. Said here: "' + tl.lines[s.line].text + '"';
 
 if (mode === "shots") {
-  const swap = templateOf(tl.topic).plain; let todo = tl.shots.map((s, i) => i).filter((i) => SHOTS[tl.shots[i].kind].d3); const tries = {}, notes = [], was = {};
-  for (let round = 1; todo.length; round++) {
+  const swap = templateOf(tl.topic).plain; let todo = tl.shots.map((s, i) => i).filter((i) => SHOTS[tl.shots[i].kind].d3); const notes = [], was = {};
+  for (let round = 1; todo.length && round <= 2; round++) {
     const frame = (i) => { const s = tl.shots[i], n = s.frames - (s.freeze || 0); return s.frame0 + Math.min(n - 1, Math.round(n * (s.wipe || s.emerge ? .75 : .55))); }, out = path.join(prep, "check" + round), t = Date.now();
     await exec(process.env.PYTHON || "python", [fileURLToPath(new URL("./render.py", import.meta.url)), file, out, "0", "1", "40", "4", todo.map(frame).join(",")], { maxBuffer: 1 << 28 });
     const r = await rate(todo.map((i) => ({ i, file: path.join(out, "f" + String(frame(i)).padStart(5, "0") + ".jpg"), about: about(tl.shots[i]) + (was[i] ? ". From another camera a reviewer said: \"" + was[i] + "\". Look for that same fault first; if it is still there, even faintly, the picture is broken" : "") }))); log("test frames round " + round + ":", todo.length, "in", ((Date.now() - t) / 1000).toFixed(0) + "s"); for (const x of r) { log("  shot " + (x.i + 1), tl.shots[x.i].kind, "→", x.rating, "|", x.why); notes.push({ round, shot: x.i, kind: tl.shots[x.i].kind, rating: x.rating, why: x.why }); }
     const fails = r.filter(bad), hard = []; for (const x of fails) {
-      if (x.rating === "broken") was[x.i] = String(x.why || "").slice(0, 160); const s = tl.shots[x.i], n = (tries[x.i] = (tries[x.i] || 0) + 1), v = SHOTS[s.kind].variants;
-      if (n < Math.min(v, 3)) { s.variant = (s.variant + 1) % v; log("  shot " + (x.i + 1) + ": another camera"); }
-      else if (n <= 3 && !s.impact && s.kind !== swap && s.set === "place") { s.kind = swap; s.variant = 0; delete was[x.i]; tries[x.i] = 2; for (const k of ["ramp", "rate", "dive"]) delete s[k]; log("  shot " + (x.i + 1) + ": replaced by " + swap); }
+      if (x.rating === "broken") was[x.i] = String(x.why || "").slice(0, 160); const s = tl.shots[x.i], v = SHOTS[s.kind].variants;
+      const plain = () => { s.kind = swap; s.variant = 0; for (const k of ["ramp", "rate", "dive"]) delete s[k]; log("  shot " + (x.i + 1) + ": replaced by " + swap); }, can = !s.impact && s.kind !== swap && s.set === "place";
+      if (round === 1 && v > 1) { s.variant = (s.variant + 1) % v; log("  shot " + (x.i + 1) + ": another camera"); }
+      else if (can) plain();
       else hard.push(x);
     }
     // "Empty" is a matter of taste; a real fault is not.
@@ -58,7 +62,7 @@ if (mode === "shots") {
 } else {
   const names = (await fs.readdir(dir)).filter((n) => n.endsWith(".jpg")).sort(), what = { "1-hook": "the opening", "2-slow": "time slows down", "3-impact": "the impact, a frozen and partly grey picture with one huge caption word is intended", "4-inside": "the explanation", "5-twist": "the twist", "6-end": "the end card: text over a blurred picture is intended" };
   const pics = names.map((n) => ({ name: n, file: path.join(dir, n), about: what[n.replace(".jpg", "")] + ". The captions, labels and the news30.live mark on top belong there." })); let r = await rate(pics);
-  if (r.some(bad)) { const again = await rate(pics); r = r.map((x, i) => (bad(x) && !bad(again[i]) ? again[i] : x)); } // one bad call is not enough
+  if (r.some(bad) && canRetry()) { useRetry("a second look at the pictures"); pics.forEach((p) => (p.about += " Second look: be sure before you call it broken.")); const again = await rate(pics); r = r.map((x, i) => (bad(x) && !bad(again[i]) ? again[i] : x)); } // one bad call is not enough
   for (const x of r) log("still", x.name, "→", x.rating, "|", x.why); await fs.writeFile(path.join(dir, "ratings.json"), JSON.stringify(r.map(({ name, rating, why }) => ({ name, rating, why })), null, 1)); await save();
   const broken = r.filter((x) => x.rating === "broken"); if (broken.length) throw new Error("not uploaded, broken pictures: " + broken.map((x) => x.name + " (" + x.why + ")").join(", ")); if (r.filter((x) => x.rating === "empty").length > 1) throw new Error("not uploaded, too many empty pictures");
 }

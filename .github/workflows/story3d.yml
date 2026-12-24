@@ -7,12 +7,12 @@
 #             at least 12 hours ahead (slots.mjs)
 #   prepare   Gemini reads every recent story and gives it a template from
 #             scripts/story3d/templates/ or "skip"; the best fit is made (7 of
-#             10 or more, never the template of the video before it). Writes three
-#             scripts with Gemini, scores them, fact-checks the best (at most
-#             $2 a video), checks the Fish credit, records the voice line by
-#             line, finds the time of every word (faster-whisper), plans the
-#             shots, and draws one small test frame per shot, which Gemini
-#             looks at before the long render starts (qc.mjs)
+#             10 or more, never the template of the video before it). Drafts,
+#             scores, writes and fact-checks the script in about 7 calls,
+#             checks the Fish credit, records the voice line by line, finds the
+#             time of every word (faster-whisper), plans the shots, and draws
+#             one small test frame per shot, which Gemini looks at before the
+#             long render starts (qc.mjs)
 #   render    Blender (the bpy Python module, headless, Cycles on CPU),
 #             split over 15 runners that each draw every 15th 3D frame
 #   assemble  captions, panels, music and sound effects, encode; Gemini
@@ -34,10 +34,21 @@
 # after 2 failed tries it gets a showcase Short, so nothing is spent twice
 # a day on a broken step.
 #
+# Gemini: at most one retry a video, $0.30 a run and £0.50 a day for the
+# whole project (api/_gemini-budget.js). Every answer, script and voice take is
+# kept and used again, so rendering the same story again costs nothing.
+#
 # By hand (Run workflow): makes a private draft without a publish date,
-# unless "publish" is on. To read a script before spending half an hour on the
-# render, start a run with script_only, then a second one with script_from =
-# the id of the first. To redo only the last step, pass frames_from.
+# unless "publish" is on. "make" says what may be new:
+#   saved script and voice  use what we have; write only what is missing
+#   new voice               the same script, read again
+#   new script              pays Gemini for a new script
+#   test render             for building templates: the fixed script in
+#                           scripts/story3d/fixtures/ and one saved voice take.
+#                           Has no Gemini key at all and never uploads
+# To read a script before spending half an hour on the render, start a run with
+# script_only, then a second one with script_from = the id of the first. To
+# redo only the last step, pass frames_from.
 
 name: 3D story behind the headline
 
@@ -46,6 +57,11 @@ on:
     - cron: "25 */3 * * *"
   workflow_dispatch:
     inputs:
+      make:
+        description: "What may be new (test render: needs a template, never calls Gemini, never uploads)"
+        type: choice
+        options: [saved script and voice, new voice, new script, test render]
+        default: saved script and voice
       publish:
         description: "Fill the next free publish time, like a scheduled run (otherwise: draft)"
         type: boolean
@@ -71,7 +87,7 @@ on:
         type: boolean
         default: false
       script_from:
-        description: "Render the script from this run id (new voice take)"
+        description: "Render the script and voice from this run id"
         type: string
         default: ""
 
@@ -89,8 +105,10 @@ permissions:
   actions: read
 
 env:
-  UPLOAD: ${{ github.event_name == 'schedule' || inputs.upload || 'false' }}
-  PUBLISH: ${{ github.event_name == 'schedule' || inputs.publish || 'false' }}
+  TEST: ${{ inputs.make == 'test render' }}
+  REUSE: ${{ inputs.make == 'new voice' && 'voice' || inputs.make == 'new script' && 'script' || 'saved' }}
+  UPLOAD: ${{ inputs.make != 'test render' && (github.event_name == 'schedule' || inputs.upload) || 'false' }}
+  PUBLISH: ${{ inputs.make != 'test render' && (github.event_name == 'schedule' || inputs.publish) || 'false' }}
   TEMPLATE: ${{ inputs.template || '' }}
   FRAMES_FROM: ${{ inputs.frames_from || '' }}
   STORY_ID: ${{ inputs.story_id || '' }}
@@ -151,6 +169,7 @@ jobs:
           echo "script=$([ -n "$FRAMES_FROM" ] && echo frames || { [ -n "$SCRIPT_FROM" ] && echo reuse || echo new; })" >> "$GITHUB_OUTPUT"
           echo "only=$SCRIPT_ONLY" >> "$GITHUB_OUTPUT"
           echo "upload=$UPLOAD" >> "$GITHUB_OUTPUT"
+          if [ "$TEST" = true ] && [ -z "$TEMPLATE" ]; then echo "::error::A test render needs a template"; exit 1; fi
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: "22" }
@@ -164,10 +183,15 @@ jobs:
       - if: steps.plan.outputs.script == 'reuse'
         uses: actions/download-artifact@v4
         with: { name: prep, path: approved, run-id: "${{ env.SCRIPT_FROM }}", github-token: "${{ github.token }}" }
+      # Test renders: one voice take per template, until its fixed script changes.
+      - if: env.TEST == 'true'
+        uses: actions/cache@v4
+        with: { path: saved-voice, key: "voice-${{ env.TEMPLATE }}-${{ env.VOICE_SPEED }}-${{ hashFiles('scripts/story3d/fixtures/*.json') }}" }
       - id: make
         if: steps.plan.outputs.script != 'frames'
         env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEY: ${{ env.TEST != 'true' && secrets.GEMINI_API_KEY || '' }}
+          VOICE_DIR: saved-voice
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           FISH_API_KEY: ${{ secrets.FISH_API_KEY }}
@@ -182,12 +206,12 @@ jobs:
           sudo apt-get install -y -qq libgl1 libegl1 libxkbcommon0 libsm6 libice6 libxi6 libxxf86vm1 libxfixes3 libxrender1 >/dev/null
           pip install -q bpy==5.3.1 numpy
       - name: Test frames, looked at by Gemini
-        if: steps.make.outputs.found == 'true' && steps.plan.outputs.only != 'true'
-        env: { GEMINI_API_KEY: "${{ secrets.GEMINI_API_KEY }}" }
+        if: steps.make.outputs.found == 'true' && steps.plan.outputs.only != 'true' && steps.plan.outputs.upload == 'true'
+        env: { GEMINI_API_KEY: "${{ secrets.GEMINI_API_KEY }}", SUPABASE_URL: "${{ secrets.SUPABASE_URL }}", SUPABASE_SERVICE_ROLE_KEY: "${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}" }
         run: node scripts/story3d/qc.mjs shots prep
       - if: ${{ !cancelled() && steps.make.outputs.found == 'true' }}
         uses: actions/upload-artifact@v4
-        with: { name: prep, path: prep, retention-days: 7, if-no-files-found: error }
+        with: { name: prep, path: prep, retention-days: 90, if-no-files-found: error }
 
   render:
     needs: prepare
@@ -233,7 +257,8 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: story3d-video, path: story3d.mp4, retention-days: 14, if-no-files-found: error }
       - name: Quality check (6 stills, Gemini)
-        env: { GEMINI_API_KEY: "${{ secrets.GEMINI_API_KEY }}" }
+        env: { GEMINI_API_KEY: "${{ env.UPLOAD == 'true' && secrets.GEMINI_API_KEY || '' }}", SUPABASE_URL: "${{ secrets.SUPABASE_URL }}", SUPABASE_SERVICE_ROLE_KEY: "${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}" }
+        if: needs.prepare.outputs.upload == 'true'
         run: node scripts/story3d/qc.mjs final prep stills
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4

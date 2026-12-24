@@ -1,0 +1,170 @@
+{
+ "story": "test-body",
+ "topic": "body",
+ "target": null,
+ "trend": null,
+ "look": "casual",
+ "pick": {
+  "organ": "heart",
+  "agent": "cells",
+  "place": "clinic"
+ },
+ "script": {
+  "title": "Test: body",
+  "lines": [
+   {
+    "text": "You stand up too fast.",
+    "shot": "stand",
+    "delivery": "hook",
+    "emphasis": [
+     "fast"
+    ],
+    "headline": false,
+    "pause_after_ms": 160
+   },
+   {
+    "text": "You take one step.",
+    "shot": "walk",
+    "delivery": "normal",
+    "emphasis": [],
+    "headline": false,
+    "pause_after_ms": 90
+   },
+   {
+    "text": "Then the whole room tilts.",
+    "shot": "stand",
+    "delivery": "normal",
+    "emphasis": [
+     "tilts"
+    ],
+    "headline": false,
+    "pause_after_ms": 90
+   },
+   {
+    "text": "Something inside you just missed a beat.",
+    "shot": "stand",
+    "delivery": "normal",
+    "emphasis": [
+     "missed"
+    ],
+    "headline": false,
+    "pause_after_ms": 90
+   },
+   {
+    "text": "Let's stop time and look inside.",
+    "shot": "scan",
+    "delivery": "slow",
+    "emphasis": [
+     "stop"
+    ],
+    "label": "Heart",
+    "headline": false,
+    "pause_after_ms": 320
+   },
+   {
+    "text": "It squeezes hard, over and over, like a fist.",
+    "shot": "organ",
+    "delivery": "normal",
+    "emphasis": [
+     "fist"
+    ],
+    "label": "100,000 beats a day",
+    "headline": false,
+    "pause_after_ms": 90
+   },
+   {
+    "text": "Then it hesitates…",
+    "shot": "organ",
+    "delivery": "build",
+    "emphasis": [
+     "hesitates"
+    ],
+    "label": "Pause",
+    "headline": false,
+    "pause_after_ms": 400
+   },
+   {
+    "text": "Stop.",
+    "shot": "trouble",
+    "delivery": "punch",
+    "emphasis": [
+     "Stop"
+    ],
+    "headline": false,
+    "pause_after_ms": 600
+   },
+   {
+    "text": "Your hands go cold.",
+    "shot": "slump",
+    "delivery": "normal",
+    "emphasis": [
+     "cold"
+    ],
+    "headline": false,
+    "pause_after_ms": 90
+   },
+   {
+    "text": "And the strange part?",
+    "shot": "figures",
+    "delivery": "punch",
+    "emphasis": [
+     "strange"
+    ],
+    "headline": false,
+    "pause_after_ms": 320
+   },
+   {
+    "text": "Most people never notice it happening.",
+    "shot": "figures",
+    "delivery": "normal",
+    "emphasis": [
+     "never"
+    ],
+    "headline": false,
+    "pause_after_ms": 380
+   },
+   {
+    "text": "Their watch did.",
+    "shot": "stand",
+    "delivery": "normal",
+    "emphasis": [
+     "watch"
+    ],
+    "headline": false,
+    "pause_after_ms": 90
+   },
+   {
+    "text": "That's the beat behind this week's headline.",
+    "shot": "stand",
+    "delivery": "normal",
+    "emphasis": [
+     "beat"
+    ],
+    "headline": true,
+    "pause_after_ms": 90
+   },
+   {
+    "text": "The rest of the story, in 30 seconds, on news30.live.",
+    "shot": "end",
+    "delivery": "outro",
+    "emphasis": [],
+    "headline": false,
+    "pause_after_ms": 0
+   }
+  ],
+  "recovery": [],
+  "figures": [
+   {
+    "name": "Beats a day",
+    "value": "100,000"
+   },
+   {
+    "name": "Caught by a watch",
+    "value": "3 in 10"
+   }
+  ],
+  "headline_card": "Test headline, not a real story"
+ },
+ "sources": [],
+ "checks": []
+}

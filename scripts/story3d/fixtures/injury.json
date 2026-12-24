@@ -1,0 +1,191 @@
+{
+ "story": "test-injury",
+ "topic": "injury",
+ "target": "hamstring",
+ "trend": null,
+ "look": "football",
+ "pick": {},
+ "script": {
+  "title": "Test: injury",
+  "lines": [
+   {
+    "text": "Ninety seconds left.",
+    "shot": "sprint",
+    "delivery": "hook",
+    "emphasis": [],
+    "headline": false,
+    "pause_after_ms": 160
+   },
+   {
+    "text": "Score tied.",
+    "shot": "board",
+    "delivery": "normal",
+    "emphasis": [],
+    "headline": false,
+    "pause_after_ms": 90
+   },
+   {
+    "text": "And his leg has one bad step left.",
+    "shot": "sprint",
+    "delivery": "normal",
+    "emphasis": [
+     "betray"
+    ],
+    "headline": false,
+    "pause_after_ms": 90
+   },
+   {
+    "text": "He sprints.",
+    "shot": "sprint",
+    "delivery": "normal",
+    "emphasis": [],
+    "headline": false,
+    "pause_after_ms": 90
+   },
+   {
+    "text": "Full speed.",
+    "shot": "feet",
+    "delivery": "normal",
+    "emphasis": [],
+    "headline": false,
+    "pause_after_ms": 90
+   },
+   {
+    "text": "Let's slow time down.",
+    "shot": "slow",
+    "delivery": "slow",
+    "emphasis": [
+     "slow"
+    ],
+    "headline": false,
+    "pause_after_ms": 320
+   },
+   {
+    "text": "His shin snaps forward like a whip…",
+    "shot": "xray",
+    "delivery": "normal",
+    "emphasis": [
+     "catapult"
+    ],
+    "label": "Hamstring",
+    "headline": false,
+    "pause_after_ms": 90
+   },
+   {
+    "text": "and the muscles behind it hit the brakes.",
+    "shot": "xray",
+    "delivery": "normal",
+    "emphasis": [
+     "brakes"
+    ],
+    "label": "3 muscles",
+    "headline": false,
+    "pause_after_ms": 90
+   },
+   {
+    "text": "He's tired.",
+    "shot": "slow",
+    "delivery": "normal",
+    "emphasis": [],
+    "headline": false,
+    "pause_after_ms": 90
+   },
+   {
+    "text": "So are they.",
+    "shot": "slow",
+    "delivery": "build",
+    "emphasis": [],
+    "headline": false,
+    "pause_after_ms": 400
+   },
+   {
+    "text": "Pop.",
+    "shot": "injury",
+    "delivery": "punch",
+    "emphasis": [
+     "Pop"
+    ],
+    "headline": false,
+    "pause_after_ms": 600
+   },
+   {
+    "text": "It feels like a kick from behind.",
+    "shot": "pullup",
+    "delivery": "normal",
+    "emphasis": [
+     "shot"
+    ],
+    "headline": false,
+    "pause_after_ms": 90
+   },
+   {
+    "text": "Nobody's there.",
+    "shot": "hold",
+    "delivery": "whisper",
+    "emphasis": [],
+    "headline": false,
+    "pause_after_ms": 260
+   },
+   {
+    "text": "And the cruel part?",
+    "shot": "hold",
+    "delivery": "punch",
+    "emphasis": [
+     "cruel"
+    ],
+    "headline": false,
+    "pause_after_ms": 320
+   },
+   {
+    "text": "It often happens again.",
+    "shot": "recovery",
+    "delivery": "normal",
+    "emphasis": [
+     "again"
+    ],
+    "headline": false,
+    "pause_after_ms": 380
+   },
+   {
+    "text": "That's what happened this week.",
+    "shot": "hold",
+    "delivery": "normal",
+    "emphasis": [],
+    "headline": true,
+    "pause_after_ms": 90
+   },
+   {
+    "text": "The rest of the story, in 30 seconds, on news30.live.",
+    "shot": "end",
+    "delivery": "outro",
+    "emphasis": [],
+    "headline": false,
+    "pause_after_ms": 0
+   }
+  ],
+  "recovery": [
+   {
+    "name": "Mild strain",
+    "time": "2 to 3 weeks",
+    "weeks": 3
+   },
+   {
+    "name": "Severe tear",
+    "time": "4 to 6 months",
+    "weeks": 26
+   }
+  ],
+  "figures": [],
+  "headline_card": "Test headline, not a real story",
+  "scene": {
+   "clock": "1:30",
+   "score": [
+    21,
+    21
+   ],
+   "period": "4TH"
+  }
+ },
+ "sources": [],
+ "checks": []
+}

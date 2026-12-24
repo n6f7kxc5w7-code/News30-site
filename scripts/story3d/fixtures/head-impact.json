@@ -1,0 +1,178 @@
+{
+ "story": "test-head-impact",
+ "topic": "head-impact",
+ "target": "concussion",
+ "trend": null,
+ "look": "football",
+ "pick": {
+  "sport": "football"
+ },
+ "script": {
+  "title": "Test: head-impact",
+  "lines": [
+   {
+    "text": "Two minutes left.",
+    "shot": "sprint",
+    "delivery": "hook",
+    "emphasis": [],
+    "headline": false,
+    "pause_after_ms": 160
+   },
+   {
+    "text": "Score tied.",
+    "shot": "board",
+    "delivery": "normal",
+    "emphasis": [],
+    "headline": false,
+    "pause_after_ms": 90
+   },
+   {
+    "text": "He sees the gap.",
+    "shot": "sprint",
+    "delivery": "normal",
+    "emphasis": [
+     "gap"
+    ],
+    "headline": false,
+    "pause_after_ms": 90
+   },
+   {
+    "text": "He doesn't see the shoulder.",
+    "shot": "sprint",
+    "delivery": "normal",
+    "emphasis": [
+     "shoulder"
+    ],
+    "headline": false,
+    "pause_after_ms": 90
+   },
+   {
+    "text": "Freeze.",
+    "shot": "xray",
+    "delivery": "slow",
+    "emphasis": [
+     "Freeze"
+    ],
+    "label": "Brain",
+    "headline": false,
+    "pause_after_ms": 320
+   },
+   {
+    "text": "His head stops dead.",
+    "shot": "clash",
+    "delivery": "normal",
+    "emphasis": [],
+    "headline": false,
+    "pause_after_ms": 500
+   },
+   {
+    "text": "But what's inside it… keeps going.",
+    "shot": "xray",
+    "delivery": "build",
+    "emphasis": [
+     "keeps"
+    ],
+    "headline": false,
+    "pause_after_ms": 400
+   },
+   {
+    "text": "Dark.",
+    "shot": "jolt",
+    "delivery": "punch",
+    "emphasis": [
+     "Dark"
+    ],
+    "headline": false,
+    "pause_after_ms": 600
+   },
+   {
+    "text": "The lights smear and the crowd fades.",
+    "shot": "daze",
+    "delivery": "normal",
+    "emphasis": [
+     "smear"
+    ],
+    "headline": false,
+    "pause_after_ms": 90
+   },
+   {
+    "text": "Someone is saying his name.",
+    "shot": "daze",
+    "delivery": "normal",
+    "emphasis": [],
+    "headline": false,
+    "pause_after_ms": 90
+   },
+   {
+    "text": "And the scary part?",
+    "shot": "recovery",
+    "delivery": "punch",
+    "emphasis": [
+     "scary"
+    ],
+    "headline": false,
+    "pause_after_ms": 320
+   },
+   {
+    "text": "He never even blacked out.",
+    "shot": "recovery",
+    "delivery": "normal",
+    "emphasis": [
+     "never"
+    ],
+    "headline": false,
+    "pause_after_ms": 380
+   },
+   {
+    "text": "He really thinks he is fine.",
+    "shot": "down",
+    "delivery": "normal",
+    "emphasis": [
+     "fine"
+    ],
+    "headline": false,
+    "pause_after_ms": 90
+   },
+   {
+    "text": "That's the hit behind this week's headline.",
+    "shot": "down",
+    "delivery": "normal",
+    "emphasis": [],
+    "headline": true,
+    "pause_after_ms": 90
+   },
+   {
+    "text": "The rest of the story, in 30 seconds, on news30.live.",
+    "shot": "end",
+    "delivery": "outro",
+    "emphasis": [],
+    "headline": false,
+    "pause_after_ms": 0
+   }
+  ],
+  "recovery": [
+   {
+    "name": "Most adults",
+    "time": "up to 2 weeks",
+    "weeks": 2
+   },
+   {
+    "name": "Children",
+    "time": "up to 4 weeks",
+    "weeks": 4
+   }
+  ],
+  "figures": [],
+  "headline_card": "Test headline, not a real story",
+  "scene": {
+   "clock": "2:00",
+   "score": [
+    21,
+    21
+   ],
+   "period": "4TH"
+  }
+ },
+ "sources": [],
+ "checks": []
+}

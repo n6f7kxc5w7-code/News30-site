@@ -1,0 +1,185 @@
+{
+ "story": "test-contact",
+ "topic": "contact",
+ "target": "concussion",
+ "trend": null,
+ "look": "football",
+ "pick": {},
+ "script": {
+  "title": "Test: contact",
+  "lines": [
+   {
+    "text": "He lowers his chin two inches.",
+    "shot": "sprint",
+    "delivery": "hook",
+    "emphasis": [
+     "chin"
+    ],
+    "headline": false,
+    "pause_after_ms": 160
+   },
+   {
+    "text": "Ten seconds left, and it's tied.",
+    "shot": "board",
+    "delivery": "normal",
+    "emphasis": [
+     "tied"
+    ],
+    "headline": false,
+    "pause_after_ms": 90
+   },
+   {
+    "text": "His own skull is about to betray him.",
+    "shot": "sprint",
+    "delivery": "normal",
+    "emphasis": [
+     "betray"
+    ],
+    "headline": false,
+    "pause_after_ms": 90
+   },
+   {
+    "text": "He finds the gap.",
+    "shot": "sprint",
+    "delivery": "normal",
+    "emphasis": [],
+    "headline": false,
+    "pause_after_ms": 90
+   },
+   {
+    "text": "Somebody closes it.",
+    "shot": "sprint",
+    "delivery": "normal",
+    "emphasis": [
+     "closes"
+    ],
+    "headline": false,
+    "pause_after_ms": 90
+   },
+   {
+    "text": "Freeze right here.",
+    "shot": "xray",
+    "delivery": "slow",
+    "emphasis": [
+     "Freeze"
+    ],
+    "label": "Brain",
+    "headline": false,
+    "pause_after_ms": 320
+   },
+   {
+    "text": "The hit stops his head.",
+    "shot": "clash",
+    "delivery": "build",
+    "emphasis": [
+     "stops"
+    ],
+    "headline": false,
+    "pause_after_ms": 500
+   },
+   {
+    "text": "His brain keeps going…",
+    "shot": "xray",
+    "delivery": "build",
+    "emphasis": [
+     "going"
+    ],
+    "label": "Still moving",
+    "headline": false,
+    "pause_after_ms": 400
+   },
+   {
+    "text": "Impact.",
+    "shot": "injury",
+    "delivery": "punch",
+    "emphasis": [
+     "Impact"
+    ],
+    "headline": false,
+    "pause_after_ms": 600
+   },
+   {
+    "text": "The stadium turns to fog.",
+    "shot": "down",
+    "delivery": "normal",
+    "emphasis": [
+     "fog"
+    ],
+    "headline": false,
+    "pause_after_ms": 90
+   },
+   {
+    "text": "He's still awake.",
+    "shot": "down",
+    "delivery": "whisper",
+    "emphasis": [
+     "awake"
+    ],
+    "headline": false,
+    "pause_after_ms": 260
+   },
+   {
+    "text": "And here's the scary part.",
+    "shot": "recovery",
+    "delivery": "punch",
+    "emphasis": [
+     "scary"
+    ],
+    "headline": false,
+    "pause_after_ms": 320
+   },
+   {
+    "text": "Most of these never knock you out.",
+    "shot": "recovery",
+    "delivery": "normal",
+    "emphasis": [
+     "never"
+    ],
+    "headline": false,
+    "pause_after_ms": 380
+   },
+   {
+    "text": "Two inches, and you're this week's headline.",
+    "shot": "down",
+    "delivery": "normal",
+    "emphasis": [
+     "headline"
+    ],
+    "headline": true,
+    "pause_after_ms": 90
+   },
+   {
+    "text": "The rest of the story, in 30 seconds, on news30.live.",
+    "shot": "end",
+    "delivery": "outro",
+    "emphasis": [],
+    "headline": false,
+    "pause_after_ms": 0
+   }
+  ],
+  "recovery": [
+   {
+    "name": "Most cases",
+    "time": "7 to 10 days",
+    "weeks": 1.5
+   },
+   {
+    "name": "Slower",
+    "time": "weeks to a month",
+    "weeks": 4.3
+   }
+  ],
+  "figures": [],
+  "headline_card": "Test headline, not a real story",
+  "scene": {
+   "clock": "0:10",
+   "score": [
+    24,
+    24
+   ],
+   "period": "4TH"
+  }
+ },
+ "sources": [],
+ "checks": []
+}

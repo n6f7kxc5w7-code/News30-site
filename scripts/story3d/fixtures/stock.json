@@ -1,0 +1,161 @@
+{
+ "story": "test-stock",
+ "topic": "stock",
+ "target": null,
+ "trend": -1,
+ "look": "office",
+ "pick": {},
+ "script": {
+  "title": "Test: stock",
+  "lines": [
+   {
+    "text": "The coffee is still hot when it starts.",
+    "shot": "walk",
+    "delivery": "hook",
+    "emphasis": [
+     "coffee"
+    ],
+    "headline": false,
+    "pause_after_ms": 160
+   },
+   {
+    "text": "One number blinks red.",
+    "shot": "screen",
+    "delivery": "normal",
+    "emphasis": [
+     "red"
+    ],
+    "headline": false,
+    "pause_after_ms": 90
+   },
+   {
+    "text": "Nobody looks up yet.",
+    "shot": "walk",
+    "delivery": "normal",
+    "emphasis": [],
+    "headline": false,
+    "pause_after_ms": 90
+   },
+   {
+    "text": "Then every screen turns.",
+    "shot": "screen",
+    "delivery": "normal",
+    "emphasis": [
+     "every"
+    ],
+    "headline": false,
+    "pause_after_ms": 90
+   },
+   {
+    "text": "Watch it slow, right here.",
+    "shot": "screen",
+    "delivery": "slow",
+    "emphasis": [
+     "slow"
+    ],
+    "headline": false,
+    "pause_after_ms": 320
+   },
+   {
+    "text": "The line stops climbing.",
+    "shot": "screen",
+    "delivery": "normal",
+    "emphasis": [],
+    "headline": false,
+    "pause_after_ms": 90
+   },
+   {
+    "text": "It leans over the edge…",
+    "shot": "screen",
+    "delivery": "build",
+    "emphasis": [
+     "edge"
+    ],
+    "headline": false,
+    "pause_after_ms": 400
+   },
+   {
+    "text": "Gone.",
+    "shot": "shock",
+    "delivery": "punch",
+    "emphasis": [
+     "Gone"
+    ],
+    "headline": false,
+    "pause_after_ms": 600
+   },
+   {
+    "text": "The room goes quiet.",
+    "shot": "slump",
+    "delivery": "normal",
+    "emphasis": [
+     "quiet"
+    ],
+    "headline": false,
+    "pause_after_ms": 90
+   },
+   {
+    "text": "And the strange part?",
+    "shot": "figures",
+    "delivery": "punch",
+    "emphasis": [
+     "strange"
+    ],
+    "headline": false,
+    "pause_after_ms": 320
+   },
+   {
+    "text": "The company sold more than ever.",
+    "shot": "figures",
+    "delivery": "normal",
+    "emphasis": [
+     "more"
+    ],
+    "headline": false,
+    "pause_after_ms": 380
+   },
+   {
+    "text": "It just promised a little less.",
+    "shot": "slump",
+    "delivery": "normal",
+    "emphasis": [
+     "less"
+    ],
+    "headline": false,
+    "pause_after_ms": 90
+   },
+   {
+    "text": "That's the drop in this week's headline.",
+    "shot": "slump",
+    "delivery": "normal",
+    "emphasis": [
+     "drop"
+    ],
+    "headline": true,
+    "pause_after_ms": 90
+   },
+   {
+    "text": "The rest of the story, in 30 seconds, on news30.live.",
+    "shot": "end",
+    "delivery": "outro",
+    "emphasis": [],
+    "headline": false,
+    "pause_after_ms": 0
+   }
+  ],
+  "recovery": [],
+  "figures": [
+   {
+    "name": "One-day move",
+    "value": "-12%"
+   },
+   {
+    "name": "Sales growth",
+    "value": "+9%"
+   }
+  ],
+  "headline_card": "Test headline, not a real story"
+ },
+ "sources": [],
+ "checks": []
+}

@@ -1,0 +1,180 @@
+{
+ "story": "test-body-stress",
+ "topic": "body-stress",
+ "target": null,
+ "trend": null,
+ "look": "basketball",
+ "pick": {
+  "organ": "heart",
+  "sport": "basketball"
+ },
+ "script": {
+  "title": "Test: body-stress",
+  "lines": [
+   {
+    "text": "Overtime, again.",
+    "shot": "sprint",
+    "delivery": "hook",
+    "emphasis": [
+     "again"
+    ],
+    "headline": false,
+    "pause_after_ms": 160
+   },
+   {
+    "text": "Two minutes left, score tied.",
+    "shot": "board",
+    "delivery": "normal",
+    "emphasis": [
+     "tied"
+    ],
+    "headline": false,
+    "pause_after_ms": 90
+   },
+   {
+    "text": "His legs quit ten minutes ago.",
+    "shot": "sprint",
+    "delivery": "normal",
+    "emphasis": [
+     "quit"
+    ],
+    "headline": false,
+    "pause_after_ms": 90
+   },
+   {
+    "text": "He keeps running anyway.",
+    "shot": "feet",
+    "delivery": "normal",
+    "emphasis": [
+     "anyway"
+    ],
+    "headline": false,
+    "pause_after_ms": 90
+   },
+   {
+    "text": "Let's slow it down.",
+    "shot": "slow",
+    "delivery": "slow",
+    "emphasis": [
+     "slow"
+    ],
+    "headline": false,
+    "pause_after_ms": 320
+   },
+   {
+    "text": "Every beat is a punch from the inside.",
+    "shot": "engine",
+    "delivery": "normal",
+    "emphasis": [
+     "punch"
+    ],
+    "label": "Heart",
+    "headline": false,
+    "pause_after_ms": 90
+   },
+   {
+    "text": "Faster, then faster than that.",
+    "shot": "engine",
+    "delivery": "build",
+    "emphasis": [
+     "faster"
+    ],
+    "headline": false,
+    "pause_after_ms": 400
+   },
+   {
+    "text": "Redline.",
+    "shot": "trouble",
+    "delivery": "punch",
+    "emphasis": [
+     "Redline"
+    ],
+    "headline": false,
+    "pause_after_ms": 600
+   },
+   {
+    "text": "The gym goes quiet in his ears.",
+    "shot": "spent",
+    "delivery": "normal",
+    "emphasis": [
+     "quiet"
+    ],
+    "headline": false,
+    "pause_after_ms": 90
+   },
+   {
+    "text": "He can taste metal.",
+    "shot": "spent",
+    "delivery": "normal",
+    "emphasis": [
+     "metal"
+    ],
+    "headline": false,
+    "pause_after_ms": 90
+   },
+   {
+    "text": "And the crazy part?",
+    "shot": "figures",
+    "delivery": "punch",
+    "emphasis": [
+     "crazy"
+    ],
+    "headline": false,
+    "pause_after_ms": 320
+   },
+   {
+    "text": "He'll do it all again tomorrow.",
+    "shot": "figures",
+    "delivery": "normal",
+    "emphasis": [
+     "tomorrow"
+    ],
+    "headline": false,
+    "pause_after_ms": 380
+   },
+   {
+    "text": "That's the engine behind this week's headline.",
+    "shot": "spent",
+    "delivery": "normal",
+    "emphasis": [],
+    "headline": true,
+    "pause_after_ms": 90
+   },
+   {
+    "text": "The rest of the story, in 30 seconds, on news30.live.",
+    "shot": "end",
+    "delivery": "outro",
+    "emphasis": [],
+    "headline": false,
+    "pause_after_ms": 0
+   }
+  ],
+  "recovery": [],
+  "figures": [
+   {
+    "name": "At rest",
+    "value": "60 a minute"
+   },
+   {
+    "name": "In overtime",
+    "value": "190"
+   }
+  ],
+  "headline_card": "Test headline, not a real story",
+  "scene": {
+   "clock": "2:00",
+   "score": [
+    21,
+    21
+   ],
+   "period": "OT"
+  },
+  "meter": {
+   "name": "Heart rate",
+   "value": 190,
+   "unit": "bpm"
+  }
+ },
+ "sources": [],
+ "checks": []
+}

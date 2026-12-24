@@ -1,0 +1,186 @@
+{
+ "story": "test-transfer-money",
+ "topic": "transfer-money",
+ "target": null,
+ "trend": null,
+ "look": "soccer",
+ "pick": {
+  "sport": "soccer"
+ },
+ "script": {
+  "title": "Test: transfer-money",
+  "lines": [
+   {
+    "text": "Somebody just bought a person.",
+    "shot": "stand",
+    "delivery": "hook",
+    "emphasis": [
+     "person"
+    ],
+    "headline": false,
+    "pause_after_ms": 160
+   },
+   {
+    "text": "Well, his next few seasons.",
+    "shot": "fans",
+    "delivery": "normal",
+    "emphasis": [
+     "seasons"
+    ],
+    "headline": false,
+    "pause_after_ms": 90
+   },
+   {
+    "text": "Picture the money, right here on the grass.",
+    "shot": "stand",
+    "delivery": "normal",
+    "emphasis": [
+     "right"
+    ],
+    "headline": false,
+    "pause_after_ms": 90
+   },
+   {
+    "text": "It starts with one stack.",
+    "shot": "cash",
+    "delivery": "normal",
+    "emphasis": [
+     "one"
+    ],
+    "headline": false,
+    "pause_after_ms": 420
+   },
+   {
+    "text": "Then it doesn't stop.",
+    "shot": "cash",
+    "delivery": "normal",
+    "emphasis": [
+     "stop"
+    ],
+    "headline": false,
+    "pause_after_ms": 420
+   },
+   {
+    "text": "Freeze.",
+    "shot": "rain",
+    "delivery": "slow",
+    "emphasis": [
+     "Freeze"
+    ],
+    "headline": false,
+    "pause_after_ms": 320
+   },
+   {
+    "text": "It's taller than he is now.",
+    "shot": "cash",
+    "delivery": "normal",
+    "emphasis": [
+     "taller"
+    ],
+    "headline": false,
+    "pause_after_ms": 420
+   },
+   {
+    "text": "And still, more keeps coming…",
+    "shot": "cash",
+    "delivery": "build",
+    "emphasis": [
+     "more"
+    ],
+    "headline": false,
+    "pause_after_ms": 400
+   },
+   {
+    "text": "Houses.",
+    "shot": "versus",
+    "delivery": "punch",
+    "emphasis": [
+     "Houses"
+    ],
+    "headline": false,
+    "pause_after_ms": 900
+   },
+   {
+    "text": "A whole town of them.",
+    "shot": "versus",
+    "delivery": "normal",
+    "emphasis": [
+     "town"
+    ],
+    "headline": false,
+    "pause_after_ms": 700
+   },
+   {
+    "text": "For one pair of legs.",
+    "shot": "shock",
+    "delivery": "normal",
+    "emphasis": [
+     "legs"
+    ],
+    "headline": false,
+    "pause_after_ms": 90
+   },
+   {
+    "text": "And the wild part?",
+    "shot": "figures",
+    "delivery": "punch",
+    "emphasis": [
+     "wild"
+    ],
+    "headline": false,
+    "pause_after_ms": 320
+   },
+   {
+    "text": "He earns a year of your pay before Friday.",
+    "shot": "figures",
+    "delivery": "normal",
+    "emphasis": [
+     "Friday"
+    ],
+    "headline": false,
+    "pause_after_ms": 380
+   },
+   {
+    "text": "That's the price behind this week's headline.",
+    "shot": "stand",
+    "delivery": "normal",
+    "emphasis": [],
+    "headline": true,
+    "pause_after_ms": 90
+   },
+   {
+    "text": "The rest of the story, in 30 seconds, on news30.live.",
+    "shot": "end",
+    "delivery": "outro",
+    "emphasis": [],
+    "headline": false,
+    "pause_after_ms": 0
+   }
+  ],
+  "recovery": [],
+  "figures": [
+   {
+    "name": "Per year",
+    "value": "$20M"
+   },
+   {
+    "name": "Per day",
+    "value": "$55,000"
+   }
+  ],
+  "headline_card": "Test headline, not a real story",
+  "amount": {
+   "unit": "money",
+   "value": 120000000,
+   "say": "$120 million"
+  },
+  "versus": {
+   "thing": "house",
+   "price": 420000,
+   "each": "$420,000",
+   "say": "286 average U.S. homes"
+  }
+ },
+ "sources": [],
+ "checks": []
+}

@@ -1,0 +1,164 @@
+{
+ "story": "test-crowd",
+ "topic": "crowd",
+ "target": null,
+ "trend": null,
+ "look": "office",
+ "pick": {},
+ "script": {
+  "title": "Test: crowd",
+  "lines": [
+   {
+    "text": "You're holding one dollar.",
+    "shot": "stand",
+    "delivery": "hook",
+    "emphasis": [
+     "one"
+    ],
+    "headline": false,
+    "pause_after_ms": 160
+   },
+   {
+    "text": "Look behind you.",
+    "shot": "stand",
+    "delivery": "normal",
+    "emphasis": [
+     "behind"
+    ],
+    "headline": false,
+    "pause_after_ms": 90
+   },
+   {
+    "text": "Something is starting to stack up.",
+    "shot": "stand",
+    "delivery": "normal",
+    "emphasis": [
+     "stack"
+    ],
+    "headline": false,
+    "pause_after_ms": 90
+   },
+   {
+    "text": "Hold still.",
+    "shot": "stand",
+    "delivery": "slow",
+    "emphasis": [
+     "still"
+    ],
+    "headline": false,
+    "pause_after_ms": 320
+   },
+   {
+    "text": "It passes your knees.",
+    "shot": "many",
+    "delivery": "normal",
+    "emphasis": [],
+    "headline": false,
+    "pause_after_ms": 420
+   },
+   {
+    "text": "Then your shoulders.",
+    "shot": "many",
+    "delivery": "normal",
+    "emphasis": [],
+    "headline": false,
+    "pause_after_ms": 420
+   },
+   {
+    "text": "It isn't slowing down…",
+    "shot": "many",
+    "delivery": "build",
+    "emphasis": [],
+    "headline": false,
+    "pause_after_ms": 400
+   },
+   {
+    "text": "Everyone.",
+    "shot": "above",
+    "delivery": "punch",
+    "emphasis": [
+     "Everyone"
+    ],
+    "headline": false,
+    "pause_after_ms": 900
+   },
+   {
+    "text": "You look down and cannot find yourself anymore.",
+    "shot": "shock",
+    "delivery": "normal",
+    "emphasis": [
+     "yourself"
+    ],
+    "headline": false,
+    "pause_after_ms": 90
+   },
+   {
+    "text": "And the crazy part?",
+    "shot": "figures",
+    "delivery": "punch",
+    "emphasis": [
+     "crazy"
+    ],
+    "headline": false,
+    "pause_after_ms": 320
+   },
+   {
+    "text": "It took a single day.",
+    "shot": "figures",
+    "delivery": "normal",
+    "emphasis": [
+     "day"
+    ],
+    "headline": false,
+    "pause_after_ms": 380
+   },
+   {
+    "text": "Most of it came from people sitting on their couch.",
+    "shot": "among",
+    "delivery": "normal",
+    "emphasis": [
+     "couch"
+    ],
+    "headline": false,
+    "pause_after_ms": 90
+   },
+   {
+    "text": "That's the pile behind this week's headline.",
+    "shot": "stand",
+    "delivery": "normal",
+    "emphasis": [
+     "pile"
+    ],
+    "headline": true,
+    "pause_after_ms": 90
+   },
+   {
+    "text": "The rest of the story, in 30 seconds, on news30.live.",
+    "shot": "end",
+    "delivery": "outro",
+    "emphasis": [],
+    "headline": false,
+    "pause_after_ms": 0
+   }
+  ],
+  "recovery": [],
+  "figures": [
+   {
+    "name": "Per person",
+    "value": "$32"
+   },
+   {
+    "name": "Per minute",
+    "value": "$7.5M"
+   }
+  ],
+  "headline_card": "Test headline, not a real story",
+  "amount": {
+   "unit": "money",
+   "value": 10800000000,
+   "say": "$10.8 billion"
+  }
+ },
+ "sources": [],
+ "checks": []
+}

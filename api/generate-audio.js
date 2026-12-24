@@ -471,7 +471,8 @@ async function callScriptModel(prompt, deepseekKey) {
       const { text, model } = await geminiGenerate({
         contents: [{ role: "user", text: prompt }],
         json: true,
-        maxTokens: 8192,   // newer Flash models "think" first; that counts here
+        what: "news script",
+        maxTokens: 2500,   // script, quiz and picture queries are about 900
         timeoutMs: 22000,
         totalMs: 34000,    // leave the rest of Vercel's 60s for narration
       });

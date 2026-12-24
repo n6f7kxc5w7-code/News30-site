@@ -129,7 +129,8 @@ export default async function handler(req, res) {
         system: system ? String(system).slice(0, 6000) : undefined,
         contents: turns,
         search: useWebSearch !== false,
-        maxTokens: 4096,
+        what: "ask-ai",
+        maxTokens: 1500,
         timeoutMs: 25000,
         totalMs: 50000,
       });
