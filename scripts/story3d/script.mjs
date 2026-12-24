@@ -355,6 +355,23 @@ function logChanges(history) {
 }
 
 /** The whole chain. Throws if no version passes every check. */
+/** Texts that are only on the screen: the checker's own correction is taken
+ *  over as it is, without a new script. The next check reads it again.
+ *  → [script, what is left to repair] */
+function repairScreen(c, script, fails) {
+  const s = { ...script, lines: script.lines.map((l) => ({ ...l })) }, left = [];
+  for (const f of fails) {
+    const kind = (String(f.line).match(/^(Title|Headline card|Meter on screen|Label on screen, next to)/) || [])[1], fix = String(f.fix || "").replace(/^(Title|Headline card|Label[^:]*): */i, "").replace(/^"|"$|\.$/g, "").trim();
+    if (kind === "Title" && fix.length >= 10 && fix.length <= 90) s.title = fix;
+    else if (kind === "Headline card" && (fix.length >= 10 ? fix.length <= 90 : c.story.headline.length <= 90)) s.headline_card = fix.length >= 10 ? fix : c.story.headline;
+    else if (kind === "Meter on screen") delete s.meter;
+    else if (kind === "Label on screen, next to") { const l = s.lines.find((l) => l.label && String(f.line).includes('"' + l.text + '": ' + l.label)); if (!l) { left.push(f); continue; } if (fix && fix.length <= 26) l.label = fix; else delete l.label; }
+    else { left.push(f); continue; }
+    log("  on screen, corrected:", String(f.line).slice(0, 90), "→", kind === "Meter on screen" ? "no meter" : fix || "(standard text)");
+  }
+  return left.length < fails.length && !problems(settle(s), c.topic, c.trend, EXAMPLES).length ? [settle(s), left] : [script, fails];
+}
+
 export async function makeScript(c) {
   const { trend } = c, { notes, sources } = await research(c); if (c.target) await settleContact(c, notes); const topic = c.topic, best = await bestOf(c, sources, notes), { scores } = best; let script = best.script, feedback = []; const history = [], refused = new Map();
   const done = (s, checks) => ({ script: settle(s), checks, sources, history, scores, changes: logChanges(history) });
@@ -379,6 +396,7 @@ export async function makeScript(c) {
     if (feedback.length) { script = await write(c, sources, notes, { previous: script, feedback }); const bad = problems(script, topic, trend, EXAMPLES); if (bad.length) { log("round " + round + ": rules not met:", bad.join(" ")); feedback = [...feedback.filter((f) => /not supported|swipe test/.test(f)), ...bad]; continue; } }
     let checks = await check(script, round, "round " + round);
     let fails = checks.filter((c) => c.verdict === "unsupported"); if (!fails.length) { if (await swipe()) return done(script, checks); continue; }
+    let left; [script, left] = repairScreen(c, script, fails); if (!left.length) { feedback = []; continue; } fails = left;
     // Let the checker's own rewrites and removals stand if the result
     // still meets the rules and passes a fresh check.
     const n = script.lines.length - 1; const fixed = settle({ ...script, lines: script.lines.map((l, i) => { const f = fails.find((c) => c.i === i); return f ? { ...l, text: f.fix } : { ...l }; }).filter((l) => l.text) });

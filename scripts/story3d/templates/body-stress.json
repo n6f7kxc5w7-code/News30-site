@@ -104,7 +104,7 @@
   "shape": "\"scene\": {\"clock\": \"2:00\", \"score\": [21, 21], \"period\": \"OT\"}, \"meter\": {\"name\": \"Heart rate\", \"value\": 190, \"unit\": \"bpm\"}, \"figures\": [{\"name\": \"Beats in one game\", \"value\": \"20,000\"}],",
   "rules": [
    "scene: fits the sport. American football: \"1:30\", \"4TH\". Soccer: \"89:30\", \"\". Basketball: \"0:45\", \"4TH\". Baseball: \"9\" as clock, \"INN\". Other sports: a clock and \"\".",
-   "meter: the ONE number that climbs while the body runs see-through (heart rate, body temperature, breaths a minute, miles), from the sources, in units Americans use. name at most 18 characters. If the sources give none, leave it out."
+   "meter: the ONE number that climbs while the body runs see-through (heart rate, body temperature, breaths a minute, miles), from the sources, in units Americans use. name at most 18 characters. It must be a number a source states exactly like that: no \"about\", \"just under\", range or average with a spread. If the sources give none, leave the meter out."
   ],
   "angles": [
    "Open on time running out.",
