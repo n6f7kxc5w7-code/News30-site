@@ -50,7 +50,9 @@ async function pick() {
   if (!geminiConfigured()) throw new Error("GEMINI_API_KEY is not set; scripts can't be written without it");
   if (!data.length) await nothing("no unused stories from the last " + DAYS + " days");
   const { data: done, error: e2 } = await db.from("published_stories").select("headline").gte("showcased_at", new Date(Date.now() - 14 * 864e5).toISOString()).order("showcased_at", { ascending: false }).limit(40); if (e2) throw new Error("could not read the stories already used: " + e2.message);
-  const all = await choose(data, done.map((d) => d.headline)), fits = all.filter((c) => !ONLY || c.topic === ONLY); log(data.length, "stories,", all.length, "fit a 3D template" + (ONLY ? ", " + fits.length + " of them " + ONLY : "") + ":"); for (const c of all) log("  ", c.score + "/10", c.topic, "|", c.story.headline, "|", c.reason);
+  const all = await choose(data, STORY_ID ? [] : done.map((d) => d.headline));
+  // Asked for by name: then our own text check is enough.
+  if (STORY_ID && !all.length && targetOf(data[0])) all.push({ story: data[0], topic: "injury", score: 0, reason: "asked for", target: targetOf(data[0]), trend: null, sport: lookOf(data[0]) }); const fits = all.filter((c) => !ONLY || c.topic === ONLY); log(data.length, "stories,", all.length, "fit a 3D template" + (ONLY ? ", " + fits.length + " of them " + ONLY : "") + ":"); for (const c of all) log("  ", c.score + "/10", c.topic, "|", c.story.headline, "|", c.reason);
   if (!fits.length) await nothing("no story fits the 3D templates");
   // Best first. A story whose facts can't be confirmed gives way to the next.
   for (const c of fits.slice(0, 5)) {

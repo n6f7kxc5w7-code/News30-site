@@ -33,6 +33,10 @@ const usd = () => { const c = geminiCost(); return c.tokensUsd + c.searchUsd; };
 const MODELS = [process.env.GEMINI_MODEL || "gemini-flash-latest"];
 export const alreadySpent = (c) => { spent.calls += c.calls; spent.in += c.in; spent.out += c.out; spent.searches += c.searches; for (const m of c.models) spent.models.add(m); };
 export async function ask(o) {
+  // Now and then the model breaks its own JSON; then we simply ask again.
+  for (let i = 1; ; i++) { const r = await askOnce(o); if (!o.json) return r; try { parse(r.text); return r; } catch (e) { if (i >= 4) throw new Error("the model returned broken JSON " + i + " times: " + e.message); log("broken JSON from the model, asking again"); } }
+}
+async function askOnce(o) {
   if (usd() + worst(o) > MAX_USD) throw new Error("stopped before passing the Gemini limit of $" + MAX_USD + " per video (spent $" + usd().toFixed(2) + ")");
   let r; for (let i = 0; ; i++) try { r = await geminiGenerate({ maxTokens: 16384, timeoutMs: 120000, totalMs: 240000, models: MODELS, ...o }); break; } catch (e) { if (i >= 4 || !/^(timeout|empty|network|429-(?!credits)|5\d\d)/.test(e.reason || "network")) throw e; log("gemini is busy (" + (e.reason || e.message) + "), waiting"); await new Promise((q) => setTimeout(q, 15000 * (i + 1))); }
   const u = r.usage || {};
