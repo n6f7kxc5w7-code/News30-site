@@ -19,7 +19,7 @@ import { ask, parse, geminiCost, alreadySpent, canRetry, useRetry, giveUp } from
 import { SHOTS, templateOf } from "./library.mjs";
 
 const exec = promisify(execFile), log = (...a) => console.log("[story3d]", ...a), [mode, prep, dir] = process.argv.slice(2);
-const file = path.join(prep, "timeline.json"), tl = JSON.parse(await fs.readFile(file, "utf8")), costs = path.join(prep, "cost.json"), cost = JSON.parse(await fs.readFile(costs, "utf8")); alreadySpent(cost.gemini);
+const file = path.join(prep, "timeline.json"), tl = JSON.parse(await fs.readFile(file, "utf8")), costs = path.join(prep, "cost.json"), cost = JSON.parse(await fs.readFile(costs, "utf8")); alreadySpent(cost.gemini, !!process.env.FRAMES_FROM);
 
 process.on("uncaughtException", async (e) => { if (e.waiting) { await giveUp(); console.error("::error::3D story: Gemini did not look at the pictures in time" + (mode === "final" ? ". The video is ready: run again with frames_from = " + (process.env.GITHUB_RUN_ID || "this run") : "")); } else console.error(e); process.exit(1); });
 const LOOK = `You check frames of a stylised 3D animation before it is published. This is what is NORMAL and never a fault: a smooth grey mannequin without a face, with chunky striped brown hair and a plain teal and cream outfit; a low-poly crowd; glass-like see-through bodies with red muscles, bones or organs; a dark room with an amber grid; motion blur; strong close-ups that crop the body; sparks, grass and water drops in the air.

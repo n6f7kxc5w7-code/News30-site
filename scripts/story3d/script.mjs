@@ -30,11 +30,14 @@ const log = (...a) => console.log("[story3d]", ...a);
 const SEARCH_USD = 0.014;                          // one search, after 5,000 free ones a month
 const spent = { calls: 0, in: 0, out: 0, searches: 0, retries: 0, usd: 0, models: new Set() };
 export const geminiCost = () => { const { usd, ...s } = spent; return { ...s, models: [...s.models], tokensUsd: usd, searchUsd: s.searches * SEARCH_USD }; };
-export const alreadySpent = (c) => { spent.calls += c.calls; spent.in += c.in; spent.out += c.out; spent.searches += c.searches; spent.retries += c.retries || 0; spent.usd += c.tokensUsd || 0; for (const m of c.models) spent.models.add(m); };
+/** What this video cost so far. paid: a person started a finished video again
+ *  (frames_from), so its old cost no longer counts for MAX_USD. */
+export const alreadySpent = (c, paid = false) => { if (paid) before = c.tokensUsd || 0; spent.calls += c.calls; spent.in += c.in; spent.out += c.out; spent.searches += c.searches; spent.retries += c.retries || 0; spent.usd += c.tokensUsd || 0; for (const m of c.models) spent.models.add(m); };
 const count = (c, note) => { if (!c) return; spent.calls++; spent.in += c.in; spent.out += c.out; spent.searches += c.searches; spent.usd += c.usd; spent.models.add(c.model); log("$" + c.usd.toFixed(4), note, "(" + c.model + ": " + c.in + " in, " + (c.out - c.thinking) + " out, " + c.thinking + " thinking)"); };
 // Never more than this for one video. The limit for the whole day, everything
 // together, is in api/_gemini-budget.js.
 export const MAX_USD = 0.3;
+let before = 0;                                   // spent by an earlier run; see alreadySpent
 // Each step: the most it may write, "thinking" included. Only the final
 // script thinks; everywhere else that was most of the bill. lite: judging, not
 // writing, so the cheaper Flash-Lite may do it. Not the fact-check: Flash-Lite
@@ -82,7 +85,7 @@ async function question(what, o, step, model, { until = stopAt, extra = false } 
     if (job && job.why) { why = job.why; count(job.cost, tag + ", failed earlier"); }
     else {
       if (!job) {
-        const most = mostOf(q, model); if (spent.usd + most > MAX_USD) throw new Error("stopped before passing the Gemini limit of $" + MAX_USD + " per video (spent $" + spent.usd.toFixed(2) + ")");
+        const most = mostOf(q, model); if (spent.usd - before + most > MAX_USD) throw new Error("stopped before passing the Gemini limit of $" + MAX_USD + " per video (spent $" + (spent.usd - before).toFixed(2) + ")");
         try { job = await send(q, model, what); } catch (e) { if (!(o.search && e.reason === "400" && /search|tool|ground/i.test(e.message))) throw e; why = "no-search"; log("the Batch API refused Google Search:", e.message); }
         if (job) { await saved.put({ [slot]: job }); log("sent to Gemini:", tag); }
       }
