@@ -22,7 +22,7 @@ Rate each picture:
 - "fine": nothing wrong, but not special.
 - "empty": no clear subject: mostly sky, floor or blank wall, or the thing it should show is missing or tiny.
 - "broken": a visible fault. Arms straight out to the sides (T-pose), a limb bent or stretched impossibly, feet floating well above or sunk in the ground while standing, body parts or clothes through each other in an obvious way, the camera inside an object, pink or black missing surfaces, or text that is cut off or unreadable.
-Be strict about real faults and do not invent any; a runner in mid-stride has both feet in the air.
+${mode === "shots" ? "These are raw test frames: labels, captions, numbers, bars and logos are drawn on later. Their absence is NEVER a fault; judge only the 3D picture.\n" : ""}Be strict about real faults and do not invent any; a runner in mid-stride has both feet in the air.
 Reply as JSON: {"pictures": [{"n": 1, "rating": "...", "why": "short"}]}`;
 async function rate(pics) {
   const out = []; for (let i = 0; i < pics.length; i += 9) {
@@ -33,7 +33,10 @@ async function rate(pics) {
   return out;
 }
 const save = async () => { cost.gemini = geminiCost(); await fs.writeFile(costs, JSON.stringify(cost, null, 1)); }, bad = (r) => ["broken", "empty"].includes(r.rating);
-const about = (s) => s.kind + ": " + (SHOTS[s.kind].use[tl.topic] || "").split(".")[0] + '. Said here: "' + tl.lines[s.line].text + '"';
+// Only what the 3D picture itself shows: the descriptions also tell the
+// writer about texts, and those are drawn on after the render.
+const picture = (s) => (SHOTS[s.kind].use[tl.topic] || "").split(".")[0].replace(/,? (its|with its) name[^,.]*|,? with (2 or 3 key figures|its size written on it)( ON SCREEN)?|while the (recovery-time bars fill up|number counts up) ON SCREEN|ON SCREEN/gi, "").trim();
+const about = (s) => s.kind + ": " + picture(s) + '. Said here: "' + tl.lines[s.line].text + '"';
 
 if (mode === "shots") {
   const swap = { injury: "hold", contact: "down", stock: "screen", scale: "stand", crowd: "stand", body: "stand" }[tl.topic]; let todo = tl.shots.map((s, i) => i).filter((i) => SHOTS[tl.shots[i].kind].d3); const tries = {}, notes = [], was = {};
