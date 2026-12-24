@@ -7,7 +7,7 @@
 //   const job = await submit(o, model, step)   plain data, to be kept
 //   const got = await collect(job)             null while Google is working
 //   await book(job, got)                       puts the real cost in the books
-import { requestBody, mostUsd, textOf } from "./_gemini.js";
+import { requestBody, mostUsd, textOf, levelFor } from "./_gemini.js";
 import { reserve, settle, usdOf, tokensOf } from "./_gemini-budget.js";
 
 const API = "https://generativelanguage.googleapis.com/v1beta/";
@@ -26,7 +26,7 @@ async function google(path, body) {
 
 /** Sends one question. Throws at the day's limit, before anything is sent. */
 export async function submit(o, model, what) {
-  const ticket = await reserve(mostUsd(o, model, true), o.search); let q = o, used = model;
+  const ticket = await reserve(mostUsd(o, model, true), o.search); let q = { ...o, thinking: levelFor(model, o.thinking) }, used = model;
   const send = () => google("models/" + used + ":batchGenerateContent", { batch: { displayName: "news30 " + what, inputConfig: { requests: { requests: [{ request: { model: "models/" + used, ...requestBody(q) }, metadata: { key: "1" } }] } } } });
   try {
     for (;;) try { const r = await send(); if (!r.name) throw fail("Gemini batch: no job name in the answer", "empty"); return { name: r.name, model: used, what, ticket, at: Date.now() }; }

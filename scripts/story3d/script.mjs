@@ -102,7 +102,7 @@ async function question(what, o, step, model, { until = stopAt, extra = false } 
     if (why === "thinking" && !low) { low = true; continue; }
     // The one exception to "batch only": a batch that can't search. One call per story.
     if (why === "no-search") { log("asking the normal API instead, for this one call"); const r = await geminiGenerate({ ...q, what, requireSearch: true, timeoutMs: 120000, totalMs: 240000, models: [model] }), g = { usage: r.usage, searches: ((r.grounding || {}).webSearchQueries || []).length, version: r.version }, keep = { text: r.text, grounding: r.grounding, version: r.version, cost: costOf(g, model, false), retried }; await saved.put({ [key]: keep }); count(keep.cost, tag); return keep; }
-    if (extra) throw new Error(why);
+    if (extra) throw new Error(why); if (got && got.reason === "refused") { await saved.take(slot); throw new Error(what + ": Google refused the question: " + why); } // the same question would be refused again
     try { useRetry(what + ": " + why); retried = true; } catch (e) { for (let k = 1; k <= n; k++) await saved.take("job:" + id + ":" + k); throw e; } // the next run may ask again
   }
 }

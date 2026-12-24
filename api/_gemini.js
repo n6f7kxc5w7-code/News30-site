@@ -73,6 +73,10 @@ export function geminiConfigured() {
   return !!process.env.GEMINI_API_KEY;
 }
 
+/** The least thinking a model can do. Flash 3.8 dropped "minimal" and refuses
+ *  it (seen on 24 December 2026); Flash-Lite still has it. */
+export const levelFor = (model, thinking) => (thinking === "minimal" && !/lite/.test(model) ? "low" : thinking);
+
 /** The request as Google wants it; also used by _gemini-batch.js. */
 export function requestBody({ system, contents, json, search, maxTokens, thinking }) {
   return {
@@ -123,11 +127,10 @@ export async function geminiGenerate({ system, contents, json = false, search = 
   const key = process.env.GEMINI_API_KEY;
   if (!key) throw failure("GEMINI_API_KEY not set", "no-key");
 
-  const body = requestBody({ system, contents, json, search, maxTokens, thinking });
 
   let lastErr = null;
   for (const model of models || modelChain()) {
-    let attemptBody = body; const most = mostUsd({ system, contents, search, maxTokens }, model);
+    let attemptBody = requestBody({ system, contents, json, search, maxTokens, thinking: levelFor(model, thinking) }); const most = mostUsd({ system, contents, search, maxTokens }, model);
     for (let attempt = 0; attempt < 3; attempt++) {
       const left = deadline - Date.now();
       if (left < 3000) throw lastErr || failure("Gemini: out of time", "timeout");
