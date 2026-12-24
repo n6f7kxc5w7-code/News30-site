@@ -159,6 +159,10 @@ def night(x0, y0, y1, rows=(9, 11), floor=1.1, sport="football", clock_text="1:3
         q = max(0, start + way * int(max(0, t - shown) + .35)); s = "%d:%02d" % (q // 60, q % 60)
         if ct.data.body != s: ct.data.body = s
     if runs: ticks.append(run)
+    # The low roof lamps of a hall would wash out the hair in their reflection.
+    if indoor:
+        for o in objs:
+            if any(m_ and m_.name.startswith(("mastlamp", "haze")) for m_ in getattr(o.data, "materials", [])): o.visible_glossy = False
     return objs, ticks, dict(board=np.array([0, by, bz]), k=k, side=np.array([-x0, cy, floor]), depth=depth, top=top)
 
 def turf(y0=3.0, y1=-24.0, half=4.0, seed=2, lines=None):
