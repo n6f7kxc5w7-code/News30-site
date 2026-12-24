@@ -16,54 +16,110 @@
 // Rules code can check (problems() in library.mjs) are repaired by code
 // (tidy), not by asking again. Every answer is saved (saved.mjs), so a test
 // or a second try never pays for the same question twice.
+// All of it goes through the Batch API (half price), so a step can take
+// minutes or hours; a later run picks up where this one stopped.
 // No fallback to another model: without grounding there is no video.
 
 import { geminiGenerate } from "../../api/_gemini.js";
-import { PRICE as price } from "../../api/_gemini-budget.js";
+import { submit, collect, book, cancel, costOf, mostOf } from "../../api/_gemini-batch.js";
 import * as saved from "./saved.mjs";
 import { SHOTS, TARGETS, LOOKS, LAST_LINE, WORDS, DELIVERY, impactOf, settle, OBJECTS, LONG, SIZE, ORGANS, AGENTS, MOVES, HIT_TARGETS, problems, isMedical, isReliable, avoid, targetOf, stockOf, headHit, STRESS } from "./library.mjs";
 import { TEMPLATES, T, live, fill, way } from "./registry.mjs";
 
 const log = (...a) => console.log("[story3d]", ...a);
-const PRICE = { ...price(), search: 14 };       // searches: USD per 1,000, after 5,000 free ones a month
-const spent = { calls: 0, in: 0, out: 0, searches: 0, retries: 0, models: new Set() };
-export const geminiCost = () => ({ ...spent, models: [...spent.models], tokensUsd: (spent.in * PRICE.in + spent.out * PRICE.out) / 1e6, searchUsd: (spent.searches * PRICE.search) / 1000 });
-// Never more than this in one run. The limit for the whole day, everything
+const SEARCH_USD = 0.014;                          // one search, after 5,000 free ones a month
+const spent = { calls: 0, in: 0, out: 0, searches: 0, retries: 0, usd: 0, models: new Set() };
+export const geminiCost = () => { const { usd, ...s } = spent; return { ...s, models: [...s.models], tokensUsd: usd, searchUsd: s.searches * SEARCH_USD }; };
+export const alreadySpent = (c) => { spent.calls += c.calls; spent.in += c.in; spent.out += c.out; spent.searches += c.searches; spent.retries += c.retries || 0; spent.usd += c.tokensUsd || 0; for (const m of c.models) spent.models.add(m); };
+const count = (c, note) => { if (!c) return; spent.calls++; spent.in += c.in; spent.out += c.out; spent.searches += c.searches; spent.usd += c.usd; spent.models.add(c.model); log("$" + c.usd.toFixed(4), note, "(" + c.model + ": " + c.in + " in, " + (c.out - c.thinking) + " out, " + c.thinking + " thinking)"); };
+// Never more than this for one video. The limit for the whole day, everything
 // together, is in api/_gemini-budget.js.
 export const MAX_USD = 0.3;
 // Each step: the most it may write, "thinking" included. Only the final
-// script thinks; everywhere else that was most of the bill.
+// script thinks; everywhere else that was most of the bill. lite: judging, not
+// writing, so the cheaper Flash-Lite may do it. Not the fact-check: Flash-Lite
+// let false claims through there.
 const STEPS = {
-  "story pick": { max: 3000 }, research: { max: 2500 }, drafts: { max: 6500 }, scores: { max: 2500 }, "final script": { max: 16000, thinking: "medium" },
-  "fact-check": { max: 4000 }, "final scores": { max: 1000 }, pictures: { max: 1500 },
+  "story pick": { max: 3000, lite: true }, research: { max: 2500 }, drafts: { max: 6500 }, scores: { max: 2500, lite: true }, "final script": { max: 16000, thinking: "medium" },
+  "fact-check": { max: 4000 }, "final scores": { max: 1000, lite: true }, pictures: { max: 1500, lite: true },
 };
-const usd = () => geminiCost().tokensUsd;
-// Always the full Flash model: Flash-Lite let false claims through the
-// fact-check. When Flash is busy we wait; there is no hurry here.
-const MODELS = [process.env.GEMINI_MODEL || "gemini-flash-latest"];
-export const alreadySpent = (c) => { spent.calls += c.calls; spent.in += c.in; spent.out += c.out; spent.searches += c.searches; spent.retries += c.retries || 0; for (const m of c.models) spent.models.add(m); };
-// ONE second try per video, whatever went wrong: a busy model, a broken
-// answer, a rewrite or a picture. After that the run stops.
+const FLASH = process.env.GEMINI_MODEL || "gemini-flash-latest", FLASH_LITE = "gemini-flash-lite-latest";
+// "compare": Flash decides, Flash-Lite answers the same question and the log
+//            shows both side by side ("compare" lines). About $0.01 a video.
+// "on":      Flash-Lite decides. Only after the comparison looked good.
+const LITE = process.env.GEMINI_LITE || "compare";
+
+// ONE second try per video, whatever went wrong: a broken answer, a rewrite or
+// a picture. After that the run stops.
 export const canRetry = () => spent.retries < 1;
 export function useRetry(why) { if (!canRetry()) throw new Error("stopped: " + why + ", and the one retry for this video is used"); spent.retries++; log("the one retry for this video goes to:", why); }
-export async function ask({ what, ...o }) {
-  const step = STEPS[what]; if (!step) throw new Error("no output limit set for the step " + what);
-  const key = "ask:" + saved.hash([MODELS, what, step, o]), fresh = process.env.REUSE === "script" && !["story pick", "research", "pictures"].includes(what), old = fresh ? null : await saved.get(key); if (old) { log("$0.000", what, "(saved answer)"); return old; }
-  for (;;) {
-    let r, why = "";
-    const most = (o.contents.reduce((n, m) => n + m.text.length + (m.images || []).length * 4800, String(o.system || "").length) / 3 * PRICE.in + step.max * PRICE.out) / 1e6;
-    if (usd() + most > MAX_USD) throw new Error("stopped before passing the Gemini limit of $" + MAX_USD + " per run (spent $" + usd().toFixed(2) + ")");
-    try { r = await geminiGenerate({ ...o, what, maxTokens: step.max, thinking: step.thinking || "minimal", timeoutMs: 120000, totalMs: 240000, models: MODELS }); }
-    catch (e) { if (!/^(timeout|empty|network|429-(?!credits)|5\d\d)/.test(e.reason || "network")) throw e; why = what + ": " + (e.reason || e.message); }
-    if (r) {
-      const u = r.usage || {}, was = usd();
-      spent.calls++; spent.in += (u.promptTokenCount || 0) + (u.toolUsePromptTokenCount || 0); spent.out += (u.candidatesTokenCount || 0) + (u.thoughtsTokenCount || 0); spent.searches += ((r.grounding && r.grounding.webSearchQueries) || []).length; spent.models.add(r.version || r.model); log("$" + (usd() - was).toFixed(3), what, "(" + (u.promptTokenCount || 0) + " in, " + (u.candidatesTokenCount || 0) + " out, " + (u.thoughtsTokenCount || 0) + " thinking)");
-      try { if (o.json) parse(r.text); const keep = { text: r.text, grounding: r.grounding, version: r.version, model: r.model }; await saved.put({ [key]: keep }); return keep; } catch (e) { if (!(e instanceof SyntaxError) && !/no JSON/.test(e.message)) throw e; why = what + (r.cut ? ": the answer was too long" : ": broken JSON"); }
-    }
-    useRetry(why); await new Promise((q) => setTimeout(q, WAIT));
+
+// Every question goes through the Batch API: half price, answered when Google
+// has room. The run waits up to BATCH_WAIT_MIN minutes in total; after that it
+// throws with `waiting`, and the next run goes on where this one stopped,
+// because questions, jobs and answers are all kept in the database.
+const POLL = Number(process.env.BATCH_POLL_MS || 0), started = Date.now(), stopAt = () => started + Number(process.env.BATCH_WAIT_MIN || 100) * 60000, nap = (ms) => new Promise((q) => setTimeout(q, ms)), open = new Map();
+/** Gives up on what is still open at Google (pictures nobody comes back for). */
+export const giveUp = () => Promise.all([...open.values()].map(cancel));
+/** Several questions at once; nothing is left running when one of them fails. */
+export async function together(list) { const r = await Promise.allSettled(list), bad = r.find((x) => x.status === "rejected" && !x.reason.waiting) || r.find((x) => x.status === "rejected"); if (bad) throw bad.reason; return r.map((x) => x.value); }
+async function answer(job, until) {
+  for (let t0 = Date.now(); ; ) {
+    let got = null; try { got = await collect(job); } catch (e) { if (e.reason === "404") return { error: "the job is gone", reason: "empty", usage: null, searches: 0 }; if (!/^(network|429|5\d\d)$/.test(e.reason)) throw e; }
+    if (got) return got; if (Date.now() >= until()) throw Object.assign(new Error("Gemini is still working on: " + job.what), { waiting: true });
+    await nap(POLL || (Date.now() - t0 < 3e5 ? 15000 : 60000));
   }
 }
-const WAIT = Number(process.env.GEMINI_WAIT_MS || 20000);
+const send = async (q, model, what) => { for (let k = 0; ; k++) try { return await submit(q, model, what); } catch (e) { if (k > 2 || !/^(network|429|5\d\d)$/.test(e.reason)) throw e; log("could not send", what + ":", e.message); await nap(POLL || 30000 * (k + 1)); } }; // nothing was asked yet, so this is not the retry
+
+async function question(what, o, step, model, { until = stopAt, extra = false } = {}) {
+  // "new script" asks everything about the script again, once per workflow run.
+  const fresh = process.env.REUSE === "script" && !["story pick", "research", "pictures"].includes(what), id = saved.hash([model, what, step.max, step.thinking, o, ...(fresh ? [process.env.GITHUB_RUN_ID] : [])]), key = "ask:" + id, tag = extra ? what + ", to compare" : what;
+  const old = await saved.get(key); if (old) { count(old.cost, tag + ", answered earlier"); if (old.retried && !extra) spent.retries++; return old; }
+  let low = false, retried = false;
+  for (let n = 1; ; n++) {
+    const slot = "job:" + id + ":" + n, q = { ...o, maxTokens: step.max, thinking: low ? "low" : step.thinking || "minimal" }; let job = await saved.get(slot), got, cost, why;
+    if (job && job.why) { why = job.why; count(job.cost, tag + ", failed earlier"); }
+    else {
+      if (!job) {
+        const most = mostOf(q, model); if (spent.usd + most > MAX_USD) throw new Error("stopped before passing the Gemini limit of $" + MAX_USD + " per video (spent $" + spent.usd.toFixed(2) + ")");
+        try { job = await send(q, model, what); } catch (e) { if (!(o.search && e.reason === "400" && /search|tool|ground/i.test(e.message))) throw e; why = "no-search"; log("the Batch API refused Google Search:", e.message); }
+        if (job) { await saved.put({ [slot]: job }); log("sent to Gemini:", tag); }
+      }
+      if (job) {
+        open.set(slot, job); got = await answer(job, until); open.delete(slot); cost = got.usage ? costOf(got, job.model, true) : null;
+        if (got.reason === "402-credits") { await saved.take(slot); await book(job, got); throw new Error("Gemini: the prepaid credit is used up"); }
+        if (!got.error) { try { if (o.json) parse(got.text); } catch { got.error = got.cut ? "the answer was too long" : "broken JSON"; } if (o.search && !((got.grounding || {}).groundingChunks || []).length) why = "no-search"; }
+        if (got.error) why = got.reason === "thinking" ? "thinking" : o.search && got.reason === "refused" && /search|tool|ground/i.test(got.error) ? "no-search" : got.error;
+        const keep = { text: got.text, grounding: got.grounding, version: got.version, cost, retried }; if (!why) await saved.put({ [key]: keep });
+        if (await saved.take(slot)) await book(job, got); count(cost, tag); if (!why) return keep;
+      }
+      await saved.put({ [slot]: { why, cost } });
+    }
+    if (why === "thinking" && !low) { low = true; continue; }
+    // The one exception to "batch only": a batch that can't search. One call per story.
+    if (why === "no-search") { log("asking the normal API instead, for this one call"); const r = await geminiGenerate({ ...q, what, requireSearch: true, timeoutMs: 120000, totalMs: 240000, models: [model] }), g = { usage: r.usage, searches: ((r.grounding || {}).webSearchQueries || []).length, version: r.version }, keep = { text: r.text, grounding: r.grounding, version: r.version, cost: costOf(g, model, false), retried }; await saved.put({ [key]: keep }); count(keep.cost, tag); return keep; }
+    if (extra) throw new Error(why);
+    try { useRetry(what + ": " + why); retried = true; } catch (e) { for (let k = 1; k <= n; k++) await saved.take("job:" + id + ":" + k); throw e; } // the next run may ask again
+  }
+}
+
+/** One question of the chain. → { text, grounding, version } */
+export async function ask({ what, ...o }) {
+  const step = STEPS[what]; if (!step) throw new Error("no output limit set for the step " + what);
+  if (!step.lite || LITE === "on") return question(what, o, step, step.lite ? FLASH_LITE : FLASH);
+  let end = Infinity; const main = question(what, o, step, FLASH), other = question(what, o, step, FLASH_LITE, { extra: true, until: () => Math.min(end, stopAt()) }).catch((e) => ({ error: e.message }));
+  main.then(() => (end = Date.now() + 4 * 60000), () => (end = 0)); const r = await main, l = await other; compare(what, r, l); return r;
+}
+/** Flash and Flash-Lite side by side, one line each, for a person to read. */
+function compare(what, a, b) {
+  const say = (t) => log("compare", what + ":", t); if (b.error) return say("Flash-Lite gave no answer: " + b.error);
+  try {
+    if (what === "story pick") { const get = (r) => Object.fromEntries((r.text.match(/\{[^{}]*"n"[^{}]*\}/g) || []).map((m) => { try { const p = JSON.parse(m); return [p.n, p.template === "skip" ? "skip" : p.template + " " + p.fit]; } catch { return [0, ""]; } })), x = get(a), y = get(b), odd = Object.keys(x).filter((n) => x[n] !== y[n]); say(Object.keys(x).length + " stories, " + odd.length + " differ (Flash | Flash-Lite)"); for (const n of odd) say("  story " + n + ": " + x[n] + " | " + (y[n] || "no answer")); return; }
+    const x = parse(a.text), y = parse(b.text), rows = (r) => r.pictures || r.scores || [], one = (r) => (!r ? "no answer" : r.rating ? r.rating + (/broken|empty/.test(r.rating) ? " (" + r.why + ")" : "") : ["hook", "tension", "clarity", "pacing", "accuracy"].map((k) => r[k]).join("/") + ", flagged " + ((r.flagged || []).map((f) => f.line).join(",") || "none"));
+    rows(x).forEach((r, i) => say(i + 1 + ": " + one(r) + " | " + one(rows(y)[i]) + (i ? "" : "   (Flash | Flash-Lite)")));
+  } catch { say("Flash-Lite's answer could not be read"); }
+}
 export const parse = (t) => { const m = t.replace(/^```(?:json)?|```$/gm, "").match(/\{[\s\S]*\}/); if (!m) throw new Error("the model returned no JSON"); return JSON.parse(m[0]); };
 const norm = (s) => String(s).toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, " ").trim();
 
@@ -90,11 +146,16 @@ const catalog = (ids) => ids.map((id) => { const t = T(id), v = { objects: list(
  *  for stories that are new since the last one. → the ones that fit, best
  *  first: [{ story, topic, score, reason, target, trend, organ, … }]
  *  use: the templates in the list; not: the templates of the videos next to
- *  this one. A story whose best template is taken waits for a later slot. */
-export async function choose(stories, made = [], use = live(), not = []) {
+ *  this one. A story whose best template is taken waits for a later slot.
+ *  news: false = only stories judged before; asks nothing. */
+export async function choose(stories, made = [], use = live(), not = [], news = true) {
   const rules = saved.hash([catalog(use), use]), key = (s) => "pick:" + rules + ":" + s.id, all = stories.filter((s) => !avoid(s, use)).slice(0, use.length > 1 ? 240 : 160), known = await saved.getMany(all.map(key));
   const fresh = all.filter((s) => !(key(s) in known)); log("picker:", all.length, "stories,", all.length - fresh.length, "already judged");
-  for (let i = 0; i < Math.min(fresh.length, 120); i += 40) { const part = fresh.slice(i, i + 40), got = await pickFrom(part, made, use), put = Object.fromEntries(part.map((s, k) => [key(s), got[k] || { template: "skip", fit: 0, reason: "no answer" }])); await saved.put(put); Object.assign(known, put); }
+  // A list that was sent has to be asked for again word for word, also when
+  // there are newer stories by now: so the lists are kept until they are answered.
+  const asked = "picking:" + rules; let parts = await saved.get(asked);
+  if (!news) parts = null; else if (!parts && fresh.length) { parts = []; for (let i = 0; i < Math.min(fresh.length, 120); i += 40) { const part = fresh.slice(i, i + 40); parts.push({ ids: part.map((s) => s.id), o: pickQuestion(part, made, use) }); } await saved.put({ [asked]: parts }); }
+  if (parts) { let got; try { got = await together(parts.map((p) => pickFrom(p))); } catch (e) { if (!e.waiting) await saved.take(asked); throw e; } const put = Object.fromEntries(parts.flatMap((p, k) => p.ids.map((id, i) => ["pick:" + rules + ":" + id, got[k][i] || { template: "skip", fit: 0, reason: "no answer" }]))); await saved.put(put); await saved.take(asked); Object.assign(known, put); }
   const out = []; for (const s of all) { const p = known[key(s)], c = p && settlePick(s, p, use); if (c && !not.includes(c.topic) && !made.some((h) => sameEvent(s, h))) out.push(c); }
   return out.sort((a, b) => b.score - a.score);
 }
@@ -102,8 +163,13 @@ export async function choose(stories, made = [], use = live(), not = []) {
 const big = (t) => new Set(String(t).toLowerCase().replace(/['’]s\b/g, "").split(/[^a-z0-9$]+/).filter((w) => w.length > 3));
 export function sameEvent(s, headline) { const people = (s.entities && s.entities.people) || []; if (people.some((p) => p && headline.toLowerCase().includes(String(p).toLowerCase()))) return true; const a = big(s.headline), b = big(headline), n = [...a].filter((w) => b.has(w)).length; return n >= 3 && n / Math.min(a.size, b.size) >= .5; }
 const hint = (s) => { const t = targetOf(s), m = !t && stockOf(s); return t ? " (our text check: " + TARGETS[t].label.toLowerCase() + " injury)" : m ? " (our text check: share price move)" : ""; };
-async function pickFrom(all, made, use) {
-  const { text } = await ask({ what: "story pick", system: `You pick stories for "Story behind the headline": 30-second 3D animations that show ONE physical moment behind a news story. Read EVERY story and give it the one template that shows it best, or "skip".
+async function pickFrom({ ids, o }) {
+  const { text } = await ask({ what: "story pick", ...o });
+  // Read entry by entry, so one broken entry does not cost the whole answer.
+  const out = []; for (const m of text.match(/\{[^{}]*"n"[^{}]*\}/g) || []) try { const p = JSON.parse(m); if (ids[p.n - 1]) out[p.n - 1] ??= p; } catch { /* that story counts as skipped */ } if (!out.some(Boolean)) throw new Error("the story picker gave no usable answer"); return out;
+}
+function pickQuestion(all, made, use) {
+  return { system: `You pick stories for "Story behind the headline": 30-second 3D animations that show ONE physical moment behind a news story. Read EVERY story and give it the one template that shows it best, or "skip".
 TEMPLATES
 ${catalog(use)}
 RULES
@@ -115,9 +181,7 @@ RULES
 - ALREADY MADE lists our recent videos. "skip" a story about the same event or the same person's same injury, also when another outlet reports it. Take 2 points off a story that would show the same thing (the same body part, object or organ) as one of the newest 4.
 A hint from our text check means the words are there; judge the story yourself.
 Reply as JSON with one entry for EVERY story, in order: {"stories": [{"n": 1, "template": "skip", "fit": 0, "reason": "at most 5 words"}, {"n": 2, "template": "${use[0]}", "fit": 8, "reason": "at most 10 words", …what that template says to also give}]}`,
-    contents: [{ role: "user", text: (made.length ? "ALREADY MADE, newest first\n" + made.map((h) => "- " + h).join("\n") + "\n\n" : "") + "STORIES\n" + all.map((s, i) => i + 1 + ". [" + s.category + "] " + s.headline + (s.description ? " | " + String(s.description).slice(0, 260) : "") + hint(s)).join("\n") }] });
-  // Read entry by entry, so one broken entry does not cost the whole answer.
-  const out = []; for (const m of text.match(/\{[^{}]*"n"[^{}]*\}/g) || []) try { const p = JSON.parse(m); if (all[p.n - 1]) out[p.n - 1] ??= p; } catch { /* that story counts as skipped */ } if (!out.some(Boolean)) throw new Error("the story picker gave no usable answer"); return out;
+    contents: [{ role: "user", text: (made.length ? "ALREADY MADE, newest first\n" + made.map((h) => "- " + h).join("\n") + "\n\n" : "") + "STORIES\n" + all.map((s, i) => i + 1 + ". [" + s.category + "] " + s.headline + (s.description ? " | " + String(s.description).slice(0, 260) : "") + hint(s)).join("\n") }] };
 }
 /** One saved answer → a candidate, or null. The model proposes; our own
  *  stored text and models have to agree. */
@@ -430,7 +494,7 @@ export async function makeScript(c) {
   };
   const bad = broken(script, c); if (bad.length) await again("rules not met: " + bad.join(" "), bad);
   for (;;) {
-    let fails = await check(null, canRetry() ? "check" : "check 2"); const [r] = await judge([script], sources, c.topic); r.round = "final"; r.first = script.lines[0].text; scores.push(r); logScore("of the final text", r);
+    let [fails, [r]] = await together([check(null, canRetry() ? "check" : "check 2"), judge([script], sources, c.topic)]); r.round = "final"; r.first = script.lines[0].text; scores.push(r); logScore("of the final text", r);
     // Every claim is checked separately, so here the opening and the dull lines count.
     const weak = r.hook < NEED.hook && !(r.hook === NEED.hook - 1 && scores.some((q) => q.first === r.first && q.hook >= NEED.hook)); let ok = !weak;
     // First by code: the checker's corrections, and dull lines out. Only new words are checked again.

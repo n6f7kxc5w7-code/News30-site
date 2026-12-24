@@ -73,6 +73,29 @@ export function geminiConfigured() {
   return !!process.env.GEMINI_API_KEY;
 }
 
+/** The request as Google wants it; also used by _gemini-batch.js. */
+export function requestBody({ system, contents, json, search, maxTokens, thinking }) {
+  return {
+    contents: contents.map((m) => ({
+      role: m.role === "model" || m.role === "assistant" ? "model" : "user",
+      parts: [{ text: m.text }, ...(m.images || []).map((d) => ({ inlineData: { mimeType: "image/jpeg", data: d } }))],
+    })),
+    generationConfig: { maxOutputTokens: maxTokens, thinkingConfig: { thinkingLevel: thinking }, ...(json ? { responseMimeType: "application/json" } : {}) },
+    safetySettings: SAFETY,
+    ...(system ? { systemInstruction: { parts: [{ text: system }] } } : {}),
+    ...(search ? { tools: [{ google_search: {} }] } : {}),
+  };
+}
+
+/** The most a call can cost; 3 characters a token is on the high side. */
+export function mostUsd({ system, contents, search, maxTokens }, model, batch) {
+  const chars = contents.reduce((n, m) => n + m.text.length, String(system || "").length), pics = contents.reduce((n, m) => n + (m.images || []).length, 0);
+  return usdOf(chars / 3 + pics * 1600 + (search ? 5000 : 0), maxTokens, model, batch);
+}
+
+/** The visible text of an answer. */
+export const textOf = (data) => ((data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) || []).filter((p) => !p.thought).map((p) => p.text || "").join("").trim();
+
 /**
  * @param {object} o
  * @param {string}  [o.system]     system instruction
@@ -100,25 +123,11 @@ export async function geminiGenerate({ system, contents, json = false, search = 
   const key = process.env.GEMINI_API_KEY;
   if (!key) throw failure("GEMINI_API_KEY not set", "no-key");
 
-  const body = {
-    contents: contents.map((m) => ({
-      role: m.role === "model" || m.role === "assistant" ? "model" : "user",
-      parts: [{ text: m.text }, ...(m.images || []).map((d) => ({ inlineData: { mimeType: "image/jpeg", data: d } }))],
-    })),
-    generationConfig: { maxOutputTokens: maxTokens, thinkingConfig: { thinkingLevel: thinking } },
-    safetySettings: SAFETY,
-  };
-  if (system) body.systemInstruction = { parts: [{ text: system }] };
-  if (json) body.generationConfig.responseMimeType = "application/json";
-  if (search) body.tools = [{ google_search: {} }];
-
-  // The most this call can cost; 3 characters a token is on the high side.
-  const chars = contents.reduce((n, m) => n + m.text.length, String(system || "").length), pics = contents.reduce((n, m) => n + (m.images || []).length, 0);
-  const most = usdOf(chars / 3 + pics * 1600 + (search ? 5000 : 0), maxTokens);
+  const body = requestBody({ system, contents, json, search, maxTokens, thinking });
 
   let lastErr = null;
   for (const model of models || modelChain()) {
-    let attemptBody = body;
+    let attemptBody = body; const most = mostUsd({ system, contents, search, maxTokens }, model);
     for (let attempt = 0; attempt < 3; attempt++) {
       const left = deadline - Date.now();
       if (left < 3000) throw lastErr || failure("Gemini: out of time", "timeout");
@@ -156,12 +165,8 @@ export async function geminiGenerate({ system, contents, json = false, search = 
 
         const cand = data.candidates && data.candidates[0];
         const grounding = (cand && cand.groundingMetadata) || null;
-        await settle(ticket, what, data.usageMetadata || {}, ((grounding && grounding.webSearchQueries) || []).length);
-        const text = ((cand && cand.content && cand.content.parts) || [])
-          .filter((p) => !p.thought)
-          .map((p) => p.text || "")
-          .join("")
-          .trim();
+        await settle(ticket, what, data.usageMetadata || {}, ((grounding && grounding.webSearchQueries) || []).length, model);
+        const text = textOf(data);
 
         if (!text) {
           const why = (data.promptFeedback && data.promptFeedback.blockReason) || (cand && cand.finishReason) || "empty";

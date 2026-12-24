@@ -1,7 +1,7 @@
 // /api/_gemini-budget.js
 // The daily hard stop for Gemini. Not an endpoint (leading underscore).
 //
-// api/_gemini.js is the only place that calls Gemini, and it asks here first:
+// Only api/_gemini.js and api/_gemini-batch.js call Gemini, and they ask here first:
 // reserve() books the MOST a call can cost, in one database step, so calls
 // running at the same time can't pass the limit together. settle() swaps that
 // for the real cost. Tables and functions: gemini-budget.sql.
@@ -15,10 +15,11 @@ export const DAY_LIMIT_GBP = 0.5;
 const USD_PER_GBP = 1.25;                          // on the low side on purpose, so we stop early rather than late
 export const DAY_LIMIT_USD = DAY_LIMIT_GBP * USD_PER_GBP;
 
-// USD per million tokens. Flash doubles on 1 January 2027. Flash-Lite is
-// cheaper; counting it at this price only makes us stop earlier.
-export const PRICE = () => (Date.now() < Date.UTC(2027, 0, 1) ? { in: 0.75, out: 3.75 } : { in: 1.5, out: 7.5 });
-export const usdOf = (tokensIn, tokensOut) => { const p = PRICE(); return (tokensIn * p.in + tokensOut * p.out) / 1e6; };
+// USD per million tokens. Flash doubles on 1 January 2027. The Batch API is
+// half price for both.
+const PRICE = (model) => (/lite/.test(model || "") ? { in: 0.3, out: 2.5 } : Date.now() < Date.UTC(2027, 0, 1) ? { in: 0.75, out: 3.75 } : { in: 1.5, out: 7.5 });
+export const usdOf = (tokensIn, tokensOut, model, batch) => { const p = PRICE(model); return ((tokensIn * p.in + tokensOut * p.out) / 1e6) * (batch ? 0.5 : 1); };
+export const tokensOf = (usage) => { const u = usage || {}; return { in: (u.promptTokenCount || 0) + (u.toolUsePromptTokenCount || 0), out: (u.candidatesTokenCount || 0) + (u.thoughtsTokenCount || 0) }; };
 
 const base = () => process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Oslo" }).format(new Date());
@@ -50,8 +51,8 @@ export async function reserve(usd, search) {
 
 /** What the call really cost. usage null: nothing was billed. If this fails,
  *  the higher reservation stays, which is the safe side. */
-export async function settle(ticket, step, usage, searches = 0) {
-  const tin = usage ? (usage.promptTokenCount || 0) + (usage.toolUsePromptTokenCount || 0) : 0, tout = usage ? (usage.candidatesTokenCount || 0) + (usage.thoughtsTokenCount || 0) : 0;
-  try { await db("rpc/gemini_settle", { method: "POST", body: { p_day: ticket.day, p_reserved: ticket.usd, p_usd: usage ? usdOf(tin, tout) : null, p_step: step, p_in: tin, p_out: tout, p_searches: searches } }); }
+export async function settle(ticket, step, usage, searches = 0, model = "", batch = false) {
+  const { in: tin, out: tout } = tokensOf(usage);
+  try { await db("rpc/gemini_settle", { method: "POST", body: { p_day: ticket.day, p_reserved: ticket.usd, p_usd: usage ? usdOf(tin, tout, model, batch) : null, p_step: step, p_in: tin, p_out: tout, p_searches: searches } }); }
   catch (e) { console.error("[gemini] could not book the real cost:", e.message); }
 }

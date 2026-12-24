@@ -1,6 +1,11 @@
 // scripts/story3d/saved.mjs
 // Answers we already paid for, in the table gemini_saved (gemini-budget.sql):
 //   ask:<hash>            one Gemini answer, by the exact question
+//   job:<hash>:<n>        try n of that question: the batch job at Google we wait
+//                         for, or why it gave nothing
+//   picking:<rules>       the story lists sent to the picker, until it answers
+//   writing               the story whose script is being written, so the next
+//                         run goes on with it
 //   pick:<rules>:<story>  which template a story got
 //   research:<story>      the one Google Search for a story, with its pages
 //   script:<story>:<tpl>  the finished, checked script
@@ -18,3 +23,6 @@ export async function put(entries) {
   const rows = Object.entries(entries).map(([key, value]) => ({ key, value }));
   if (rows.length) await db("gemini_saved?on_conflict=key", { method: "POST", prefer: "resolution=merge-duplicates,return=minimal", body: rows });
 }
+/** Removes a key. → what it held, or null when it was gone already, so that
+ *  of two runs only one gets it. */
+export const take = async (key) => { const r = await db("gemini_saved?key=eq." + encodeURIComponent(key), { method: "DELETE", prefer: "return=representation" }); return r && r[0] ? r[0].value : null; };

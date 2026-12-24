@@ -9,6 +9,11 @@
 #             scripts/story3d/templates/ or "skip"; the best fit is made (7 of
 #             10 or more, never the template of the video before it). Drafts,
 #             scores, writes and fact-checks the script in about 7 calls,
+#             all through Gemini's Batch API: half price, but each answer
+#             takes minutes, sometimes hours. The run waits up to 100 minutes;
+#             then it ends green ("waiting") and the next one goes on from
+#             there. A publish time opens 37.5 hours ahead, so a script has
+#             about 18 hours before a showcase Short takes its place. Then it
 #             checks the Fish credit, records the voice line by line, finds the
 #             time of every word (faster-whisper), plans the shots, and draws
 #             one small test frame per shot, which Gemini looks at before the
@@ -34,7 +39,7 @@
 # after 2 failed tries it gets a showcase Short, so nothing is spent twice
 # a day on a broken step.
 #
-# Gemini: at most one retry a video, $0.30 a run and £0.50 a day for the
+# Gemini: at most one retry a video, $0.30 a video and £0.50 a day for the
 # whole project (api/_gemini-budget.js). Every answer, script and voice take is
 # kept and used again, so rendering the same story again costs nothing.
 #
@@ -142,18 +147,12 @@ jobs:
         run: |
           echo "publish=$PUBLISH" >> "$GITHUB_OUTPUT"
           if [ "$PUBLISH" = true ]; then node scripts/story3d/slots.mjs next; else echo "go=true" >> "$GITHUB_OUTPUT"; echo "mode=story" >> "$GITHUB_OUTPUT"; fi
-      # Counted, so a broken step is not paid for again and again.
-      - if: steps.find.outputs.publish == 'true' && steps.find.outputs.go == 'true'
-        run: date -u > try.txt
-      - if: steps.find.outputs.publish == 'true' && steps.find.outputs.go == 'true'
-        uses: actions/upload-artifact@v4
-        with: { name: "try-${{ steps.find.outputs.name }}", path: try.txt, retention-days: 3 }
 
   prepare:
     needs: slot
     if: needs.slot.outputs.go == 'true' && needs.slot.outputs.mode == 'story'
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 300
     outputs:
       source: ${{ steps.plan.outputs.source }}
       render: ${{ steps.plan.outputs.only != 'true' && steps.make.outputs.found == 'true' }}
@@ -198,6 +197,8 @@ jobs:
           STORY_VOICE_ID: ${{ vars.STORY_VOICE_ID }}
           FISH_VOICE_ID: ${{ secrets.FISH_VOICE_ID }} # only if STORY_VOICE_ID is empty
           NOT_TEMPLATES: ${{ needs.slot.outputs.not }}
+          SLOT_AT: ${{ needs.slot.outputs.at }}
+          BATCH_WAIT_MIN: 100
         run: node scripts/story3d/prepare.mjs prep $([ -n "$SCRIPT_FROM" ] && echo --script approved)
       - name: Install Blender (bpy)
         if: steps.make.outputs.found == 'true' && steps.plan.outputs.only != 'true'
@@ -207,7 +208,7 @@ jobs:
           pip install -q bpy==5.3.1 numpy
       - name: Test frames, looked at by Gemini
         if: steps.make.outputs.found == 'true' && steps.plan.outputs.only != 'true' && steps.plan.outputs.upload == 'true'
-        env: { GEMINI_API_KEY: "${{ secrets.GEMINI_API_KEY }}", SUPABASE_URL: "${{ secrets.SUPABASE_URL }}", SUPABASE_SERVICE_ROLE_KEY: "${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}" }
+        env: { BATCH_WAIT_MIN: 120, GEMINI_API_KEY: "${{ secrets.GEMINI_API_KEY }}", SUPABASE_URL: "${{ secrets.SUPABASE_URL }}", SUPABASE_SERVICE_ROLE_KEY: "${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}" }
         run: node scripts/story3d/qc.mjs shots prep
       - if: ${{ !cancelled() && steps.make.outputs.found == 'true' }}
         uses: actions/upload-artifact@v4
@@ -240,7 +241,7 @@ jobs:
     needs: [slot, prepare, render]
     if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.prepare.outputs.ready == 'true' && (needs.render.result == 'success' || needs.prepare.outputs.render == 'false') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 240
     concurrency: { group: youtube-upload, cancel-in-progress: false }
     steps:
       - uses: actions/checkout@v4
@@ -257,7 +258,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: story3d-video, path: story3d.mp4, retention-days: 14, if-no-files-found: error }
       - name: Quality check (6 stills, Gemini)
-        env: { GEMINI_API_KEY: "${{ env.UPLOAD == 'true' && secrets.GEMINI_API_KEY || '' }}", SUPABASE_URL: "${{ secrets.SUPABASE_URL }}", SUPABASE_SERVICE_ROLE_KEY: "${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}" }
+        env: { BATCH_WAIT_MIN: 180, GEMINI_API_KEY: "${{ env.UPLOAD == 'true' && secrets.GEMINI_API_KEY || '' }}", SUPABASE_URL: "${{ secrets.SUPABASE_URL }}", SUPABASE_SERVICE_ROLE_KEY: "${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}" }
         if: needs.prepare.outputs.upload == 'true'
         run: node scripts/story3d/qc.mjs final prep stills
       - if: ${{ !cancelled() }}
@@ -296,6 +297,18 @@ jobs:
       - if: ${{ !cancelled() && steps.upload.outputs.slot && needs.prepare.outputs.template }}
         uses: actions/upload-artifact@v4
         with: { name: "template-${{ needs.prepare.outputs.template }}", path: slot.txt, retention-days: 7 }
+
+  # Failed tries are counted, so a broken step is not paid for again and again
+  # (slots.mjs). Waiting for Gemini is not a failure.
+  tried:
+    needs: [slot, prepare, render, assemble]
+    if: ${{ always() && needs.slot.outputs.publish == 'true' && needs.slot.outputs.go == 'true' && needs.slot.outputs.mode == 'story' && needs.prepare.outputs.found != 'waiting' && needs.prepare.outputs.found != 'false' && needs.assemble.result != 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: date -u > try.txt
+      - uses: actions/upload-artifact@v4
+        with: { name: "try-${{ needs.slot.outputs.name }}", path: try.txt, retention-days: 3 }
 
   fallback:
     needs: [slot, prepare]

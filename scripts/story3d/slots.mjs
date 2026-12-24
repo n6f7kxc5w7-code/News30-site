@@ -19,7 +19,8 @@ import { osloToUtc } from "../showcase/schedule.js";
 
 export const TIMES = { 1: [[19, 5]], 2: [[12, 5], [19, 5]] };
 export const LEAD_HOURS = 12;          // upload to publish, at least
-const WORK_HOURS = 1.25;               // script, render and upload
+const WORK_HOURS = 2.5;                // voice, picture checks, render and upload
+const RESUME_HOURS = 5;                // the next run may start this much later
 const AHEAD_HOURS = 37.5;              // no further ahead: news gets old
 export const MAX_TRIES = 2;            // failed 3D tries before the fallback
 
@@ -60,6 +61,9 @@ export async function nextSlot({ now = Date.now(), lead = LEAD_HOURS, counter = 
   for (const d of slotsBetween(now + lead * 36e5, now + AHEAD_HOURS * 36e5, n)) if (!(await counter("slot-" + nameOf(d)))) return { at: d.toISOString(), tries: await counter("try-" + nameOf(d)) };
   return null;
 }
+/** Gemini is still working on the script: can a later run finish it in time?
+ *  A publish time opens 37.5 hours ahead, so the script has about 18 hours. */
+export const canWait = (iso, now = Date.now()) => Date.parse(iso) - now > (LEAD_HOURS + WORK_HOURS + RESUME_HOURS) * 36e5;
 /** Which showcase formats to try for a slot, best first. */
 export function fallbackFormats(iso) {
   const d = new Date(iso), k = Math.floor(d / 432e5), sunday = d.getUTCDay() === 0 && d.getUTCHours() < 15;

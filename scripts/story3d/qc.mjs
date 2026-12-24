@@ -6,6 +6,8 @@
 //   node qc.mjs final <prep> <dir>  the six stills of the finished video.
 //       Anything broken stops the upload. One call, and a second look only if
 //       this video's one retry is still free.
+// The answer comes through the Batch API, so this can wait BATCH_WAIT_MIN
+// minutes. No answer by then stops the run: nothing goes up unseen.
 // Only for videos that go to YouTube; test renders are not sent to Gemini.
 // Ratings: premium, fine, empty, broken.
 import fs from "fs/promises";
@@ -13,12 +15,13 @@ import path from "path";
 import { execFile } from "child_process";
 import { promisify } from "util";
 import { fileURLToPath } from "url";
-import { ask, parse, geminiCost, alreadySpent, canRetry, useRetry } from "./script.mjs";
+import { ask, parse, geminiCost, alreadySpent, canRetry, useRetry, giveUp } from "./script.mjs";
 import { SHOTS, templateOf } from "./library.mjs";
 
 const exec = promisify(execFile), log = (...a) => console.log("[story3d]", ...a), [mode, prep, dir] = process.argv.slice(2);
 const file = path.join(prep, "timeline.json"), tl = JSON.parse(await fs.readFile(file, "utf8")), costs = path.join(prep, "cost.json"), cost = JSON.parse(await fs.readFile(costs, "utf8")); alreadySpent(cost.gemini);
 
+process.on("uncaughtException", async (e) => { if (e.waiting) { await giveUp(); console.error("::error::3D story: Gemini did not look at the pictures in time" + (mode === "final" ? ". The video is ready: run again with frames_from = " + (process.env.GITHUB_RUN_ID || "this run") : "")); } else console.error(e); process.exit(1); });
 const LOOK = `You check frames of a stylised 3D animation before it is published. This is what is NORMAL and never a fault: a smooth grey mannequin without a face, with chunky striped brown hair and a plain teal and cream outfit; a low-poly crowd; glass-like see-through bodies with red muscles, bones or organs; a dark room with an amber grid; motion blur; strong close-ups that crop the body; sparks, grass and water drops in the air.
 Rate each picture:
 - "premium": clear subject, good composition and light.

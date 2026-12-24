@@ -19,6 +19,11 @@
 //                 and one saved voice take. For building and testing the
 //                 picture. Never calls Gemini, never reads the database.
 //      VOICE_DIR  where that voice take is kept (the workflow caches it)
+//      SLOT_AT    the publish time this run works for
+//      BATCH_WAIT_MIN  minutes to wait for Gemini's batches (default 100)
+// Gemini not ready yet is normal too: the run ends green with found=waiting,
+// and the next one goes on with the same story. If no later run could make the
+// publish time any more, it ends with found=false.
 // No suitable story is normal: it ends green, with found=false, and the
 // workflow makes a showcase Short instead. Anything else that is off (no
 // Fish credit, a missing key, the Gemini limit) fails the run.
@@ -32,6 +37,7 @@ import * as saved from "./saved.mjs";
 import { DAY_LIMIT_GBP } from "../../api/_gemini-budget.js";
 import { TEMPLATES, T, live, fill, way } from "./registry.mjs";
 import { PLACE } from "./blocks.mjs";
+import { canWait, osloTime } from "./slots.mjs";
 import { narrate, checkFish, fishCost } from "./narrate.mjs";
 import { geminiConfigured } from "../../api/_gemini.js";
 
@@ -66,24 +72,33 @@ async function pick() {
   if (!data.length) await nothing("no unused stories from the last " + DAYS + " days");
   const { data: done, error: e2 } = await db.from("published_stories").select("headline").gte("showcased_at", new Date(Date.now() - 14 * 864e5).toISOString()).order("showcased_at", { ascending: false }).limit(40); if (e2) throw new Error("could not read the stories already used: " + e2.message);
   const use = ONLY ? [ONLY] : live().filter((t) => !NOT.includes(t)); log("templates:", use.join(", ") + (NOT.length ? " (not twice in a row: " + NOT.join(", ") + ")" : ""));
-  const all = await choose(data, STORY_ID ? [] : done.map((d) => d.headline), ONLY ? [ONLY] : live(), ONLY ? [] : NOT);
+  const id = (c) => c.story.id + ":" + c.topic, auto = !ONLY && !STORY_ID, writing = auto && (await saved.get("writing")), judge = (news) => choose(data, STORY_ID ? [] : done.map((d) => d.headline), ONLY ? [ONLY] : live(), ONLY ? [] : NOT, news);
+  // A script that is half done comes first: its steps are paid for, and new
+  // stories would only add another wait.
+  let all = writing ? (await judge(false)).filter((c) => id(c) === writing.id) : []; if (all.length) log("going on with the script of an earlier run"); else all = await judge(true);
   // Asked for by name: then our own text check is enough.
   if (STORY_ID && !all.length && targetOf(data[0]) && use.some(isInjury)) all.push({ story: data[0], topic: use.find((t) => isInjury(t) && T(t).targets.includes(targetOf(data[0]))) || "injury", score: 0, reason: "asked for", target: targetOf(data[0]), trend: null, sport: lookOf(data[0]) }); const fits = all.filter((c) => !ONLY || c.topic === ONLY); log(data.length, "stories,", all.length, "fit a 3D template" + (ONLY ? ", " + fits.length + " of them " + ONLY : "") + ":"); for (const c of all) log("  ", c.score + "/10", c.topic, "|", c.story.headline, "|", c.reason);
   if (!fits.length) await nothing("no story fits the 3D templates");
   // Best first. At most two stories a run, and one that failed is never paid for again.
-  const id = (c) => c.story.id + ":" + c.topic, had = await saved.getMany(fits.slice(0, 40).flatMap((c) => ["script:" + id(c), "out:" + id(c)])); let tried = 0;
+  const had = await saved.getMany(fits.slice(0, 40).flatMap((c) => ["script:" + id(c), "out:" + id(c)])); let tried = 0;
   for (const c of fits.slice(0, 40)) {
     const key = id(c), done = had["script:" + key], out = had["out:" + key];
     if (done && REUSE !== "script") { log("saved script, no Gemini needed:", c.topic, "|", c.story.headline); return { ...c, ...done.pick, story: c.story, made: done.made }; }
     if (out && REUSE !== "script") { log("skipped, failed before:", c.story.headline, "|", out.why); continue; }
     if (++tried > 2) break; log("trying:", c.topic, "|", c.story.headline);
-    try { const made = await makeScript(c), { story: _, ...pick } = c; made.sources = made.sources.map(({ text, ...x }) => x); await saved.put({ ["script:" + key]: { made, pick } }); return { ...c, made }; }
-    catch (e) { if (!e.unfit) throw e; log("skip:", c.story.headline, "|", e.message); await saved.put({ ["out:" + key]: { why: e.message.slice(0, 300) } }); }
+    if (auto) await saved.put({ writing: { id: key } });
+    try { const made = await makeScript(c), { story: _, ...pick } = c; made.sources = made.sources.map(({ text, ...x }) => x); await saved.put({ ["script:" + key]: { made, pick } }); if (auto) await saved.take("writing"); return { ...c, made }; }
+    catch (e) { if (!e.unfit) throw e; log("skip:", c.story.headline, "|", e.message); await saved.put({ ["out:" + key]: { why: e.message.slice(0, 300) } }); if (auto) await saved.take("writing"); }
   }
   await nothing("no story passed the checks");
 }
 
-const got = await pick(), { story, made, target = null, trend = null, topic } = got; const script = settle(made.script);
+async function waiting(e) {
+  if (!e.waiting) throw e; const at = process.env.SLOT_AT; log(e.message);
+  if (at && !canWait(at)) await nothing("Gemini's answer is not in yet and " + osloTime(at) + " is close; the script is kept for a later video");
+  console.log("::notice::3D story: " + e.message + ". " + (at ? "The next run goes on from here." : "Start this run again (Re-run all jobs) to go on from here.")); await output("found", "waiting"); process.exit(0);
+}
+const got = await pick().catch(waiting), { story, made, target = null, trend = null, topic } = got; const script = settle(made.script);
 const M = T(topic), by = (x) => (x && x.by ? x[x.by === "unit" ? (script.amount || {}).unit : got[x.by]] || Object.values(x)[1] : x);      // a fixed value, or one that depends on the story
 const outfit = by(M.outfit), env = by(M.place), look = made.look || (outfit === "sport" ? got.sport || lookOf(story) : outfit), place = PLACE[env]; const part = target || (got.organ === "legs" ? "quadriceps" : got.organ) || null, subject = subjectOf(topic, script, got);
 log("topic:", topic, "| shows:", part || (subject && (subject.object ? subject.object + " " + subject.size + " m" : subject.ball ? subject.ball + " " + subject.move : subject.count + " " + (subject.thing || subject.unit) + ", " + subject.key)) || "", "| place and outfit:", place || look, look);
@@ -117,6 +132,6 @@ await fs.writeFile(path.join(out, "timeline.json"), JSON.stringify(tl, null, 1))
 log(total.toFixed(1) + "s video,", shots.filter((s) => SHOTS[s.kind].d3).reduce((n, s) => n + s.frames - (s.freeze || 0), 0), "3D frames in", shots.length, "shots:", shots.map((s) => s.kind + " " + (s.frames / FPS).toFixed(1)).join(", "));
 if (total < 22 || total > 50) throw new Error("video length out of range: " + total.toFixed(1) + "s");
 const g = (oldCost && oldCost.gemini) || geminiCost(), v = fishCost(); const cost = { gemini: g, fish: v };
-if (!stub) { log("COST gemini:", g.calls, "calls,", g.in, "tokens in,", g.out, "out (" + g.models.join(", ") + ") = $" + g.tokensUsd.toFixed(4), "+", g.searches, "searches = $" + g.searchUsd.toFixed(4), "(free within the first 5,000 a month); retries", (g.retries || 0) + "; limits $" + MAX_USD + " a run, £" + DAY_LIMIT_GBP + " a day"); log("COST fish:", v.bytes, "bytes with", v.model, "= $" + v.usd.toFixed(4)); }
+if (!stub) { log("COST gemini:", g.calls, "calls,", g.in, "tokens in,", g.out, "out (" + g.models.join(", ") + ") = $" + g.tokensUsd.toFixed(4), "+", g.searches, "searches = $" + g.searchUsd.toFixed(4), "(free within the first 5,000 a month); retries", (g.retries || 0) + "; limits $" + MAX_USD + " a video, £" + DAY_LIMIT_GBP + " a day"); log("COST fish:", v.bytes, "bytes with", v.model, "= $" + v.usd.toFixed(4)); }
 await fs.writeFile(path.join(out, "cost.json"), JSON.stringify(cost, null, 1));
 await output("found", "true"); await output("template", topic);
