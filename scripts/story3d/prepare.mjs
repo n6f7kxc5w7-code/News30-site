@@ -7,7 +7,7 @@
 //      STORY_ID   optional: use this story (a script in drafts.json wins
 //                 over the generator)
 //      TEMPLATE   optional: only use stories for this template (for tests)
-//      DAYS       how far back to look for a story (default 3)
+//      DAYS       how far back to look for a story (default 5)
 // No suitable story is normal: it ends green, with found=false, and the
 // workflow makes a showcase Short instead. Anything else that is off (no
 // Fish credit, a missing key, the Gemini limit) fails the run.
@@ -24,7 +24,7 @@ const out = process.argv[2]; const stub = process.argv.includes("--stub");
 // --script <dir>: the folder of an earlier run; keep its script, record a new voice
 const from = process.argv.includes("--script") ? process.argv[process.argv.indexOf("--script") + 1] : ""; const old = from ? JSON.parse(await fs.readFile(path.join(from, "script.json"), "utf8")) : null; const oldCost = from ? JSON.parse(await fs.readFile(path.join(from, "cost.json"), "utf8").catch(() => "null")) : null;
 const log = (...a) => console.log("[story3d]", ...a);
-const { GITHUB_OUTPUT } = process.env; const STORY_ID = old ? old.story : process.env.STORY_ID; const DAYS = Number(process.env.DAYS || 3), ONLY = process.env.TEMPLATE || "";
+const { GITHUB_OUTPUT } = process.env; const STORY_ID = old ? old.story : process.env.STORY_ID; const DAYS = Number(process.env.DAYS || 5), ONLY = process.env.TEMPLATE || "";
 const output = async (k, v) => { if (GITHUB_OUTPUT) await fs.appendFile(GITHUB_OUTPUT, k + "=" + v + "\n"); };
 const drafts = JSON.parse(await fs.readFile(fileURLToPath(new URL("./drafts.json", import.meta.url)), "utf8"));
 await fs.mkdir(out, { recursive: true });

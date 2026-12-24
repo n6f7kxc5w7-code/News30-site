@@ -4,7 +4,7 @@ on: { push: { branches: ["claude/gracious-dijkstra-ead7df"], paths: [".github/wo
 permissions: { contents: read, actions: read }
 jobs:
   script:
-    strategy: { fail-fast: false, max-parallel: 3, matrix: { template: ["", contact, scale, crowd, body] } }
+    strategy: { fail-fast: false, max-parallel: 5, matrix: { template: [contact, scale, crowd, body, stock] } }
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

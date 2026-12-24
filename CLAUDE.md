@@ -13,9 +13,9 @@
 | Ask AI | Vercel | `api/ask-ai.js` |
 | Pick and queue stories, delete old media | Vercel, called by `ingest.yml` every 4 h (and Vercel Cron, 07:00 UTC) | `api/cron/ingest.js` |
 | **Script, narration, FFmpeg render, publish** | **GitHub Actions**, after each ingest and every 15 min | `process.yml` → `scripts/render-queue.js` |
-| YouTube uploads | GitHub Actions, twice a day | `upload.yml` → `scripts/upload.js` |
-| Showcase Shorts | GitHub Actions, Sundays | `showcase.yml` → `scripts/showcase/` |
-| 3D "Story behind the headline" | GitHub Actions, by hand only for now (not scheduled) | `story3d.yml` → `scripts/story3d/` |
+| **YouTube: 3D "Story behind the headline"**, 2 a day | GitHub Actions, checked every 3 h | `story3d.yml` → `scripts/story3d/` |
+| YouTube: regular news videos | **Off** (GitHub Actions) | `upload.yml` → `scripts/upload.js` |
+| Showcase Shorts | Fallback inside `story3d.yml`; `showcase.yml` by hand | `scripts/showcase/` |
 
 **Keep heavy work off Vercel.** Anything that runs FFmpeg or waits on slow APIs belongs in Actions (free, unlimited minutes for a public repo). GitHub's schedules are best-effort and often hours late, which is why `process.yml` also starts when ingest finishes.
 
@@ -28,15 +28,38 @@
 - **The switch:** while `GEMINI_API_KEY` or `PEXELS_API_KEY` is missing in GitHub, `process.yml` falls back to the old Vercel worker (`api/cron/process.js`) with a warning on the run. Once Actions rendering is proven, that endpoint and the HTTP handlers in `api/generate-*.js` can be deleted.
 - Kill switches: repo variable `PIPELINE_ENABLED=false` stops the Actions worker; the Vercel env var of the same name stops ingest and the Vercel endpoints.
 
+### What goes to YouTube
+
+The site makes and publishes its own videos; YouTube gets other ones. Everything is uploaded **private** with a publish time at least 12 hours ahead, so there is time to check it in YouTube Studio and stop it.
+
+- **Main:** 3D "Story behind the headline", live at **12:05 and 19:05 Oslo time** (`scripts/story3d/slots.mjs`). Each run takes the next free publish time and the best-fitting unused story from the last 5 days.
+- **No story fits:** a showcase Short (quiz, article, weekly top 5) takes that publish time.
+- **Errors are red.** A failed try is repeated by the next run; after 2 failed tries that publish time gets a showcase Short.
+- Booked times and tries are workflow artifacts (`slot-<time>`, `try-<time>`), not database rows. Deleting a `slot-…` artifact frees its time.
+- Quota: 2 uploads = 3,200 of 10,000 units a day.
+
+| Variable (GitHub → Settings → Secrets and variables → Actions → Variables) | Default | Effect |
+| --- | --- | --- |
+| `STORY_SHORTS_PER_DAY` | `2` | `1` = only 19:05, `0` = none |
+| `UPLOAD_NEWS_SHORTS` | off | `true` uploads the regular news videos again. Mind the quota: 6 a day fit in total |
+| `SHOWCASE_WEEKLY` | off | `true` brings back the separate Sunday batch of 3 showcase Shorts |
+| `STORY_VOICE_ID` | news voice | Fish voice (ID or its page link) |
+| `PIPELINE_ENABLED` | on | `false` stops this and the site pipeline |
+
+With news uploads off, new stories have no YouTube copy, so story pages older than the video retention become plain transcript pages.
+
 ### 3D "Story behind the headline"
 
-`story3d.yml` (**not scheduled yet**, started by hand, makes a private draft; the cron line to add is in its header) → `scripts/story3d/`:
+`story3d.yml` → `scripts/story3d/`. By hand it makes a private draft without a date, unless `publish` is on.
 
+- **Templates** (`TOPICS` and `SHOTS` in `library.mjs`): `injury` (alone), `contact` (tackle: concussion, ACL, knee, ankle), `stock` (share price moves of 5% or more), `scale` (next to a rocket, ship, whale… at its real size, 3 to 1,000 m), `crowd` (a big number as people, money or miles), `body` (an organ or the bloodstream). `choose()` in `script.mjs` scores all recent stories in one call; the best first, 7/10 or more.
+- **Never** a real person, tragedies with victims, crime, war or politics: `avoid()` filters our stored text, and the picker is told the same.
+- **Spending:** at most $2 of Gemini per video (`MAX_USD`, checked before every call); Fish credit is checked before the script is written. Either one stops the run red.
 - `prepare.mjs` picks a story and narrates it; `script.mjs` researches (Gemini with Google Search), writes, and fact-checks against the saved sources; `library.mjs` holds the shot templates, script rules, story filters, reliable-source list and shot planner. No DeepSeek fallback: without search grounding there is no video. `script.mjs` logs every line the fact-check changed, and the Gemini cost.
-- `narrate.mjs`: one Fish Audio take of the whole script at 1.1x, voice from the **repository variable** `STORY_VOICE_ID` (falls back to the news voice with a warning). `words.py` (faster-whisper) times every word; captions, shot cuts and the tear follow those times. Fish credit is checked first; out of credit ends the run cleanly.
+- `narrate.mjs`: one Fish Audio take of the whole script at 1.1x, voice from the **repository variable** `STORY_VOICE_ID` (falls back to the news voice with a warning). `words.py` (faster-whisper) times every word; captions, shot cuts and the tear follow those times. Out of credit fails the run.
 - `sound.mjs`: tense synthesised music, different per story, about 14 dB under the voice; sound effects from `assets/sfx/` (**CC0 only**, listed in its `CREDITS.md`); final mix at -14 LUFS, max -1 dBTP, measured after encoding.
-- `render.py` / `scene.py` / `motion.py` / `anatomy.py`: Blender (`bpy`, Cycles on CPU, 12 parallel runners). `assemble.mjs` + `overlay.html`: captions, cards, final video. `upload.mjs`: always private.
-- Two topics: sports injuries (never ones from contact: there is no collision shot, so a lone runner would misrepresent them) and share price moves of 5% or more (no investment advice; the chart is a drawing without a scale, never real price data).
+- `render.py` / `scene.py` / `shots.py` (cameras) / `motion.py` / `anatomy.py` (legs) / `organs.py` / `props.py` (rockets, ships, crowds, money): Blender (`bpy`, Cycles on CPU, 12 parallel runners). `assemble.mjs` + `overlay.html`: captions, cards, final video. `upload.mjs`: always private.
+- No bones breaking and no cuts: those stories are skipped. Share prices: no investment advice; the chart is a drawing without a scale. Scale and crowd: the size or number on screen is fact-checked, and the label says what one figure or block stands for. Body: no medical advice, never a named person's illness.
 - Read a script before rendering it: run with `script_only`, then again with `script_from` = that run id (keeps the script, records a new voice take). ACL stories have their own close-up (`acl` in `anatomy.py`): only that ligament tears.
 - `drafts.json`: hand-written scripts by story id, which win over the generator in manual runs.
 - The character, "The Runner", is the same in every video and in the channel avatar: smooth grey athletic mannequin, no face, and the chunky striped hair from `runner.py` (our own design). Clothes and place follow the story: `outfits.py` and `places.py` (football, soccer, basketball, baseball, athletics, office), chosen by `lookOf()` in `library.mjs`. Always generic: teal and cream, no real kits, badges, names, numbers, stadiums or company offices. Never model a real person. Never use or imitate Roblox's hair, avatar body, logo or name. No gore.

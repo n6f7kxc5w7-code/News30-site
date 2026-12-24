@@ -121,6 +121,8 @@ news30/
 
 ### YouTube uploads
 
+The channel's main uploads are the 3D "Story behind the headline" Shorts (`.github/workflows/story3d.yml`); see `CLAUDE.md`. Uploading the regular news videos, described here, is **off** unless the GitHub repository variable `UPLOAD_NEWS_SHORTS` is `true`.
+
 `scripts/upload.js` (run by `.github/workflows/upload.yml`) uploads finished stories as **private** drafts. Metadata comes from `scripts/youtube-metadata.js`:
 
 - **Title:** `youtube_title` (written by the script model: at most 60 characters, main name first, no outlet, no emoji). Falls back to the cleaned headline. Always ends in ` #Shorts`.

@@ -10,7 +10,7 @@
 // No fallback to another model: without grounding there is no video.
 
 import { geminiGenerate } from "../../api/_gemini.js";
-import { SHOTS, TARGETS, LOOKS, LAST_LINE, WORDS, OBJECTS, LONG, SIZE, ORGANS, AGENTS, HIT_TARGETS, TOPICS, problems, isMedical, isReliable, isInjury, avoid, targetOf, stockOf } from "./library.mjs";
+import { SHOTS, TARGETS, LOOKS, LAST_LINE, WORDS, OBJECTS, LONG, SIZE, ORGANS, AGENTS, HIT_TARGETS, TOPICS, problems, isMedical, isReliable, isInjury, LOOK_AT, avoid, targetOf, stockOf } from "./library.mjs";
 
 const log = (...a) => console.log("[story3d]", ...a);
 // Prices in USD per million tokens and per 1,000 searches (the first 5,000
@@ -40,7 +40,7 @@ const list = (o) => Object.entries(o).map(([k, v]) => k + " (" + v + ")").join("
 /** Reads all candidate headlines at once. → the stories that fit, best first:
  *  [{ story, topic, score, target, trend, organ, agent, place, sport, side, reason }] */
 export async function choose(stories) {
-  const all = stories.filter((s) => !avoid(s)).slice(0, 110); if (!all.length) return [];
+  const all = stories.filter((s) => !avoid(s)).slice(0, 240); if (!all.length) return [];
   const { text } = await ask({ json: true, system: `You pick stories for "Story behind the headline": 40-second 3D animations that explain ONE physical thing behind a news story. Each video uses one template:
 - injury: a lone runner hurts the hamstring, quadriceps, groin, calf, achilles, acl, knee or ankle, without contact. The story must be about a named athlete with that injury.
 - contact: two players collide; the runner is left with a concussion or an acl, knee or ankle ligament injury. The story must be about a named athlete with that injury.
@@ -52,7 +52,8 @@ RULES
 - Never: tragedies, deaths, victims, disasters, crime, courts, war, weapons, elections, politics, governments' conflicts, migration, religion, celebrity gossip, or a real person's private illness. When in doubt, leave it out.
 - The template must explain the story, not just decorate it. Would someone say "oh, THAT is how it works" or "I had no idea it was that big"?
 - Score 1 to 10: 10 = the story is exactly this, vivid and surprising; 7 = good; 5 = forced. Use each story once, with its best template.
-Reply as JSON, best first, at most 10, only stories scoring 6 or more: {"picks": [{"n": 12, "template": "scale", "score": 9, "reason": "short", "target": "acl" (injury and contact only), "direction": "up"|"down" (stock only), "object": "rocket" (scale only), "organ": "heart", "agent": "what the blood carries, one of: ${Object.keys(AGENTS).join(", ")}" (body only), "place": "clinic"|"track" (body only: track when the story is about exercise or sport), "sport": ${LOOKS.filter((l) => l !== "office").map((l) => JSON.stringify(l)).join("|")} (injury and contact only: "football" is American football, "soccer" is association football, "athletics" every other sport), "side": "left"|"right"|"unknown" (injury and contact only)}]}`,
+- Go through EVERY story, one by one, and ask what physical thing is behind it: the injury in a team report, the size of the machine, the number in a business or sports headline, the organ in a health story. Two of these videos are made every day, so list all that score 6 or more, but never raise a score to fill the list.
+Reply as JSON, best first, at most 20: {"picks": [{"n": 12, "template": "scale", "score": 9, "reason": "short", "target": "acl" (injury and contact only), "direction": "up"|"down" (stock only), "object": "rocket" (scale only), "organ": "heart", "agent": "what the blood carries, one of: ${Object.keys(AGENTS).join(", ")}" (body only), "place": "clinic"|"track" (body only: track when the story is about exercise or sport), "sport": ${LOOKS.filter((l) => l !== "office").map((l) => JSON.stringify(l)).join("|")} (injury and contact only: "football" is American football, "soccer" is association football, "athletics" every other sport), "side": "left"|"right"|"unknown" (injury and contact only)}]}`,
     contents: [{ role: "user", text: "STORIES\n" + all.map((s, i) => i + 1 + ". [" + s.category + "] " + s.headline + (s.description ? " | " + String(s.description).slice(0, 260) : "")).join("\n") }] });
   const out = [], used = new Set();
   for (const p of parse(text).picks || []) {
@@ -137,7 +138,7 @@ Find, from medical and scientific sources (NIH, CDC, WHO, Cleveland Clinic, Mayo
 };
 export async function research(c) {
   const { story, target } = c;
-  const { text, grounding, version: model } = await ask({ search: true, requireSearch: true, contents: [{ role: "user", text: FIND[c.topic] ? "Use Google Search. " + FIND[c.topic](c) + "\nHEADLINE: " + story.headline + "\nSUMMARY: " + (story.description || "") + "\nAnswer as a short list of facts, each with its source." : !target ? STOCK_RESEARCH(story) : `Use Google Search. Research the ${TARGETS[target].label.toLowerCase()} injury behind this news story, for a short explainer video.
+  const question = FIND[c.topic] ? "Use Google Search. " + FIND[c.topic](c) + "\nHEADLINE: " + story.headline + "\nSUMMARY: " + (story.description || "") + "\nAnswer as a short list of facts, each with its source." : !target ? STOCK_RESEARCH(story) : `Use Google Search. Research the ${TARGETS[target].label.toLowerCase()} injury behind this news story, for a short explainer video.
 HEADLINE: ${story.headline}
 SUMMARY: ${story.description || ""}
 Find, from medical sources (NIH/PubMed, AAOS OrthoInfo, Cleveland Clinic, Mayo Clinic, NHS, Johns Hopkins) and major news outlets only:
@@ -146,23 +147,29 @@ Find, from medical sources (NIH/PubMed, AAOS OrthoInfo, Cleveland Clinic, Mayo C
 3. typical recovery times for mild, partial and complete injuries
 4. one surprising, well-documented fact (for example how often it comes back)
 5. what is actually reported about this person's injury, and whether contact caused it
-Answer as a short list of facts.` }] });
-  const chunks = ((grounding && grounding.groundingChunks) || []).map((c) => c.web && c.web.uri).filter(Boolean);
-  if (!chunks.length) throw new Error("Gemini answered without Google Search sources");
-  const urls = [...new Set([story.article_url, ...(target ? TARGETS[target].curated : []), ...chunks].filter(Boolean))].slice(0, 24);
-  const pages = await Promise.all(urls.map(fetchPage)); const sources = []; const seen = new Set();
+Answer as a short list of facts.`;
+  const sources = []; const seen = new Set(), tried = new Set(); let notes = "";
   // Our own stored summary of the outlet's report always counts as a source.
   sources.push({ id: "S1", url: story.article_url, title: story.source + ": " + story.headline, text: [story.headline, story.description].filter(Boolean).join("\n") });
-  for (const p of pages) {
-    const key = p.url.split(/[?#]/)[0]; const ok = isReliable(p.url, story); const body = ok ? relevant(p.text, target) : "";
-    if (!ok || body.length < 200 || seen.has(key)) { if (!seen.has(key)) log("source skipped:", key.slice(0, 110), ok ? "(no usable text, " + p.status + ")" : "(not on the reliable list)"); seen.add(key); continue; }
-    seen.add(key); sources.push({ id: "S" + (sources.length + 1), url: key, title: p.title, text: body });
+  const medical = () => sources.filter((s) => isMedical(s.url)).length;
+  const lacking = () => (target ? medical() < 2 && "fewer than 2 reliable medical sources could be read" : sources.length < 3 ? "fewer than 2 reliable outlets could be read" : c.topic === "body" && !medical() && "no reliable medical source could be read");
+  // A second search names good places to look, if the first found too little.
+  for (const round of [1, 2]) {
+    if (round === 2) { if (!lacking()) break; log("searching again:", lacking()); }
+    const { text, grounding, version: model } = await ask({ search: true, requireSearch: true, contents: [{ role: "user", text: question + (round === 2 ? "\nUse pages from these sites, and search for each of them by name: " + (LOOK_AT[c.topic] || LOOK_AT.injury).join(", ") + "." : "") }] }); notes += text + "\n";
+    const chunks = ((grounding && grounding.groundingChunks) || []).map((c) => c.web && c.web.uri).filter(Boolean);
+    if (!chunks.length) throw new Error("Gemini answered without Google Search sources");
+    const urls = [...new Set([story.article_url, ...(target ? TARGETS[target].curated : []), ...chunks].filter(Boolean))].slice(0, 24);
+    const pages = await Promise.all(urls.filter((u) => !tried.has(u)).map((u) => (tried.add(u), fetchPage(u))));
+    for (const p of pages) {
+      const key = p.url.split(/[?#]/)[0]; const ok = isReliable(p.url, story); const body = ok ? relevant(p.text, target) : "";
+      if (!ok || body.length < 200 || seen.has(key)) { if (!seen.has(key)) log("source skipped:", key.slice(0, 110), ok ? "(no usable text, " + p.status + ")" : "(not on the reliable list)"); seen.add(key); continue; }
+      seen.add(key); sources.push({ id: "S" + (sources.length + 1), url: key, title: p.title, text: body });
+    }
+    log("research by", model + ":", chunks.length, "search results,", sources.length, "usable sources"); for (const s of sources) log("  ", s.id, s.url);
   }
-  log("research by", model + ":", chunks.length, "search results,", sources.length, "usable sources"); for (const s of sources) log("  ", s.id, s.url);
-  if (!target && sources.length < 3) throw Object.assign(new Error("fewer than 2 reliable outlets could be read"), { unfit: true });
-  if (c.topic === "body" && !sources.some((s) => isMedical(s.url))) throw Object.assign(new Error("no reliable medical source could be read"), { unfit: true });
-  if (target && sources.filter((s) => isMedical(s.url)).length < 2) throw Object.assign(new Error("fewer than 2 reliable medical sources could be read"), { unfit: true });
-  return { notes: text, sources };
+  if (lacking()) throw Object.assign(new Error(lacking()), { unfit: true });
+  return { notes, sources };
 }
 
 const pack = (sources) => sources.map((s) => `[${s.id}] ${s.title || ""} ${s.url}\n${s.text}`).join("\n\n");
