@@ -168,7 +168,7 @@ def path(sport, move, s):
 BRICK = V(.1559, .0663, .110)              # a thousand notes: ten bundles of a hundred
 def pile(volume):
     """Real size: the bricks of a pile next to the Runner. → centres, size of one"""
-    k = max(1., (volume / BRICK.prod() / 9000) ** (1 / 3)); b = BRICK * k * 1.02; n = max(8, int(round(volume / (BRICK * k).prod()))); h = float(np.clip(volume ** (1 / 3) * .95, .55, 1.75)); a = volume / h; w = math.sqrt(a * 1.7); d = a / w
+    k = max(1., (volume / BRICK.prod() / 9000) ** (1 / 3)); b = BRICK * k * 1.02; n = max(8, int(round(volume / (BRICK * k).prod()))); h = float(np.clip(1.96 + .06 * volume, 1.96, 2.7)); a = volume / h; w = math.sqrt(a * 1.6); d = a / w
     nx, ny = max(2, round(w / b[0])), max(2, round(d / b[1])); nz = math.ceil(n / (nx * ny)); g = np.array([(i, j, l) for l in range(nz) for j in range(ny) for i in range(nx)], float)[:n]; rng = np.random.default_rng(5); c = (g + [.5, .5, .5]) * b; c[:, 0] += .62; c[:, 1] += -.10 - .15 * ny * b[1]
     order = np.lexsort((rng.random(n), g[:, 2] + rng.random(n) * .9)); return c[order], b, (nx * b[0], ny * b[1], nz * b[2])
 def paper(name, bands=True):
