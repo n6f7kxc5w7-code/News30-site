@@ -94,7 +94,8 @@ env:
   SCRIPT_FROM: ${{ inputs.script_from || '' }}
   VOICE_SPEED: ${{ inputs.voice_speed || '1.0' }}
 
-concurrency: { group: story3d, cancel-in-progress: false }
+# One video at a time; a run that only writes a script waits for nobody.
+concurrency: { group: "${{ inputs.script_only && github.run_id || 'story3d' }}", cancel-in-progress: false }
 
 jobs:
   slot:

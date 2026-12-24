@@ -52,7 +52,7 @@ With news uploads off, new stories have no YouTube copy, so story pages older th
 
 `story3d.yml` → `scripts/story3d/`. By hand it makes a private draft without a date, unless `publish` is on. 1080×1920, 24 fps, about 30 s.
 
-- **Templates** (`TOPICS` and `SHOTS` in `library.mjs`): `injury` (alone), `contact` (tackle: concussion, ACL, knee, ankle), `stock` (share price moves of 5% or more), `scale` (next to a rocket, ship, whale… at its real size, 3 to 1,000 m), `crowd` (a big number as people, money or miles), `body` (an organ or the bloodstream). `choose()` in `script.mjs` scores all recent stories in one call; the best first, 7/10 or more.
+- **Templates:** one JSON file each in `templates/`, see "Template library" below.
 - **Never** a real person, tragedies with victims, crime, war or politics: `avoid()` filters our stored text, and the picker is told the same. A real name appears only on the headline card and in the title, never in the narration.
 - **Script** (`script.mjs`), 70-100 words, about 30 s, lines of 2-10 words. **Story first, never a lesson:** at most one short explaining idea or comparison. Body part names, numbers and healing times are labels, bars and figures on screen, never spoken; `problems()` in `library.mjs` rejects "it's called", "its job is" and spoken numbers (only the made-up clock and score may be said). Structure: a moment with stakes, action, "slow down / freeze", one impact word alone, one reaction, the twist, the tie-in, the fixed last line.
 - **How a script is chosen:** research with Google Search → 3 candidates → a separate call scores them on hook, tension, clarity, pacing and accuracy, and runs the **swipe test**: it flags every line where a 15-year-old would get bored or feel lectured. Needs accuracy 9+, hook 8+ and at most 1 flagged line; otherwise one more round of 3, then the story is skipped. A flagged line is always rewritten or cut. Then the fact-check against the saved sources, and the swipe test once more on the final text. All scores, flags and changes are logged.
@@ -68,6 +68,32 @@ With news uploads off, new stories have no YouTube copy, so story pages older th
 - `drafts.json`: hand-written scripts by story id, which win over the generator in manual runs.
 - The character, "The Runner", is the same in every video and in the channel avatar: smooth grey athletic mannequin, no face, and the chunky striped hair from `runner.py` (our own design). Clothes and place follow the story, chosen by `lookOf()` in `library.mjs`. Always generic: teal and cream, no real kits, badges, names, numbers, stadiums or company offices. Never model a real person. Never use or imitate Roblox's hair, avatar body, logo or name. No gore.
 - Colours: night sky and office in the brand petrol, amber trim, healthy tissue soft red, injured part coral `#E07A5F`, labels amber `#F2A93B`. Outside files and their licences: `assets/CREDITS.md` (CC0 only).
+
+### Template library
+
+`scripts/story3d/templates/<id>.json` is a template; `node scripts/story3d/registry.mjs` lists and checks them all. A file names what it is for (`fits`), what the picker must choose (`pick`), its shots and what each is for, places, props (`assets`), overlays, sound cues, camera order, the writer's brief, its hard limits, the research questions and the YouTube note.
+
+- **Building blocks** (`blocks.mjs`): every place, overlay, transition and shot with its camera moves. A template may only use names from there. How they look: `places.py`, `sets.py`, `shots.py`, `acts.py`, `organs.py`, `props.py` (3D), `overlay.html`, `sound.mjs`.
+- **Picker** (`choose()` in `script.mjs`): Gemini reads every recent story and returns a template, a reason and a fit score, or "skip" with a reason. 7/10 or more is made, best fit first. Reasons are in the log.
+- **`status`:** `live` = in the daily rotation. `test` = only used when a manual run names it (`template` input). **A new template starts as `test` and becomes `live` only after its private test draft, made from a real recent story, passed QC and was looked at.**
+- **Never the same template twice in a row** on the channel: each run leaves an artifact `template-<id>`; `slots.mjs` reads those of the videos right before and after and the picker leaves them out. If nothing else fits, a showcase Short takes the slot.
+- **Rules for every template:** no real people, brands, logos, kits or products; generic models only; facts from the saved sources only. Stories mainly about deaths or victims, violent crime, war violence or terror are filtered out by `avoid()` before any model reads them. Politics and disasters are out too, unless a template says `"allows": ["politics"]` or `["disaster"]` (map explainer, how a decision works, Earth forces: the science or the process, never sides or casualties).
+- **Adding one:** write the JSON; new shots go in `blocks.mjs` and `acts.py`; preview locally; one manual run with `script_only`, then the draft; then set `live`.
+
+| Template | Group | Fits | Status |
+| --- | --- | --- | --- |
+| `injury` | Sports | injury without contact | live |
+| `contact` | Sports | tackle or collision: knee, ankle, ACL | live |
+| `head-impact` | Sports | concussion, helmets, head-injury rules | test |
+| `ball-physics` | Sports | one kick, throw or shot (football, soccer, basketball, baseball) | test |
+| `transfer-money` | Sports | fee, contract, salary: the pile at real size, then houses, cars… | test |
+| `body-stress` | Sports | what extreme effort does to heart, lungs, brain, legs | test |
+| `stock` | Money | share price moves of 5% or more | live |
+| `scale` | Universal | one thing at its real size, 3 to 1,000 m | live |
+| `crowd` | Universal | a big number as people, money or miles | live |
+| `body` | Health | an organ or the bloodstream | live |
+
+**Still to build, in this order,** about 4 per batch: record crowd (Sports); where the money goes, factory (Money); how it works, data and hacks (never real hacking steps), energy and EVs, new gadget (Tech); rocket and orbit, space scale, weather, Earth forces, nature discovery (Science); how a medicine works, health study (Health); map explainer, how a decision works (World: neutral, no politicians, no sides). New places they need: space, map and globe, trading floor, factory, nature.
 
 ## AI models
 
