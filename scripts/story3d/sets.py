@@ -13,7 +13,7 @@ All procedural and ours: no real club, league, sponsor, stadium or logo.
 Every function returns (objects, [tick]); a tick(f, t) runs before each
 frame is drawn: f = Blender frame, t = seconds into the shot.
 """
-import math
+import re, math
 import numpy as np
 import bpy
 from bl import *
@@ -125,7 +125,7 @@ def night(x0, y0, y1, rows=(9, 11), floor=1.1, sport="football", clock_text="1:3
         for o, o2, a, w in groups: z_ = .10 * abs(math.sin(math.pi * w * t + a)); sw = .05 * math.sin(2 * math.pi * .55 * t + a); o.location = (sw * .5, sw * .5, z_); o2.location = (sw * 2, sw * 2, z_ * 1.3)
     ticks.append(bounce)
     # Floodlight masts in the corners, with the light hanging in the haze.
-    lamp = glow("mastlamp", (1, .95, .86), 85); steel = plain("mast", srgb("#1B2C31"), .5); haze = card_material("haze", (1, .93, .80), .085); H = top + (13 if not indoor else 4)
+    lamp = glow("mastlamp", (1, .95, .86), 85); steel = plain("mast", srgb("#1B2C31"), .5); haze = card_material("haze", (1, .93, .80), .085 if not indoor else .03); H = top + (13 if not indoor else 4)
     spots = [(sx * (x0 + depth * .75), y) for sx in (-1, 1) for y in (y1 + .16 * L, y1 + .60 * L)] + [(sx * x0 * .62, y0 + depth + 3) for sx in (-1, 1)] if not indoor else [(sx * x0 * .8, y) for sx in (-1, 1) for y in (y1 + .25 * L, y1 + .7 * L)]
     for x, y in spots:
         if not indoor: pole("mast", [(x, y, 0), (x, y, H)], .35, steel); keep(bpy.context.scene.collection.objects[-1])
@@ -153,11 +153,13 @@ def night(x0, y0, y1, rows=(9, 11), floor=1.1, sport="football", clock_text="1:3
     def text(s, x, z, size, m):
         c_ = bpy.data.curves.new("sbtext", "FONT"); c_.body = s; c_.size = size * k; c_.align_x = "CENTER"; c_.align_y = "CENTER"; c_.space_character = 1.08; c_.offset = .010 * size * k; c_.materials.append(m); o = bpy.data.objects.new("sbtext", c_); o.location = (x * k, by - .05 * k, bz + z * k); o.rotation_euler = (math.pi / 2, 0, math.pi); bpy.context.scene.collection.objects.link(o); return keep(o)
     ct = text(clock_text, 0, 2.1, 2.9, led); text(score[0], 4.6, -2.1, 2.9, white); text(score[1], -4.6, -2.1, 2.9, white); text("HOME", 4.6, -.18, .95, white); text("AWAY", -4.6, -.18, .95, white); text(period, 0, -1.9, 1.4, led)
-    mm, _, ss = clock_text.partition(":"); start = int(mm) * 60 + int(ss or 0); way = 1 if sport == "soccer" else -1
+    # Baseball has no clock (the inning stands still), and neither has a text that is not a time.
+    runs = sport != "baseball" and re.fullmatch(r"\d{1,3}:[0-5]\d", clock_text); mm, _, ss = (clock_text if runs else "0:00").partition(":"); start = int(mm) * 60 + int(ss); way = 1 if sport == "soccer" else -1
     def run(f, t):
         q = max(0, start + way * int(max(0, t - shown) + .35)); s = "%d:%02d" % (q // 60, q % 60)
         if ct.data.body != s: ct.data.body = s
-    ticks.append(run); return objs, ticks, dict(board=np.array([0, by, bz]), k=k, side=np.array([-x0, cy, floor]), depth=depth, top=top)
+    if runs: ticks.append(run)
+    return objs, ticks, dict(board=np.array([0, by, bz]), k=k, side=np.array([-x0, cy, floor]), depth=depth, top=top)
 
 def turf(y0=3.0, y1=-24.0, half=4.0, seed=2, lines=None):
     """Blades of grass: one tile of them, placed many times. lines: what is

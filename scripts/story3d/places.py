@@ -239,6 +239,6 @@ def clinic(trend=-1):
 
 CHART_VALUES = []
 # ambient light, sky colour, and how strong the three lights near the figure are
-MOOD = {"football": (.62, 1.0), "soccer": (.62, 1.0), "basketball": (.60, .9), "baseball": (.62, 1.0), "athletics": (.62, 1.0), "office": (.42, .72), "open": (.55, 1.0), "clinic": (.34, .62)}
+MOOD = {"football": (.62, 1.0), "soccer": (.62, 1.0), "basketball": (.40, .62), "baseball": (.62, 1.0), "athletics": (.62, 1.0), "office": (.42, .72), "open": (.55, 1.0), "clinic": (.34, .62)}
 def build(look, trend=-1):
     CHART_VALUES.clear(); TURF.clear(); STAND.clear(); office(trend) if look == "office" else globals()[look](); return MOOD[look]
