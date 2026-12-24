@@ -220,6 +220,13 @@ async function uploadOne(story, accessToken) {
 }
 
 async function main() {
+  // Off unless the repo variable UPLOAD_NEWS_SHORTS is "true": YouTube gets
+  // the 3D Shorts (scripts/story3d/) instead of the site's news videos.
+  if (process.env.UPLOAD_NEWS_SHORTS !== "true") {
+    console.log("[upload] switched off (UPLOAD_NEWS_SHORTS is not \"true\"); nothing uploaded");
+    return;
+  }
+
   // Newest first, and never a story that already failed once. Before,
   // the queue was oldest-first and retried failures forever, so one
   // broken story (e.g. its file already deleted by storage cleanup) sat

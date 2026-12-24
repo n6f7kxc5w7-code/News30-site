@@ -1,5 +1,14 @@
 name: Upload to YouTube
 
+# SWITCHED OFF (December 2026): the regular news videos no longer go to
+# YouTube; the channel gets the 3D "Story behind the headline" Shorts
+# instead (story3d.yml). news30.live is not affected.
+#
+# To switch it back on: Settings → Secrets and variables → Actions →
+# Variables → UPLOAD_NEWS_SHORTS = true. Any other value, or no value,
+# means off, and every run is skipped (also one started by hand). Mind the
+# quota then: one upload is 1600 of 10,000 units a day.
+
 # Runs a few hours after the ingest/process crons, so renders have had
 # time to finish and there is something in `ready` to pick up.
 #
@@ -30,6 +39,7 @@ concurrency:
 
 jobs:
   upload:
+    if: vars.UPLOAD_NEWS_SHORTS == 'true'
     runs-on: ubuntu-latest
     # Uploads are slow but not six-hours slow. If it hangs, something is
     # wrong and it should fail rather than sit there.
@@ -49,6 +59,7 @@ jobs:
 
       - name: Upload pending videos
         env:
+          UPLOAD_NEWS_SHORTS: ${{ vars.UPLOAD_NEWS_SHORTS }}
           YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
           YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
           YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}

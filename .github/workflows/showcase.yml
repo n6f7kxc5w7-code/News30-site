@@ -5,15 +5,18 @@
 # News30). See scripts/showcase/index.js for how stories are picked and
 # what each format contains.
 #
+# THE WEEKLY RUN IS OFF: these formats are now the fallback for the daily
+# 3D Shorts (story3d.yml uses one when no story fits a 3D template). To get
+# the extra Sunday batch back, set the repo variable SHOWCASE_WEEKLY=true.
+# Starting this by hand always works.
+#
 # Everything goes up PRIVATE with a scheduled publish time (Mon, Wed and
 # Fri at ~17:05 Oslo), so YouTube publishes it by itself and there is a
 # window to stop one in Studio. Nothing is public at upload.
 #
 # Quota: each upload is 1600 units of the 10,000/day default, max 3 per
-# run (4800). The news uploads (upload.yml) can use up to 9600 a day, so
-# on Sundays its 17:00 run may stop early on quota. It stops cleanly and
-# the stories stay queued for Monday. Both workflows share one
-# concurrency group, so they never upload at the same time.
+# run (4800); the two daily 3D Shorts use 3200. All upload workflows share
+# one concurrency group, so they never upload at the same time.
 #
 # Times are UTC: 11:00 UTC is 12:00 Oslo in winter, 13:00 in summer.
 #
@@ -49,6 +52,7 @@ concurrency:
 
 jobs:
   showcase:
+    if: github.event_name != 'schedule' || vars.SHOWCASE_WEEKLY == 'true'
     runs-on: ubuntu-latest
     # Typical run: ~1 min setup, ~1-2 min per video. If it hangs, fail.
     timeout-minutes: 40

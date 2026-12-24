@@ -81,6 +81,9 @@ SHOCK = dict(_legs, lean=9, side=0, chest_yaw=0, head=13, shR=128, elR=128, shL=
 SLUMP = dict(_legs, lean=17, side=2, chest_yaw=0, head=30, shR=-6, elR=14, shL=-4, elL=12, saR=7, saL=7, curl=16)
 CHEER = dict(_legs, lean=-5, side=0, chest_yaw=0, head=-16, shR=158, elR=38, shL=152, elL=48, saR=20, saL=22, curl=74)
 OFFICE = ("walk", "screen", "shock", "slump", "cheer")
+LOOKUP = dict(_legs, lean=-7, side=0, chest_yaw=0, head=-24, shR=4, elR=14, shL=2, elL=16, saR=11, saL=11, curl=24)
+# Shots where the figure just stands (some look up at what is in front).
+STILL = ("stand", "meet", "rise", "compare", "around", "many", "above", "scan", "organ", "trouble", "flow")
 
 def solve_head(body, a, S, warm):
     """A hand onto the side of the head, wherever the head is."""
@@ -94,12 +97,12 @@ def solve_head(body, a, S, warm):
 def office_clip(body, kind, seconds, fps, k0, k1):
     n = int(round(seconds * fps)) + 2; frames = []; ts = (np.arange(n) - 1) / fps; warm = {"L": None, "R": None}; y = 0.; grounded = lambda F: -min(p[:, 2].min() for p in body.soles(F).values()); prev = None
     for i, t in enumerate(ts):
-        if kind == "walk": a = walk(.92 * t)
+        if kind in ("walk", "among"): a = walk(.92 * t)
         else:
             b = 2 * np.pi * .28 * (t + 3 * k0); a = dict(STAND); a["lean"] += .5 * np.sin(b); a["chest_yaw"] += 2 * np.sin(b * .6); a["head"] += .8 * np.sin(b + 1)
-            k = {"screen": 0., "shock": smoothstep(.05, .55, t + (9 if k0 else 0)), "slump": smoothstep(-.1, 1.1, t + (9 if k0 else 0)), "cheer": smoothstep(.0, .35, t + (9 if k0 else 0))}[kind]
+            k = {"screen": 0., "shock": smoothstep(.05, .55, t + (9 if k0 else 0)), "slump": smoothstep(-.1, 1.1, t + (9 if k0 else 0)), "cheer": smoothstep(.0, .35, t + (9 if k0 else 0)), "meet": smoothstep(.1, 1.0, t + (9 if k0 else 0)), "rise": 1., "around": 1.}.get(kind, 0.)
             if k:
-                q = dict({"shock": SHOCK, "slump": SLUMP, "cheer": CHEER}[kind]); q["lean"] += .9 * np.sin(b)
+                q = dict({"shock": SHOCK, "slump": SLUMP, "cheer": CHEER}.get(kind, LOOKUP)); q["lean"] += .9 * np.sin(b)
                 if kind == "shock": q["head"] += 3 * np.sin(b * 1.7)
                 if kind == "cheer": w = np.sin(2 * np.pi * 1.7 * t); q["shR"] += 9 * w; q["shL"] += 9 * w; q["elR"] -= 12 * w; q["elL"] -= 12 * w; c = 9 * max(0, -w); q["kneeR"] += 2 * c; q["kneeL"] += 2 * c; q["hipR"] += c; q["hipL"] += c; q["ankleR"] += c; q["ankleL"] += c
                 a = mix(a, q, k)
@@ -108,11 +111,11 @@ def office_clip(body, kind, seconds, fps, k0, k1):
                         warm[S] = solve_head(body, a, S, warm[S]); 
                         for name, v in zip(("sh", "sa", "el"), warm[S]): a[name + S] = STAND[name + S] * (1 - k) + v * k
         F = body.fk(a); so = body.soles(F); z = grounded(F)
-        if kind == "walk":
+        if kind in ("walk", "among"):
             foot = "L" if so["L"][:, 2].min() < so["R"][:, 2].min() else "R"; j = int(np.argmin(so[foot][:, 2])); cur = {q: so[q][:, 1].copy() for q in so}
             v = 1.32 if prev is None else np.clip((cur[foot][j] - prev[foot][j]) * fps, .9, 1.8); y -= v / fps; prev = cur
         frames.append(dict(fk=F, root=np.array([0, y, z]), phase=0.))
-    if kind == "walk":
+    if kind in ("walk", "among"):
         for ax in (1, 2):    # even out speed and height
             q = np.array([f["root"][ax] for f in frames]); w = np.exp(-.5 * (np.arange(-4, 5) / 1.8) ** 2); lo, hi = q[1] - q[0], q[-1] - q[-2]; q = np.concatenate([q[0] + lo * np.arange(-4, 0), q, q[-1] + hi * np.arange(1, 5)])
             for f, v in zip(frames, np.convolve(q, w / w.sum(), "valid")): f["root"][ax] = v
@@ -213,14 +216,77 @@ LOAD = {
     "ankle":      dict(swing=(-.10, .10), at=.07, hold=H_KNEE, roll=17),
 }
 
+# ── contact: two generic players meet ──
+HIT = .46                 # when in the shot they touch (0-1)
+TACKLE = dict(lean=44, side=0, chest_yaw=0, head=-34, shR=78, elR=42, saR=30, shL=78, elL=42, saL=30, curl=34)      # low, arms out
+BUMP = dict(lean=16, side=0, chest_yaw=14, head=-4, shR=34, elR=88, saR=26, shL=26, elL=92, saL=28, curl=50)        # upright, shoulder first
+STRUCK = dict(lean=22, side=0, pelvis_yaw=-6, chest_yaw=16, pelvis_roll=0, head=14, hipR=38, kneeR=52, ankleR=-12, toesR=0, hipL=62, kneeL=74, ankleL=-14, toesL=0, abdR=8, abdL=12, shR=74, elR=34, saR=52, shL=62, elL=44, saL=58, curl=18)
+def turned(F, Q, pivot): return {n: (Q @ R, pivot + Q @ (p - pivot)) for n, (R, p) in F.items()}
+def clash(body, seconds, fps, target, low=None):
+    """→ (the Runner's frames, the other player's frames). Time slows down
+    around the hit. The shot ends before anyone reaches the ground hard."""
+    low = target != "concussion" if low is None else low
+    n = int(round(seconds * fps)) + 2; ts = (np.arange(n) - 1) / fps; h = HIT * seconds; ours, theirs = [], []; tau = 0.; taus = []
+    sub = 8
+    for i, t in enumerate(ts):
+        taus.append(tau)
+        for j in range(sub): q = t + j / (fps * sub); tau += (.36 - .16 * smoothstep(h - .45, h - .05, q) + .36 * smoothstep(h + .2, h + .8, q)) / (fps * sub)
+    t0 = np.interp(h, ts, taus); psi = 180 - 38      # they come from ahead, a little from the side
+    toward = rz(psi) @ np.array([0, -1., 0]); pelvis = (body.b["upperleg01.L"]["h"] + body.b["upperleg01.R"]["h"]) / 2; low_pt = lambda F: min(min(F[k][1][2] for k in F) - .05, min(p[:, 2].min() for p in body.soles(F).values()))
+    for t, ta in zip(ts, taus):
+        d = ta - t0; after = max(0., d); k = smoothstep(0, .16, after)
+        a = sprint(.62 + RUN * d); a = mix(a, STRUCK, smoothstep(-.02, .15, d)); F = body.fk(a)
+        v = 6.2 * min(d, 0); fall = 78 * smoothstep(0, .62, after); shove = toward * (2.3 * after - 1.2 * after ** 2)
+        # Tip over backwards and sideways, pushed along by the hit.
+        Q = axis_rot(np.cross([0, 0, 1.], toward), fall * .92) @ rz(-14 * k); F = turned(F, Q, pelvis)
+        z = .06 + .10 * np.sin(np.pi * min(1, after / .5)) - 1.9 * after ** 2 * 1.35; z0 = -low_pt(F); ground = z0 if d < 0 else 0
+        if d < 0: q = (.62 + RUN * d) % .5; ground = -low_pt(F) + (.07 * np.sin(np.pi * (q - TOE_OFF) / (.5 - TOE_OFF)) if q > TOE_OFF else 0.); hz = ground
+        else: hz = max(z0, hit_z + z)
+        if d < 0: hit_z = hz - .06
+        ours.append(dict(fk=F, root=np.array([0, -v, 0]) + shove * (d > 0) + [0, 0, hz], phase=0.))
+        b = mix(sprint(.10 + RUN * d), {**sprint(.10 + RUN * d), **(TACKLE if low else BUMP)}, smoothstep(-.55, -.12, d))
+        if d > 0: b = mix(b, {**b, "hipR": 20, "kneeR": 60, "hipL": -5, "kneeL": 50}, smoothstep(0, .3, d))
+        G = body.fk(b); G = turned(G, rz(psi) @ (rx(22 * smoothstep(0, .6, after)) if low else rx(-16 * smoothstep(0, .5, after))), pelvis)
+        reach = .80 if low else .50; along = 5.4 * min(d, 0) + (2.0 * after - 1.0 * after ** 2) * (1 if low else .5)
+        zz = -low_pt(G); lift = zz + (0 if d > 0 else (.07 * np.sin(np.pi * (((.10 + RUN * d) % .5) - TOE_OFF) / (.5 - TOE_OFF)) if ((.10 + RUN * d) % .5) > TOE_OFF else 0.))
+        side = np.cross(toward, [0, 0, 1.]) * (.10 if low else -.16)
+        theirs.append(dict(fk=G, root=toward * (along - reach) + side + [0, 0, lift - (.10 if low else 0) * 0], phase=0.))
+    for fr in (ours, theirs):      # no jumps in height
+        z = np.array([f["root"][2] for f in fr]); k = np.exp(-.5 * (np.arange(-4, 5) / 1.6) ** 2)
+        for f, q in zip(fr, np.convolve(np.pad(z, 4, mode="edge"), k / k.sum(), "valid")): f["root"][2] = q
+    return ours, theirs
+
+# Sitting on the ground, one knee up, the hurt leg out in front.
+SIT = dict(lean=24, side=2, pelvis_yaw=0, chest_yaw=-6, pelvis_roll=0, head=18, hipR=113, kneeR=52, ankleR=-20, toesR=0, hipL=126, kneeL=84, ankleL=-42, toesL=0, abdR=3, abdL=9, shR=58, elR=30, saR=12, shL=52, elL=36, saL=12, curl=26)
+def reach(body, a, S, goal, warm):
+    """A hand to a point given by goal(F)."""
+    K = ("sh" + S, "sa" + S, "el" + S); x = np.array(warm if warm is not None else [a[k] for k in K], float)
+    def err(x):
+        F = body.fk({**a, **dict(zip(K, x))}); W, wp = F["wrist." + S]; return np.concatenate([wp + W @ (body.b["finger3-1." + S]["h"] - body.b["wrist." + S]["h"]) * .8 - goal(F), .0006 * (x - np.array([55, 12, 40]))])
+    for _ in range(14): e = err(x); J = np.stack([(err(x + d) - e) / .5 for d in np.eye(3) * .5], 1); x = np.clip(x - np.linalg.lstsq(J, e, rcond=None)[0].clip(-12, 12), [-20, -25, 2], [130, 70, 140])
+    return x
+def down_clip(body, seconds, fps, target, k0=0.0):
+    n = int(round(seconds * fps)) + 2; frames = []; warm = {"L": None, "R": None}; head = target == "concussion"
+    for i in range(n):
+        t = (i - 1) / fps + 3 * k0; a = dict(SIT); b = 2 * np.pi * .38 * t; a["lean"] += 2.2 * np.sin(b) + (8 if head else 0); a["head"] += 3 * np.sin(b + .8) + (6 if head else 0); a["kneeR"] += 1.2 * np.sin(b); a["hipR"] += .6 * np.sin(b)
+        if head: a.update(hipR=122, kneeR=80, ankleR=-42)
+        for S, m in (("R", -1), ("L", 1)):
+            if head: warm[S] = solve_head(body, a, S, warm[S])
+            else: warm[S] = reach(body, a, S, lambda F, m=m: F["lowerleg01.R"][1] + np.array([m * .058, -.030, .050]), warm[S])
+            a["sh" + S], a["sa" + S], a["el" + S] = warm[S]
+        F = body.fk(a); hip = min(F["upperleg01.L"][1][2], F["upperleg01.R"][1][2]); frames.append(dict(fk=F, root=np.array([0, 0, max(.125 - hip, -min(p[:, 2].min() for p in body.soles(F).values()))]), phase=0.))
+    return frames
+
 def clip(body, kind, target, seconds, fps, k0=0.0, k1=1.0):
     """Frames for one shot (one extra at each end, so motion blur has
     neighbours). kind: sprint, slow, xray, injury, pullup, hold, or one of
     OFFICE.
     k0..k1: which part of the slow phase range this shot covers, so
     several x-ray shots in a row move on instead of repeating."""
-    if kind in OFFICE: return office_clip(body, kind, seconds, fps, k0, k1)
-    L = LOAD[target]; body.hold = L["hold"]; sub = 8; dt = 1 / (fps * sub); n = int(round(seconds * fps)) + 2; lead = sub
+    if kind in OFFICE or kind in STILL or kind == "among": return office_clip(body, kind, seconds, fps, k0, k1)
+    if kind == "clash": return clash(body, seconds, fps, target)[0]
+    if kind == "down": return down_clip(body, seconds, fps, target, k0)
+    L = LOAD.get(target, LOAD["knee"]); body.hold = L["hold"]; sub = 8; dt = 1 / (fps * sub); n = int(round(seconds * fps)) + 2; lead = sub
     ts = (np.arange(n * sub) - lead) * dt; dur = max(seconds, .2)
     if kind == "sprint": ph = .30 + RUN * ts
     elif kind == "slow": a, b = L["swing"]; ph = a + (b - a) * (k0 + (k1 - k0) * ts / dur)

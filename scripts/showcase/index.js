@@ -31,6 +31,10 @@
 //   SHOWCASE_MAX_UPLOADS 1-3, default 3 (quota: 1600 units each)
 //   SHOWCASE_DRAFT       "true": upload as a private draft with NO
 //                        publish date and don't mark stories as used
+//   SHOWCASE_PUBLISH_AT  ISO time: publish then instead of on the format's
+//                        own weekday, and upload only ONE video: the first
+//                        format in SHOWCASE_FORMATS that has enough stories.
+//                        Used by story3d.yml when no story fits a 3D shot.
 //   SHOWCASE_OUT         folder to copy the rendered MP4s to (optional)
 //
 // Required migration (Supabase → SQL editor):
@@ -136,7 +140,9 @@ async function main() {
   const formats = (process.env.SHOWCASE_FORMATS || ALL_FORMATS.join(","))
     .split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
   for (const f of formats) if (!ALL_FORMATS.includes(f)) throw new Error("unknown format: " + f);
-  const maxUploads = Math.min(HARD_MAX_UPLOADS, Math.max(0, parseInt(process.env.SHOWCASE_MAX_UPLOADS || "3", 10) || 0));
+  const slot = process.env.SHOWCASE_PUBLISH_AT || "";
+  if (slot && !(Date.parse(slot) - Date.now() >= 12 * 3600000)) throw new Error("SHOWCASE_PUBLISH_AT must be at least 12 hours ahead: " + slot);
+  const maxUploads = slot ? 1 : Math.min(HARD_MAX_UPLOADS, Math.max(0, parseInt(process.env.SHOWCASE_MAX_UPLOADS || "3", 10) || 0));
   log("formats:", formats.join(", "), "| max uploads:", maxUploads, "(" + maxUploads * INSERT_UNITS + " quota units)", DRAFT ? "| DRAFT mode" : "");
 
   const supabase = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"));
@@ -183,9 +189,15 @@ async function main() {
 
     let token = null;
     for (const format of formats) {
+      if (slot && uploaded) break;
       try {
         const picked = await take(NEEDS[format], MIN_VIDEO_SECONDS[format]);
         if (picked.length < NEEDS[format]) {
+          if (slot && format !== formats[formats.length - 1]) {
+            log("not enough stories for", format + ", trying the next format");
+            for (const s of picked) used.delete(s.id);
+            continue;
+          }
           throw new Error("not enough eligible stories for " + format + " (need " + NEEDS[format] + ", found " + picked.length + ")");
         }
         log("──", format, "→", picked.map((s) => (s.headline || "").slice(0, 50) + " [" + (counts.get(s.id) || 0) + " sessions]").join(" | "));
@@ -210,7 +222,7 @@ async function main() {
         }
         const snippet = showcaseSnippet(format, picked);
         if (DRAFT) snippet.title = ("[Draft] " + snippet.title).slice(0, 100);
-        const publishAt = DRAFT ? null : publishAtFor(format);
+        const publishAt = DRAFT ? null : slot ? new Date(slot).toISOString() : publishAtFor(format);
         token = token || (await getAccessToken());
         const id = await uploadPrivate(await fs.readFile(outPath), snippet, publishAt, token);
         uploaded++;

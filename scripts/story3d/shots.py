@@ -1,0 +1,51 @@
+"""Where the camera goes in the newer shots (scene.py has the first ones).
+
+camera(kind, variant, u, c) → position, aim, lens, or None.
+u: 0-1 through the shot. c: what the shot can look at:
+  hip   the Runner's hip, smoothed        head  the Runner's head
+  mid   the highlighted body part         orbit(center, azimuth, r, dz)
+  az, close   from which side and how close to look at that part
+  size  the object: L, W, H in metres, at c["y"] (its near end), "long" or not
+  crowd half width, length and depth of the crowd or the stacks
+"""
+import math
+import numpy as np
+from motion import smoothstep as S
+
+V = lambda *a: np.array(a, float)
+TAN = 18 / 50                      # half the frame height at 50 mm, at 1 m
+
+def fit(h, frac=.50): return h / (2 * TAN * frac)      # distance at which h fills frac of the height
+
+def camera(kind, var, u, c):
+    hip, e = c["hip"], S(0, 1, u)
+    if kind == "clash": a = math.radians(-24 + 20 * u); r = 7.4 - 3.9 * S(0, .62, u); y = -.12 + (1.0 * min(.6, hip[1]) if u > .46 else 0) * S(.46, .8, u); return V((-1 if c["low"] else 1) * r * math.cos(a), y + r * math.sin(a), .80 + .08 * u), V(0, y, .86 - .10 * u), 50
+    if kind == "down": return ((V(-2.35 + .25 * u, -1.75 + .1 * u, .78), V(0, -.22, .36), 46), (V(-1.1, -2.5 + .2 * u, .42), V(0, -.2, .42), 46))[var % 2]
+    if kind == "stand": return ((hip + V(-1.0 + .1 * u, -2.85 + .45 * u, .16), hip + V(0, 0, .20), 40), (hip + V(-2.6, -.95 + .5 * u, .10), hip + V(0, -.05, .16), 42), (hip + V(1.15, -2.2 + .1 * u, -.25 + .1 * u), hip + V(0, 0, .28), 38))[var % 3]
+    if kind == "scan": return c["orbit"](c["chest"], -52 - 34 * u, 3.0 - .75 * u, .02), c["chest"], 50
+    if kind in ("organ", "trouble"):
+        m, r = c["mid"], c["close"]; az = c["az"]
+        return ((c["orbit"](m, az - 22 + 34 * u, r * (1.18 - .22 * u), .02), m, 50), (c["orbit"](m, az + 34 - 28 * u, r * (1.0 - .12 * u), .10 * r), m, 50), (c["orbit"](m, az - 6 + 14 * u, r * (.86 - .16 * u), -.06 * r), m, 50))[(var + (kind == "trouble")) % 3]
+    if kind == "among": return ((hip + V(-.10, -2.35 + .25 * u, .52), hip + V(.02, .4, .18), 34), (hip + V(.62 - .1 * u, -2.0 + .1 * u, -.10), hip + V(-.04, .4, .26), 32))[var % 2]
+    if kind in ("many", "above"):
+        w, f, b = c["crowd"]; h = max(1.8, c.get("tall", 1.8)); g = c.get("grow", 1.0) if kind == "many" else 1.0; reach = max(6.0, 1.12 * (f + b)); tilt = math.radians(27 if kind == "many" else 40 + 12 * u)
+        d1 = max(2 * w / (2 * TAN * .5625 * .92), (f + b) * math.sin(tilt) / (2 * TAN * .62)); d = 3.4 * (d1 / 3.4) ** (S(0, 1, .08 + .92 * g) if kind == "many" else 1 - .06 * u)
+        k = (d - 3.4) / max(.01, d1 - 3.4); aim = V(0, -(f - b) / 2 * k * .92, 1.05 * (1 - k)); a = math.radians((8 if kind == "many" else -14 + 22 * u)); t2 = math.radians(6) * (1 - min(1, 3 * k)) + tilt * min(1, 3 * k)
+        # Aim a little below the middle, so the captions cover empty ground.
+        return aim + d * V(-math.sin(a) * math.cos(t2), -math.cos(a) * math.cos(t2), math.sin(t2)), aim - V(0, .0, .06 * d * min(1, 2 * k)), 50
+    if "size" not in c: return None
+    L, W, H, near = c["size"]; far = near - L; long = L > 1.6 * H
+    if kind == "meet":       # behind the Runner, the thing towering over them
+        return ((hip + V(-.9 - .2 * u, 3.1 + .5 * u, -.25), hip + V(.15, -4, 1.0 + 1.1 * e), 30), (hip + V(1.3, 2.3 + .6 * u, -.62), hip + V(-.15, -4, 1.7 + .9 * e), 27), (hip + V(-1.0 + .1 * u, -2.5 + .3 * u, .1), hip + V(0, 0, .32), 38))[var % 3]
+    cx, cy = 0., (near + far) / 2
+    if kind == "rise":
+        if long: d = fit(L * .9, .58); p1 = V(-d * .62, near + d * .40, d * .42); t1 = V(0, cy, H * .2 - .035 * d)
+        else: d = fit(H, .46); p1 = V(-d * .42, near + d * .90, H * .30 + 1); t1 = V(0, cy * .5, H * .26)
+        p0, t0 = hip + V(-1.3, 2.7, -.1), hip + V(.1, -3, .7); k = S(0, .92, u); g = k ** 2.2 if d > 40 else k; return p0 + (p1 - p0) * g, t0 + (t1 - t0) * (k ** .7 if not long else g), 50
+    if kind == "compare":    # straight from the side; long things from above
+        if long: d = max(fit(L * 1.12, .62), 2 * c["width"] / (2 * TAN * .5625 * .86)); mid = V(c["mx"], (c["top"] + far) / 2 - .05 * L, 0); return mid + V(.0, .10 * d, d * (1.06 - .06 * u)), mid + V(0, .085 * d, 0), 50
+        d = max(fit(H, .36), c["width"] / (2 * TAN * .5625 * .82)); mid = V(0, c["my"], H / 2 - .21 * TAN * d); return mid + V(-d * (1.05 - .05 * u), 0, mid[2] + H * .02), mid, 50
+    if kind == "around":
+        if long: a = math.radians(62 - 24 * u); r = max(W, 3) * .5 + L * .72; m = -1 if var % 2 else 1; return V(-m * r * math.cos(a), cy + r * math.sin(a), H * .6 + L * .13), V(0, cy + L * .06, H * .30 - L * .03), 44
+        a = math.radians(30 + 40 * u); r = max(W, H * .30) + H * .22; z = H * (.50 + .42 * e) if var % 2 == 0 else H * .10; return V(-r * math.cos(a), cy + r * math.sin(a), z), V(0, cy, H * (.62 + .16 * e) if var % 2 == 0 else H * .42), 38
+    return None

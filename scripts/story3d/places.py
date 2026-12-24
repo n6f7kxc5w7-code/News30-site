@@ -199,8 +199,41 @@ def office(trend=-1):
     l, nt = mat("chartline"); uv = add(nt, "ShaderNodeSeparateXYZ", {0: add(nt, "ShaderNodeUVMap").outputs[0]}).outputs; pr = value(nt, "chart"); CHART_VALUES.append(pr); pr.default_value = 1
     add(nt, "ShaderNodeOutputMaterial", {"Surface": add(nt, "ShaderNodeMixShader", {0: math_(nt, "LESS_THAN", uv[0], pr), 1: add(nt, "ShaderNodeBsdfTransparent").outputs[0], 2: add(nt, "ShaderNodeEmission", {0: (*(CORAL if trend < 0 else AMBER), 1), 1: 3.2}).outputs[0]}).outputs[0]}); mesh_obj("chartline", vv, ff, [l], uv=uu)
 
+def night_sky(nt):
+    """Stars, and a warm glow along the horizon."""
+    d = add(nt, "ShaderNodeSeparateXYZ", {0: add(nt, "ShaderNodeTexCoord").outputs["Generated"]}).outputs; z = math_(nt, "MAXIMUM", d[2], 0); k = math_(nt, "EXPONENT", math_(nt, "MULTIPLY", z, -7))
+    v = add(nt, "ShaderNodeTexVoronoi", {"Vector": add(nt, "ShaderNodeTexCoord").outputs["Generated"], "Scale": 95}); star = math_(nt, "MULTIPLY", math_(nt, "LESS_THAN", v.outputs["Distance"], .055), math_(nt, "GREATER_THAN", add(nt, "ShaderNodeSeparateColor", {0: v.outputs["Color"]}).outputs[0], .62))
+    col = _mix(nt, k, srgb("#0B1C22"), srgb("#3C6068")); col = _mix(nt, math_(nt, "MULTIPLY", math_(nt, "EXPONENT", math_(nt, "MULTIPLY", z, -26)), .75), col, srgb("#C98B4A")); col = _mix(nt, math_(nt, "MULTIPLY", star, math_(nt, "SUBTRACT", 1, k)), col, (.9, .95, 1))
+    return add(nt, "ShaderNodeBackground", {0: col, 1: .9})
+
+def open(trend=-1):
+    """A wide concrete apron at night, hills on the horizon, amber edge
+    lights: room for anything from one person to a skyscraper."""
+    m, nt = mat("apron"); p = _pos(nt); P = add(nt, "ShaderNodeNewGeometry").outputs["Position"]; fine = add(nt, "ShaderNodeTexNoise", {"Vector": P, "Scale": 45, "Detail": 3}).outputs[0]; big = add(nt, "ShaderNodeTexNoise", {"Vector": P, "Scale": .22, "Detail": 4}).outputs[0]
+    joint = _any(nt, _every(nt, p[0], 5, .035, 2.5), _every(nt, p[1], 5, .035, 1)); slab = add(nt, "ShaderNodeTexWhiteNoise", {"Vector": add(nt, "ShaderNodeCombineXYZ", {0: math_(nt, "FLOOR", math_(nt, "DIVIDE", math_(nt, "ADD", p[0], 2.5), 5)), 1: math_(nt, "FLOOR", math_(nt, "DIVIDE", math_(nt, "SUBTRACT", p[1], 1), 5))}).outputs[0]}).outputs["Value"]
+    col = _mix(nt, big, srgb("#33484C"), srgb("#5A6C6C")); col = _mix(nt, math_(nt, "MULTIPLY", slab, .35), col, srgb("#2B3F44")); col = _mix(nt, math_(nt, "MULTIPLY", fine, .3), col, srgb("#1E2E32")); col = _mix(nt, joint, col, srgb("#101C1F")); far = math_(nt, "SMOOTH_MIN", math_(nt, "DIVIDE", add(nt, "ShaderNodeCameraData").outputs["View Distance"], 2600), 1); col = _mix(nt, far, col, srgb("#14262B")); _surface(nt, col, .78, fine, .003, .5, spec=.25); ground(m, 2600, 2600, -2600)
+    hill = glow("hill", srgb("#0F2329"), 1.0); rng = random.Random(6); n = 140; top = [38 + 26 * math.sin(i * .13) + 16 * math.sin(i * .31 + 2) + rng.uniform(0, 7) for i in range(n)]; v, f = [], []
+    for i in range(n): a = 2 * math.pi * i / n; v += [(2300 * math.cos(a), 2300 * math.sin(a), -5), (2300 * math.cos(a), 2300 * math.sin(a), top[i] + 24)]; f.append((2 * i, 2 * i + 1, (2 * i + 3) % (2 * n), (2 * i + 2) % (2 * n)))
+    mesh_obj("hills", v, f, [hill]); lamp = glow("edge", (1, .70, .32), 14)
+    for s in (-1, 1):
+        for k in range(-20, 21): box("edge", (s * 62, k * 20, .25), (.35, .35, .5), lamp)
+    # Big things need light from far away, not from beside the figure.
+    for nm, rot, e, c in (("sun", (math.radians(52), 0, math.radians(-38)), 2.1, (1, .95, .87)), ("back", (math.radians(66), 0, math.radians(150)), 1.5, (1, .74, .45))): l = bpy.data.lights.new(nm, "SUN"); l.energy = e; l.color = c; l.angle = .03; o = bpy.data.objects.new(nm, l); o.rotation_euler = rot; bpy.context.scene.collection.objects.link(o)
+
+def clinic(trend=-1):
+    """A quiet examination room in the evening."""
+    m, nt = mat("vinyl"); P = add(nt, "ShaderNodeNewGeometry").outputs["Position"]; fine = add(nt, "ShaderNodeTexNoise", {"Vector": P, "Scale": 60, "Detail": 2}).outputs[0]; _surface(nt, _mix(nt, fine, srgb("#6F8587"), srgb("#879A9A")), .35, spec=.4)
+    X0, X1, Y0, Y1, H = -3.6, 4.0, 5.4, -4.2, 3.0; quad("floor", [(X0, Y0, 0), (X1, Y0, 0), (X1, Y1, 0), (X0, Y1, 0)], m); up, dn = plain("cwall", srgb("#8FA5A6"), .85), plain("cwall2", srgb("#2C6670"), .6); white, steel, pad, wood = plain("cw", srgb("#D9D6CC"), .5), plain("cs", (.42, .45, .46), .3, .7), plain("cp", srgb("#2C7A84"), .55), plain("cwood", srgb("#A47C52"), .5); panel = glow("cpanel", (1, .97, .92), 15)
+    for a, b in (((X0, Y0), (X0, Y1)), ((X1, Y1), (X1, Y0)), ((X1, Y0), (X0, Y0)), ((X0, Y1), (X1, Y1))): quad("wd", [(*a, 0), (*b, 0), (*b, 1.05), (*a, 1.05)], dn); quad("wu", [(*a, 1.05), (*b, 1.05), (*b, H), (*a, H)], up)
+    quad("ceil", [(X0, Y0, H), (X0, Y1, H), (X1, Y1, H), (X1, Y0, H)], plain("cceil", srgb("#B7C0BF"), .9)); [quad("lp", [(x - .3, y - .9, H - .01), (x - .3, y + .9, H - .01), (x + .3, y + .9, H - .01), (x + .3, y - .9, H - .01)], panel) for x in (-1.7, 2.0) for y in (-2.2, 2.6)]
+    bx, by = 2.6, 2.6; box("bed", (bx, by, .66), (.78, 1.95, .14), pad, .05); box("bh", (bx, by + .78, .82), (.70, .42, .12), white, .05); [box("leg", (bx + a * .3, by + b * .8, .30), (.05, .05, .60), steel) for a in (-1, 1) for b in (-1, 1)]; box("cab", (-2.9, 3.9, .45), (1.1, .55, .9), white, .02); box("ct", (-2.9, 3.9, .92), (1.16, .60, .05), wood, .01); [box("jar", (-3.2 + i * .22, 3.95, 1.03), (.10, .10, .17), pad if i % 2 else white, .02) for i in range(3)]
+    for x, y in ((-2.9, -3.4), (3.3, -3.4)): box("pot", (x, y, .24), (.36, .36, .48), wood, .03); lf = plain("cleaf", (.02, .10, .04), .5); [pole("leaf", [(x, y, .45), (x + .16 * math.cos(a), y + .16 * math.sin(a), 1.0), (x + .44 * math.cos(a), y + .44 * math.sin(a), 1.12 + .06 * (j % 3))], .022, lf) for j, a in enumerate(i * 2.4 for i in range(9))]
+    # A wall screen with a plain wave: no reading, no numbers.
+    s, nt = mat("wave"); uv = add(nt, "ShaderNodeSeparateXYZ", {0: add(nt, "ShaderNodeUVMap").outputs[0]}).outputs; w = math_(nt, "ADD", .5, math_(nt, "MULTIPLY", _mul(nt, math_(nt, "EXPONENT", math_(nt, "MULTIPLY", math_(nt, "POWER", math_(nt, "SUBTRACT", math_(nt, "FRACT", math_(nt, "MULTIPLY", uv[0], 3)), .5), 2), -300)), 1), .32)); add(nt, "ShaderNodeOutputMaterial", {"Surface": add(nt, "ShaderNodeEmission", {0: _mix(nt, math_(nt, "LESS_THAN", math_(nt, "ABSOLUTE", math_(nt, "SUBTRACT", uv[1], w)), .02), srgb("#17323A"), AMBER), 1: _dim(nt, 1.3)}).outputs[0]}); box("scr", (0, Y0 - .05, 1.75), (1.5, .06, .9), steel, .01); quad("sc", [(.7, Y0 - .09, 1.35), (-.7, Y0 - .09, 1.35), (-.7, Y0 - .09, 2.15), (.7, Y0 - .09, 2.15)], s, uv=[(0, 0), (1, 0), (1, 1), (0, 1)])
+    box("frame", (X0 + .03, .6, 1.75), (.05, 2.0, 1.4), white, .01); quad("night", [(X0 + .06, 1.5, 1.15), (X0 + .06, -.3, 1.15), (X0 + .06, -.3, 2.35), (X0 + .06, 1.5, 2.35)], glow("dusk", srgb("#2F5560"), 1.1)); box("mull", (X0 + .07, .6, 1.75), (.03, .04, 1.3), white)
+
 CHART_VALUES = []
 # ambient light, sky colour, and how strong the three lights near the figure are
-MOOD = {"football": (.62, 1.0), "soccer": (.62, 1.0), "basketball": (.60, .9), "baseball": (.62, 1.0), "athletics": (.62, 1.0), "office": (1.0, .85)}
+MOOD = {"football": (.62, 1.0), "soccer": (.62, 1.0), "basketball": (.60, .9), "baseball": (.62, 1.0), "athletics": (.62, 1.0), "office": (1.0, .85), "open": (.55, 1.0), "clinic": (.95, .70)}
 def build(look, trend=-1):
     CHART_VALUES.clear(); office(trend) if look == "office" else globals()[look](); return MOOD[look]

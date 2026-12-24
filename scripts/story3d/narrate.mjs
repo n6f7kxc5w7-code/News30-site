@@ -20,11 +20,11 @@ const log = (...a) => console.log("[story3d]", ...a);
 export const MODEL = process.env.FISH_MODEL || "s2.1-pro-free"; const FREE = /-free$/.test(MODEL);
 const SPEED = 1.1, USD_PER_BYTE = 15 / 1e6;      // paid models: $15 per million UTF-8 bytes
 const RATE = 44100;
-export const outOfCredit = (why) => Object.assign(new Error(why), { outOfCredit: true });
+export const outOfCredit = (why) => new Error(why + ". Top up at fish.audio, then the next run continues.");
 
 // Delivery cues for Fish's S2 models, at the start of a line. Not spoken.
-const CUES = { hook: "[urgent, energetic]", slow: "[suspenseful]", injury: "[intense]", twist: "[surprised]", end: "[upbeat]" };
-const cueFor = (lines, i) => { const s = lines[i].shot, first = lines.findIndex((l) => l.shot === s) === i; return i === 0 ? CUES.hook : i === lines.length - 1 ? CUES.end : s === "injury" ? CUES.injury : (s === "slow" || s === "screen") && first ? CUES.slow : s === "hold" && first ? CUES.twist : ""; };
+const CUES = { hook: "[urgent, energetic]", slow: "[suspenseful]", injury: "[intense]", big: "[amazed]", twist: "[surprised]", end: "[upbeat]" };
+const cueFor = (lines, i) => { const s = lines[i].shot, first = lines.findIndex((l) => l.shot === s) === i; return i === 0 ? CUES.hook : i === lines.length - 1 ? CUES.end : s === "injury" || s === "clash" ? CUES.injury : ["rise", "many", "trouble"].includes(s) && first ? CUES.big : (s === "slow" || s === "screen") && first ? CUES.slow : s === "hold" && first ? CUES.twist : ""; };
 const say = (t) => t.replace(/news30\.live/gi, "News thirty dot live");
 export const spokenText = (lines, tags = true) => lines.map((l, i) => (tags && cueFor(lines, i) ? cueFor(lines, i) + " " : "") + say(l.text)).join(" ");
 

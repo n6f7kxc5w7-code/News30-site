@@ -32,14 +32,14 @@ export const PACK = {
   step1: { files: ["step-1.flac"], peak: -18 }, step2: { files: ["step-2.flac"], peak: -18 }, step3: { files: ["step-3.flac"], peak: -18 },
   grass: feet("grass"), wood: feet("wood"), concrete: feet("concrete"), carpet: { ...feet("carpet"), peak: -20 },
 };
-const GROUND = { football: "grass", soccer: "grass", baseball: "grass", basketball: "wood", athletics: "concrete", office: "carpet" };
+const GROUND = { football: "grass", soccer: "grass", baseball: "grass", basketball: "wood", athletics: "concrete", office: "carpet", clinic: "wood", open: "concrete" };
 // Same numbers as motion.py: strides per second, and the point in the
 // stride where each injury happens.
-const RUN = 1.75, WALK = 0.92, AT = { hamstring: .875, quadriceps: .40, groin: .55, calf: .15, achilles: .16, knee: .07, acl: .07, ankle: .07 };
+const RUN = 1.75, WALK = 0.92, AT = { hamstring: .875, quadriceps: .40, groin: .55, calf: .15, achilles: .16, knee: .07, acl: .07, ankle: .07, concussion: .07 };
 
 /** Moments the feet land, in seconds from the start of a shot. */
 export function footfalls(kind, seconds, target) {
-  const phase = kind === "sprint" ? (t) => .30 + RUN * t : kind === "walk" ? (t) => WALK * t : null; const out = [];
+  const phase = kind === "sprint" ? (t) => .30 + RUN * t : ["walk", "among"].includes(kind) ? (t) => WALK * t : null; const out = [];
   let p = kind === "pullup" ? AT[target] ?? .875 : 0; const dt = 1 / 240, sm = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
   for (let t = 0; t < seconds; t += dt) {
     let a, b; if (phase) { a = phase(t); b = phase(t + dt); } else if (kind === "pullup") { a = p; b = p += RUN * .8 * (1 - sm((t - .35) / 1.75)) * dt; } else break;
@@ -52,22 +52,33 @@ export function footfalls(kind, seconds, target) {
 export function cues(tl) {
   const F = tl.fps, S = tl.shots, out = [], add = (t, name, gain = 0, len) => t > -1.9 && t < tl.seconds && out.push({ t: +t.toFixed(3), name, gain, len });
   const at = (s) => s.frame0 / F, dur = (s) => s.frames / F; const hitShot = S.find((s) => s.kind === "injury"); const hit = hitShot ? at(hitShot) + (hitShot.hit ?? .18) * dur(hitShot) : null;
-  const ground = GROUND[tl.look] || "concrete", end = S.at(-1);
-  if (tl.look !== "office") { const stop = hit ?? at(end); add(0, "crowd", 0, stop); add(stop, "crowd", -9, at(end) - stop); }
+  const place = tl.place || tl.look, ground = GROUND[place] || "concrete", end = S.at(-1);
+  if (GROUND[place] && !["office", "clinic", "open"].includes(place) && tl.topic !== "body") { const stop = hit ?? at(end); add(0, "crowd", 0, stop); add(stop, "crowd", -9, at(end) - stop); }
   let step = 0;
   S.forEach((s, i) => {
     const p = S[i - 1], t = at(s), fresh = !p || p.kind !== s.kind;
     for (const f of footfalls(s.kind, dur(s), tl.target)) add(t + f, ground, s.kind === "pullup" ? -2 : (step++ % 2) * -1.5);
-    if (s.kind === "slow" && fresh) add(t + .1, "slowdown"); else if (p && fresh && !["injury", "end", "recovery", "figures"].includes(s.kind)) add(t, "whoosh");
+    if (s.kind === "slow" && fresh) add(t + .1, "slowdown"); else if (p && fresh && !["injury", "end", "recovery", "figures", "rise", "many"].includes(s.kind)) add(t, "whoosh");
+    // The hit lands at motion.HIT; big things and big numbers build up.
+    if (s.kind === "clash") { const h = t + .46 * dur(s); add(t + .1, "slowdown", -3); add(h, "riser", -4); add(h, "impact", -1); add(h + .02, "thud", 2); }
+    if (s.kind === "rise" && fresh) { add(t + .15, "slowdown"); add(t + Math.min(dur(s), 3) * .7, "boom", 1); }
+    if (s.kind === "compare" && fresh) add(t + .25, "ding", -4);
+    if (s.kind === "many" && fresh && !s.full) { const all = S.filter((q) => q.kind === "many" && !q.full).reduce((n, q) => n + dur(q), 0); add(t + all * .87, "riser", -2); add(t + all * .87, "boom", 1); for (let k = 0; k < 12; k++) add(t + all * .87 * Math.sqrt((k + 1) / 13), "step" + (1 + (k % 3)), -6); }
+    if (s.kind === "trouble" && fresh) { add(t + .15, "impact", -7); }
+    if (s.kind === "shock" && tl.topic !== "stock" && fresh) add(t + .1, "boom", -2);
+    if (["scan", "organ", "trouble", "flow"].includes(s.kind)) for (let b = t + .3; b < t + dur(s) - .3; b += s.kind === "trouble" ? .8 : 1.15) add(b, "heartbeat", s.kind === "trouble" ? -2 : -5);
+    if (s.kind === "down" && fresh) for (let b = t + .3; b < t + Math.min(dur(s), 2.6); b += 1.3) add(b, "heartbeat", -7);
     if (["slow", "xray"].includes(s.kind) && (hit === null || t < hit)) for (let b = t + .25; b < Math.min(t + dur(s), hit ? hit - .5 : 1e9); b += 1.15) add(b, "heartbeat", -3);
     if (s.kind === "hold" && fresh) for (let b = t + .3; b < t + Math.min(dur(s), 2.6); b += 1.3) add(b, "heartbeat", -7);
-    if (s.kind === "shock" && fresh) { add(t + .1, "impact", -4); add(t + .1, "riser", -3); }
+    if (s.kind === "shock" && fresh && tl.topic === "stock") { add(t + .1, "impact", -4); add(t + .1, "riser", -3); }
     if (s.kind === "cheer" && fresh) add(t + .1, "ding");
     if (s.run && s.run[0] === 0) (tl.card.rows || []).forEach((_, n, a) => { const c = S.filter((q) => q.run), k = c.filter((q) => Math.floor((q.run[0] * a.length) / q.run[1]) <= n).pop() || c[0], first = Math.floor((k.run[0] * a.length) / k.run[1]); add(at(k) + .15 + (n - first) * .45, "step" + Math.min(3, n + 1)); });
     if (s.kind === "end") { add(t, "ding"); add(t, "boom", -4); }
   });
   if (hit !== null) { add(hit, "riser"); add(hit, "tear"); add(hit + .02, "snap"); add(hit + .03, "impact"); const pull = S.find((s) => s.kind === "pullup"); if (pull) add(at(pull) + .12, "thud"); }
-  return { list: out.sort((a, b) => a.t - b.t), hit };
+  // The music builds to the big moment and opens up after it.
+  const peak = hit ?? (() => { const s = S.find((q) => q.kind === "rise") || S.filter((q) => q.kind === "many" && !q.full).pop() || S.find((q) => q.kind === "trouble"); return s ? at(s) + dur(s) * .8 : null; })();
+  return { list: out.sort((a, b) => a.t - b.t), hit: peak };
 }
 
 /* ── music ── */

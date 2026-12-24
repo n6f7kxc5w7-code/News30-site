@@ -12,8 +12,9 @@ from bl import *
 import runner
 
 TEAL, DEEP, WHITE, NAVY = srgb("#2C7A84"), srgb("#17454D"), srgb("#E9E4D8"), srgb("#1B2536")
-LOOKS = ("football", "soccer", "basketball", "baseball", "athletics", "office")
-SHOES = {"football": srgb("#1D2326"), "soccer": srgb("#E9E4D8"), "basketball": srgb("#E9E4D8"), "baseball": srgb("#1D2326"), "athletics": srgb("#E9E4D8"), "office": srgb("#16110E")}
+LOOKS = ("football", "soccer", "basketball", "baseball", "athletics", "office", "casual", "crew")
+SHOES = {"football": srgb("#1D2326"), "soccer": srgb("#E9E4D8"), "basketball": srgb("#E9E4D8"), "baseball": srgb("#1D2326"), "athletics": srgb("#E9E4D8"), "office": srgb("#16110E"), "casual": srgb("#E9E4D8"), "crew": srgb("#23201C")}
+RIVAL = (srgb("#8C4A35"), srgb("#4A241C"), srgb("#D8C9A8"))     # the other player: plain rust and sand
 
 def cloth(name, stops, rough=.8, extra=None, neck=None):
     """stops: [(band from, colour), ...]; extra(nt, colour) may repaint."""
@@ -100,7 +101,16 @@ class Tailor:
         for z in zs: t = np.clip((top - z) / top, 0, 1); q = a * (1 - t) + b * t; g = 1 + .05 * np.clip(-z / .115, 0, 1); rings.append([(x * g, y * g, z) for x, y in q])
         rings.append([(x * .97, y * .97, bottom) for x, y, _ in rings[-1]]); p, k = s.names.index("root"), s.names.index("spine05"); w = lambda z: float(np.clip((z + .02) / .06, 0, 1)); s.band_mesh("skirt", rings, mat, lambda v: [[[k, w(q[2])], [p, 1 - w(q[2])]] for q in v])
 
-def dress(D, look):
+def dress(D, look, rival=False):
+    """rival: the same clothes in the other player's colours."""
+    global TEAL, DEEP, WHITE
+    keep = TEAL, DEEP, WHITE
+    try:
+        if rival: TEAL, DEEP, WHITE = RIVAL
+        return _dress(D, look)
+    finally: TEAL, DEEP, WHITE = keep
+
+def _dress(D, look):
     """→ (garment objects, their weights, body faces still visible, shoe material)"""
     T = Tailor(D); L = look; x, y, z = T.P.T; ang = np.abs(np.degrees(np.arctan2(y - T.h("upperleg01.L")[1], np.maximum(np.abs(x) - .085, -.2))))   # 0 = outer side of the leg
     shoe = body_material("shoes", SHOES[L], .35 if L == "office" else .5); C = lambda a, b, u: np.clip((u - a) / (b - a), 0, 1)
@@ -128,6 +138,12 @@ def dress(D, look):
         T.garment("socks", sockline(T.anklez + .06), .006, cloth("socks", [(-1, WHITE)]), soften=2)
         T.garment("shorts", T.bottom(.095, T.hipz - low * .36), .014 + .010 * C(.0, .06, z) + .012 * C(T.hipz, T.hipz - low * .36, z), cloth("shorts", [(-1, DEEP)]), soften=14)
         T.garment("jersey", T.top(None, .045, .055), .010, cloth("jersey", [(-1, WHITE), (.014, TEAL)]), band=T.top(None, -.9, .055))
+    elif L == "casual":     # plain T-shirt and dark trousers
+        T.garment("trousers", T.bottom(.10, T.anklez - .01), .016 + .008 * C(T.kneez, T.anklez, z), cloth("trousers", [(-1, NAVY)]), soften=16)
+        T.garment("tee", T.top(.20, .010, .03), .021 + .012 * C(.05, .2, T.along) * (T.arm > .3), cloth("tee", [(-1, TEAL)]), soften=12)
+    elif L == "crew":       # a plain work overall with an amber stripe
+        T.garment("trousers", T.bottom(.12, T.anklez - .01), .020 + .008 * C(T.kneez, T.anklez, z), cloth("trousers", [(-1, DEEP), (.05, AMBER), (.075, DEEP)]), band=z - T.anklez - .02, soften=16); cuff = T.ua + T.fa
+        T.garment("overall", T.top(cuff - .015, .02, .0), .020 + .010 * C(.05, .2, T.along) * (T.arm > .3), cloth("overall", [(-1, DEEP), (.05, AMBER), (.075, DEEP)], extra=lambda nt, col: paint(nt, col, "x", .004, (.01, .02, .02))), band=np.where(T.arm > .4, cuff - T.along, 1), soften=14); T.collar(.066, cloth_plain("collar", DEEP), .612, h=.034)
     elif L == "office":
         tr = T.garment("trousers", T.bottom(.10, T.anklez - .02), .017 + .010 * C(T.kneez, T.anklez, z), cloth("trousers", [(-1, NAVY)]), soften=18)
         cuff = T.ua + T.fa; T.garment("shirt", np.where(T.arm > .5, np.minimum(cuff + .005 - T.along, T.along - cuff + .07), -1), .009, cloth("shirt", [(-1, WHITE)]), soften=2)

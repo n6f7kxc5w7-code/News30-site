@@ -10,6 +10,8 @@ body{width:1080px;height:1920px;overflow:hidden;background:#14262b;color:#ede9e0
 #cap{position:absolute;left:40px;width:920px;top:1130px;height:330px;display:flex;align-items:center;justify-content:center;text-align:center;font-weight:700;font-size:112px;line-height:1.04;letter-spacing:-.01em;color:#fff;-webkit-text-stroke:20px #0b171b;paint-order:stroke fill;text-shadow:0 6px 22px #0008}
 #cap .on{color:#f2a93b}
 #tag{position:absolute;font:600 42px "IBM Plex Mono",monospace;color:#14262b;background:#f2a93b;padding:10px 18px;border-radius:4px;white-space:nowrap}
+.mk{position:absolute;font:600 34px "IBM Plex Mono",monospace;background:#14262be6;border:2px solid #ede9e0a0;color:#ede9e0;padding:6px 14px;border-radius:4px;white-space:nowrap;transform:translate(-50%,-100%)}.mk.main{background:#f2a93b;border-color:#f2a93b;color:#14262b;font-size:42px;padding:9px 18px}.mk::after{content:"";position:absolute;left:50%;top:100%;width:3px;height:26px;background:inherit;margin-left:-1px}
+#count{position:absolute;left:60px;top:322px;width:880px}#count b{display:block;font:700 128px/1 "Newsreader",Georgia,serif;color:#f2a93b;text-shadow:0 4px 24px #0b171bcc;white-space:nowrap}#count span{display:inline-block;margin-top:12px;font:600 32px "IBM Plex Mono",monospace;background:#14262be0;padding:6px 14px;border-radius:4px}
 #lead{position:absolute;inset:0;width:1080px;height:1920px}
 .full{position:absolute;inset:0;background:#14262b linear-gradient(#f2a93b12 2px,#0000 2px) 0 0/90px 90px;padding:340px 140px 0 60px}
 .full::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#f2a93b12 2px,#0000 2px) 0 0/90px 90px}
@@ -28,6 +30,7 @@ h1{font:700 82px/1.03 "Newsreader",Georgia,serif;margin:14px 0 50px}
 </style></head><body>
 <img id="bg">
 <svg id="lead"><line stroke="#f2a93b" stroke-width="5"/><circle r="11" fill="#f2a93b"/></svg><div id="tag"></div>
+<div id="marks"></div><div id="count"><b></b><span></span></div>
 <div id="head"><div class="kick">Behind the headline</div><p></p><div class="note"></div></div>
 <div id="card" class="full"><div class="kick"></div><h1></h1><div id="rows"></div><p class="note"></p></div>
 <div id="end" class="full"><div class="t">The rest, in 30 seconds</div><div class="u">news30.live</div><div class="ticks"></div></div>
@@ -36,7 +39,7 @@ h1{font:700 82px/1.03 "Newsreader",Georgia,serif;margin:14px 0 50px}
 <script>
 const $=(s)=>document.querySelector(s), T=window.DATA.tl, TR=window.DATA.track, F=T.fps;
 const clamp=(x)=>Math.max(0,Math.min(1,x)), ease=(x)=>1-Math.pow(1-clamp(x),3), show=(e,on)=>{e.style.display=on?"":"none"};
-$("#tag").textContent=T.label; $("#head p").textContent=T.headline.text; $("#head .note").textContent=T.headline.by; const C=T.card,figs=T.topic==="stock";$("#card .kick").textContent=C.kick;$("#card h1").textContent=C.title;if(figs)$("#card h1").style.marginBottom="26px";$("#card .note").textContent=C.note;$("#rows").className=figs?"big":"";
+$("#tag").textContent=T.label; $("#head p").textContent=T.headline.text; $("#head .note").textContent=T.headline.by; const C=T.card,figs=!!C.big,U=T.subject||{};$("#card .kick").textContent=C.kick;$("#card h1").textContent=C.title;if(figs)$("#card h1").style.marginBottom="26px";$("#card .note").textContent=C.note;$("#rows").className=figs?"big":"";
 if(T.flip&&!figs)$("#bg").style.transform="scaleX(-1)";
 // Captions: 1-3 words at a time, big; each word turns amber as it is said.
 const groups=[];
@@ -45,6 +48,10 @@ for(let n=0;n<T.lines.length;n++){
   let cur=[];const flush=()=>{if(cur.length)groups.push(cur);cur=[]};
   words.forEach(({x,a,z})=>{const len=(a)=>a.map(c=>c.x).join(" ").length;if(cur.length&&len(cur)+1+x.length>17)flush();cur.push({x,a,z});if(/[.?!,]$/.test(x)||cur.length>=3)flush()});flush();
 }
+// The big number counts up while it fills the picture, and ends as written.
+const say=(v)=>{for(const [w,p] of [["trillion",1e12],["billion",1e9],["million",1e6]])if(U.value>=p&&new RegExp(w,"i").test(U.say))return (v/p).toFixed(/\.\d/.test(U.say)?1:0)+" "+w;return Math.round(v).toLocaleString("en-US")};
+const manys=T.shots.filter(s=>s.kind==="many"&&!s.full);
+if(U.key)$("#count span").textContent=U.key;
 const COL=["#F2A93B","#E9924A","#E07A5F"], max=Math.max(...C.rows.map(r=>r.weeks||0),1);
 C.rows.forEach((r,i)=>{const e=document.createElement("div");e.className="row";e.innerHTML='<div><b></b><span></span></div><div class="ticks">'+"<i></i>".repeat(30)+"</div>";e.querySelector("b").textContent=r.name;e.querySelector("span").textContent=r.time||r.value;e.querySelector("span").style.color=COL[i];$("#rows").append(e)});
 $("#end .ticks").innerHTML="<i></i>".repeat(30);
@@ -55,8 +62,14 @@ window.setFrame=(src)=>new Promise(r=>{const i=$("#bg");i.onload=()=>r();i.src=s
 window.render=(f)=>{
   const t=f/F, s=T.shots.find(s=>f>=s.frame0&&f<s.frame0+s.frames)||T.shots.at(-1), t0=s.frame0/F, u=t-t0, left=(s.frame0+s.frames)/F-t, rec=!!s.run, end=s.kind==="end";
   // The name of the tissue, on the first x-ray shot and the injury.
-  const k=(s.kind==="xray"&&s.enter)||s.kind==="injury"?clamp((u-(s.enter?.4:.1))/.25)*clamp(left/.12):0, p=TR[f];show($("#tag"),k>0&&!!p);show($("#lead"),k>0&&!!p);
+  const k=(["xray","scan","organ"].includes(s.kind)&&s.enter)||s.kind==="injury"?clamp((u-(s.enter?.4:.1))/.25)*clamp(left/.12):0, p=TR[f];show($("#tag"),k>0&&!!p);show($("#lead"),k>0&&!!p);
   if(k>0&&p){const x=(T.flip?1-p[0]:p[0])*1080,y=p[1]*1920,tag=$("#tag"),right=x<560;tag.style.opacity=$("#lead").style.opacity=k;tag.style.top="400px";tag.style.left=right?"auto":"80px";tag.style.right=right?"150px":"auto";const w=tag.offsetWidth,cx=right?930-w/2:80+w/2,l=$("line"),c=$("circle"),ex=cx+(x-cx)*k,ey=470+(y-470)*k;l.setAttribute("x1",cx);l.setAttribute("y1",470);l.setAttribute("x2",ex);l.setAttribute("y2",ey);c.setAttribute("cx",ex);c.setAttribute("cy",ey)}
+  const cnt=T.topic==="crowd"&&["many","above"].includes(s.kind)&&!s.headline;show($("#count"),cnt);
+  if(cnt){let g=1;if(manys.includes(s))g=s.k0+(s.k1-s.k0)*clamp((f-s.frame0)/Math.max(1,s.frames-1)*1.15);const txt=g>=1?U.say:(U.unit==="money"?"$":"")+say(U.value*g)+(U.unit==="money"?"":" "+(U.say.match(/[a-z]+$/i)||[""])[0]);const b=$("#count b");b.textContent=txt;const max=T.sayWidth||(T.sayWidth=(()=>{b.style.fontSize="128px";const o=b.textContent;b.style.display="inline-block";b.textContent=U.say;const w=b.offsetWidth;b.textContent=o;b.style.display="block";return w})());b.style.fontSize=Math.min(128,Math.floor(128*860/max))+"px"}
+  // Size comparison: what each thing is, written above it.
+  const mk=$("#marks");mk.innerHTML="";const pts=(p&&p[2])||[];
+  if(pts.length&&!s.headline&&(s.kind==="compare"||(s.kind==="rise"&&u>.72*s.frames/F))){const a=clamp((u-(s.kind==="rise"?.72*s.frames/F:.15))/.25);
+    const put=[];pts.forEach(([n,q],i)=>{if(!q||(s.kind==="rise"&&i))return;const e=document.createElement("div");e.className="mk"+(i?"":" main");e.textContent=n||T.label;e.style.opacity=a;mk.append(e);const w=e.offsetWidth/2;let x=Math.max(40+w,Math.min(930-w,q[0]*1080)),y=Math.max(400,Math.min(1090,q[1]*1920-30));for(const o of put)if(Math.abs(o.x-x)<o.w+w+10&&Math.abs(o.y-y)<74)y=o.y+(i===1?82:-82);put.push({x,y,w});e.style.left=x+"px";e.style.top=y+"px"})}
   show($("#card"),rec);if(rec)rows.forEach((e,i)=>{const a=t-rowAt[i];e.style.opacity=.22+.78*clamp(a/.2);e.querySelectorAll("i").forEach((c,j)=>{c.style.background=j<Math.max(1,Math.round(30*C.rows[i].weeks/max))*ease(a/.7)?COL[i]:"#2d4a50"})});
   show($("#head"),!!s.headline);if(s.headline){$("#head").style.opacity=clamp(u/.2);$("#head").style.transform="translateX("+(-50*(1-ease(u/.35)))+"px)"}
   show($("#end"),end);if(end){const n=Math.round(30*clamp(u/(s.frames/F-.4)));document.querySelectorAll("#end i").forEach((c,j)=>c.style.background=j<n?"#f2a93b":"#2d4a50")}

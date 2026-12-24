@@ -1,36 +1,54 @@
 # .github/workflows/story3d.yml
 #
-# "Story behind the headline": a ~40 s 3D Short about a sports injury
-# (what happens inside the body) or a big share price move. See
-# scripts/story3d/.
+# "Story behind the headline": ~40 s 3D Shorts, the channel's main uploads.
+# See scripts/story3d/.
 #
-#   prepare   finds a story our shot library can show (an injury or
-#             a big share price move), writes and fact-checks the script with
-#             Gemini, records the voice (Fish Audio), finds the time of
+#   slot      finds the next free publish time: 12:05 and 19:05 Oslo time,
+#             at least 12 hours ahead (slots.mjs)
+#   prepare   picks the story that fits a 3D template best, writes and
+#             fact-checks the script with Gemini (at most $2 a video),
+#             checks the Fish credit, records the voice, finds the time of
 #             every word (faster-whisper), plans one shot per line
 #   render    Blender (the bpy Python module, headless, Cycles on CPU),
 #             split over 12 runners that each draw every 12th 3D frame
 #   assemble  captions, cards, music and sound effects, encode, upload
+#   fallback  no story fits: a showcase Short (quiz, article, weekly top 5)
+#             takes the publish time instead
 #
-# NOT SCHEDULED YET: it only runs when started by hand, and then makes a
-# private draft with no publish date. To make it daily, add back
-#   schedule: [{ cron: "20 10 * * *" }]   # UTC, between the news uploads
-# Scheduled videos go up PRIVATE and publish themselves the next day at
-# ~19:05 Oslo, so one can still be stopped in Studio.
+# Everything goes up PRIVATE and YouTube publishes it by itself, so there are
+# at least 12 hours to watch it in Studio and stop it (Visibility: Private).
 #
-# Quota: one upload is 1600 of the 10,000 daily units, so on such a day the
-# 15:00 news upload may stop one video early; that video waits in the queue.
+# Settings (repo → Settings → Secrets and variables → Actions → Variables):
+#   STORY_SHORTS_PER_DAY  2 (default), 1 (only 19:05) or 0 (none)
+#   STORY_VOICE_ID        the voice
+#   PIPELINE_ENABLED      false stops this and the site pipeline
 #
-# To read a script before spending 35 minutes on the render, start a run with
-# script_only, then a second one with script_from = the id of the first.
-# To redo only the last step, pass frames_from = the id of an earlier run.
-# Stop everything: repo variable PIPELINE_ENABLED=false.
+# GitHub starts scheduled runs hours late, so there are 8 a day; each fills
+# one free publish time, and a run with nothing to fill stops in seconds.
+# An error makes the run red. The next run tries that publish time again;
+# after 2 failed tries it gets a showcase Short, so nothing is spent twice
+# a day on a broken step.
+#
+# By hand (Run workflow): makes a private draft without a publish date,
+# unless "publish" is on. To read a script before spending 35 minutes on the
+# render, start a run with script_only, then a second one with script_from =
+# the id of the first. To redo only the last step, pass frames_from.
 
 name: 3D story behind the headline
 
 on:
+  schedule:
+    - cron: "25 */3 * * *"
   workflow_dispatch:
     inputs:
+      publish:
+        description: "Fill the next free publish time, like a scheduled run (otherwise: draft)"
+        type: boolean
+        default: false
+      template:
+        description: "Only use stories for this template (injury, contact, stock, scale, crowd, body)"
+        type: string
+        default: ""
       story_id:
         description: "Use this published_stories id (empty: pick one)"
         type: string
@@ -58,6 +76,8 @@ permissions:
 
 env:
   UPLOAD: ${{ github.event_name == 'schedule' || inputs.upload || 'false' }}
+  PUBLISH: ${{ github.event_name == 'schedule' || inputs.publish || 'false' }}
+  TEMPLATE: ${{ inputs.template || '' }}
   FRAMES_FROM: ${{ inputs.frames_from || '' }}
   STORY_ID: ${{ inputs.story_id || '' }}
   SCRIPT_ONLY: ${{ inputs.script_only || 'false' }}
@@ -66,8 +86,36 @@ env:
 concurrency: { group: story3d, cancel-in-progress: false }
 
 jobs:
-  prepare:
+  slot:
     if: vars.PIPELINE_ENABLED != 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      publish: ${{ steps.find.outputs.publish }}
+      go: ${{ steps.find.outputs.go }}
+      at: ${{ steps.find.outputs.at }}
+      name: ${{ steps.find.outputs.name }}
+      mode: ${{ steps.find.outputs.mode }}
+      formats: ${{ steps.find.outputs.formats }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: find
+        env:
+          STORY_SHORTS_PER_DAY: ${{ vars.STORY_SHORTS_PER_DAY }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          echo "publish=$PUBLISH" >> "$GITHUB_OUTPUT"
+          if [ "$PUBLISH" = true ]; then node scripts/story3d/slots.mjs next; else echo "go=true" >> "$GITHUB_OUTPUT"; echo "mode=story" >> "$GITHUB_OUTPUT"; fi
+      # Counted, so a broken step is not paid for again and again.
+      - if: steps.find.outputs.publish == 'true' && steps.find.outputs.go == 'true'
+        run: date -u > try.txt
+      - if: steps.find.outputs.publish == 'true' && steps.find.outputs.go == 'true'
+        uses: actions/upload-artifact@v4
+        with: { name: "try-${{ steps.find.outputs.name }}", path: try.txt, retention-days: 3 }
+
+  prepare:
+    needs: slot
+    if: needs.slot.outputs.go == 'true' && needs.slot.outputs.mode == 'story'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     outputs:
@@ -75,6 +123,7 @@ jobs:
       render: ${{ steps.plan.outputs.only != 'true' && steps.make.outputs.found == 'true' }}
       ready: ${{ steps.plan.outputs.only != 'true' && (steps.make.outputs.found == 'true' || steps.plan.outputs.script == 'frames') }}
       upload: ${{ steps.plan.outputs.upload }}
+      found: ${{ steps.make.outputs.found }}
     steps:
       - id: plan
         run: |
@@ -134,7 +183,7 @@ jobs:
         with: { name: "frames-${{ matrix.part }}", path: frames, retention-days: 7, if-no-files-found: error }
 
   assemble:
-    needs: [prepare, render]
+    needs: [slot, prepare, render]
     if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.prepare.outputs.ready == 'true' && (needs.render.result == 'success' || needs.prepare.outputs.render == 'false') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -160,12 +209,56 @@ jobs:
           echo "SHEET-BEGIN"; base64 -w 3000 sheet.jpg; echo "SHEET-END"
           "$FF" -hide_banner -i story3d.mp4 -af volumedetect -vn -f null - 2>&1 | grep -E "mean_volume|max_volume|Stream|Duration"
       - name: Upload (always private)
+        id: upload
         if: needs.prepare.outputs.upload == 'true'
         env:
-          DRAFT: ${{ github.event_name != 'schedule' }}
+          DRAFT: ${{ needs.slot.outputs.publish != 'true' }}
+          PUBLISH_AT: ${{ needs.slot.outputs.at }}
+          STORY_SHORTS_PER_DAY: ${{ vars.STORY_SHORTS_PER_DAY }}
+          GITHUB_TOKEN: ${{ github.token }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
           YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
           YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
         run: node scripts/story3d/upload.mjs prep story3d.mp4
+      # This publish time now has a video (see slots.mjs). Also when marking
+      # the story as used failed after the upload.
+      - if: ${{ !cancelled() && steps.upload.outputs.slot }}
+        run: echo "$SLOT" > slot.txt
+        env: { SLOT: "${{ steps.upload.outputs.slot }}" }
+      - if: ${{ !cancelled() && steps.upload.outputs.slot }}
+        uses: actions/upload-artifact@v4
+        with: { name: "slot-${{ steps.upload.outputs.slot }}", path: slot.txt, retention-days: 7 }
+
+  fallback:
+    needs: [slot, prepare]
+    if: ${{ !cancelled() && needs.slot.outputs.publish == 'true' && needs.slot.outputs.go == 'true' && (needs.slot.outputs.mode == 'fallback' || (needs.prepare.result == 'success' && needs.prepare.outputs.found == 'false')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    concurrency: { group: youtube-upload, cancel-in-progress: false }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - run: |
+          npm install @supabase/supabase-js ffmpeg-static playwright@1.63.0 --no-save
+          npx playwright install --with-deps chromium
+      - name: Showcase Short (uploaded private)
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+          SHOWCASE_FORMATS: ${{ needs.slot.outputs.formats }}
+          SHOWCASE_PUBLISH_AT: ${{ needs.slot.outputs.at }}
+          SHOWCASE_OUT: ${{ runner.temp }}/showcase-out
+        run: node scripts/showcase/index.js
+      - run: echo "$SLOT" > slot.txt
+        env: { SLOT: "${{ needs.slot.outputs.name }}" }
+      - uses: actions/upload-artifact@v4
+        with: { name: "slot-${{ needs.slot.outputs.name }}", path: slot.txt, retention-days: 7 }
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: fallback-video, path: "${{ runner.temp }}/showcase-out/*.mp4", if-no-files-found: ignore, retention-days: 7 }
