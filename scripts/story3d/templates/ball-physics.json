@@ -188,7 +188,8 @@
  ],
  "sources": {
   "lookAt": [
-   "espn.com",
+   "pro-football-reference.com",
+   "profootballhof.com",
    "nfl.com",
    "mlb.com",
    "nba.com",
@@ -196,7 +197,26 @@
    "nasa.gov",
    "scientificamerican.com",
    "wired.com",
-   "britannica.com"
+   "smithsonianmag.com",
+   "physicsworld.com",
+   "popularmechanics.com",
+   "theconversation.com",
+   "university physics departments (.edu)"
+  ],
+  "need": "other sites",
+  "also": [
+   ".edu",
+   "inquirer.com",
+   "cbsnews.com",
+   "pro-football-reference.com",
+   "profootballhof.com",
+   "baseball-reference.com",
+   "physicsworld.com",
+   "aps.org",
+   "aip.org",
+   "smithsonianmag.com",
+   "popularmechanics.com",
+   "theconversation.com"
   ]
  },
  "youtube": {

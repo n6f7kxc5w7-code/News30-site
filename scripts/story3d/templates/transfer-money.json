@@ -157,6 +157,14 @@
    "reuters.com",
    "apnews.com",
    "cnbc.com"
+  ],
+  "need": "other sites",
+  "also": [
+   "kbb.com",
+   "coxautoinc.com",
+   "nar.realtor",
+   "spotrac.com",
+   "ssa.gov"
   ]
  },
  "youtube": {

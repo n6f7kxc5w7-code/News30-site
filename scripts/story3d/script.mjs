@@ -167,7 +167,10 @@ export async function research(c) {
   // Our own stored summary of the outlet's report always counts as a source.
   sources.push({ id: "S1", url: story.article_url, title: story.source + ": " + story.headline, text: [story.headline, story.description, "This news story was reported by " + story.source + "."].filter(Boolean).join("\n") });
   const medical = () => sources.filter((s) => isMedical(s.url)).length;
-  const lacking = () => (target ? medical() < 2 && "fewer than 2 reliable medical sources could be read" : sources.length < 3 ? "fewer than 2 reliable outlets could be read" : M.sources.need === "medical once" && !medical() && "no reliable medical source could be read");
+  // Some templates need more than the news story itself: the record, the physics, the price of a house.
+  const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } }, others = () => sources.filter((s) => host(s.url) !== host(story.article_url)).length;
+  const known = (u) => (M.sources.also || []).some((d) => (d[0] === "." ? host(u).endsWith(d) : host(u) === d || host(u).endsWith("." + d)));
+  const lacking = () => (M.sources.need === "other sites" && others() < 2 ? "fewer than 2 reliable pages from other sites could be read" : target ? medical() < 2 && "fewer than 2 reliable medical sources could be read" : sources.length < 3 ? "fewer than 2 reliable outlets could be read" : M.sources.need === "medical once" && !medical() && "no reliable medical source could be read");
   // A second search names good places to look, if the first found too little.
   for (const round of [1, 2]) {
     if (round === 2) { if (!lacking()) break; log("searching again:", lacking()); }
@@ -177,7 +180,7 @@ export async function research(c) {
     const urls = [...new Set([story.article_url, ...(target ? TARGETS[target].curated : []), ...chunks].filter(Boolean))].slice(0, 24);
     const pages = await Promise.all(urls.filter((u) => !tried.has(u)).map((u) => (tried.add(u), fetchPage(u))));
     for (const p of pages) {
-      const key = p.url.split(/[?#]/)[0]; const ok = isReliable(p.url, story); const body = ok ? relevant(p.text, target) : "";
+      const key = p.url.split(/[?#]/)[0]; const ok = isReliable(p.url, story) || known(p.url); const body = ok ? relevant(p.text, target) : "";
       if (!ok || body.length < 200 || seen.has(key)) { if (!seen.has(key)) log("source skipped:", key.slice(0, 110), ok ? "(no usable text, " + p.status + ")" : "(not on the reliable list)"); seen.add(key); continue; }
       // Four papers are plenty; every page is read again in each check.
       if (/\/articles\/PMC/.test(key) && ++papers > 4) { seen.add(key); continue; }
