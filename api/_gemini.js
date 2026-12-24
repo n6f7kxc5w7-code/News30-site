@@ -72,6 +72,8 @@ export function geminiConfigured() {
  * @param {boolean} [o.search]     ground answers with Google Search
  * @param {boolean} [o.requireSearch] with search: fail rather than answer
  *                                 without grounding
+ * @param {string}  [o.thinking]   "low" for simple questions: far fewer hidden
+ *          "thinking" tokens, which are billed as output
  * @param {number}  [o.maxTokens]  output cap (includes "thinking" tokens on
  *                                 newer models, so keep it generous)
  * @param {number}  [o.timeoutMs]  per-attempt timeout
@@ -84,7 +86,7 @@ export function geminiConfigured() {
  *          search was used; usage: token counts; version: the exact model
  *          behind a "latest" alias
  */
-export async function geminiGenerate({ system, contents, json = false, search = false, requireSearch = false, maxTokens = 4096, timeoutMs = 25000, totalMs = 45000, models = null }) {
+export async function geminiGenerate({ system, contents, json = false, search = false, requireSearch = false, maxTokens = 4096, timeoutMs = 25000, totalMs = 45000, models = null, thinking = null }) {
   const deadline = Date.now() + totalMs;
   const key = process.env.GEMINI_API_KEY;
   if (!key) throw failure("GEMINI_API_KEY not set", "no-key");
@@ -94,7 +96,7 @@ export async function geminiGenerate({ system, contents, json = false, search = 
       role: m.role === "model" || m.role === "assistant" ? "model" : "user",
       parts: [{ text: m.text }, ...(m.images || []).map((d) => ({ inlineData: { mimeType: "image/jpeg", data: d } }))],
     })),
-    generationConfig: { maxOutputTokens: maxTokens },
+    generationConfig: { maxOutputTokens: maxTokens, ...(thinking ? { thinkingConfig: { thinkingLevel: thinking } } : {}) },
     safetySettings: SAFETY,
   };
   if (system) body.systemInstruction = { parts: [{ text: system }] };

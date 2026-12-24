@@ -38,9 +38,9 @@ export async function ask(o) {
 }
 async function askOnce(o) {
   if (usd() + worst(o) > MAX_USD) throw new Error("stopped before passing the Gemini limit of $" + MAX_USD + " per video (spent $" + usd().toFixed(2) + ")");
-  let r; for (let i = 0; ; i++) try { r = await geminiGenerate({ maxTokens: 16384, timeoutMs: 120000, totalMs: 240000, models: MODELS, ...o }); break; } catch (e) { if (i >= 4 || !/^(timeout|empty|network|429-(?!credits)|5\d\d)/.test(e.reason || "network")) throw e; log("gemini is busy (" + (e.reason || e.message) + "), waiting"); await new Promise((q) => setTimeout(q, 15000 * (i + 1))); }
-  const u = r.usage || {};
-  spent.calls++; spent.in += (u.promptTokenCount || 0) + (u.toolUsePromptTokenCount || 0); spent.out += (u.candidatesTokenCount || 0) + (u.thoughtsTokenCount || 0); spent.searches += ((r.grounding && r.grounding.webSearchQueries) || []).length; spent.models.add(r.version || r.model); return r;
+  let r; for (let i = 0; ; i++) try { r = await geminiGenerate({ maxTokens: 16384, timeoutMs: 120000, totalMs: 240000, models: MODELS, ...o }); break; } catch (e) { if (o.thinking && /^400/.test(e.reason || "")) { log("this model does not take a thinking level"); o = { ...o, thinking: null }; continue; } if (i >= 4 || !/^(timeout|empty|network|429-(?!credits)|5\d\d)/.test(e.reason || "network")) throw e; log("gemini is busy (" + (e.reason || e.message) + "), waiting"); await new Promise((q) => setTimeout(q, 15000 * (i + 1))); }
+  const u = r.usage || {}, was = usd();
+  spent.calls++; spent.in += (u.promptTokenCount || 0) + (u.toolUsePromptTokenCount || 0); spent.out += (u.candidatesTokenCount || 0) + (u.thoughtsTokenCount || 0); spent.searches += ((r.grounding && r.grounding.webSearchQueries) || []).length; spent.models.add(r.version || r.model); log("$" + (usd() - was).toFixed(3), o.what || (o.search ? "research" : "call"), "(" + (u.promptTokenCount || 0) + " in, " + (u.candidatesTokenCount || 0) + " out, " + (u.thoughtsTokenCount || 0) + " thinking)"); return r;
 }
 export const parse = (t) => { const m = t.replace(/^```(?:json)?|```$/gm, "").match(/\{[\s\S]*\}/); if (!m) throw new Error("the model returned no JSON"); return JSON.parse(m[0]); };
 const norm = (s) => String(s).toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, " ").trim();
@@ -57,7 +57,7 @@ export async function choose(stories, made = []) {
 }
 const hint = (s) => { const t = targetOf(s), m = !t && stockOf(s); return t ? " (our text check: " + TARGETS[t].label.toLowerCase() + " injury)" : m ? " (our text check: share price move)" : ""; };
 async function chooseFrom(all, made) {
-  const { text } = await ask({ json: true, system: `You pick stories for "Story behind the headline": 40-second 3D animations that explain ONE physical thing behind a news story. Each video uses one template:
+  const { text } = await ask({ json: true, what: "story pick", system: `You pick stories for "Story behind the headline": 40-second 3D animations that explain ONE physical thing behind a news story. Each video uses one template:
 - injury: a lone runner hurts the hamstring, quadriceps, groin, calf, achilles, acl, knee or ankle, without contact. The story must be about a named athlete with that injury.
 - contact: two players collide; the runner is left with a concussion or an acl, knee or ankle ligament injury. The story must be about a named athlete with that injury.
 - stock: a person watches one listed company's share price clearly rise or fall by 5% or more, with a reported reason.
@@ -91,7 +91,7 @@ Reply as JSON, best first, or an empty list: {"picks": [{"n": 12, "template": "s
 
 /** After the research: a hit needs the collision shots, and only then. */
 async function settleContact(c, notes) {
-  const { text } = await ask({ json: true, contents: [{ role: "user", text: `From these notes only: was the injury in this story caused by contact (a tackle, collision, blow, fall onto someone)? Reply as JSON: {"contact": "yes"|"no"|"unknown", "why": "short"}\nHEADLINE: ${c.story.headline}\nNOTES:\n${notes}` }] });
+  const { text } = await ask({ json: true, thinking: "low", what: "contact check", contents: [{ role: "user", text: `From these notes only: was the injury in this story caused by contact (a tackle, collision, blow, fall onto someone)? Reply as JSON: {"contact": "yes"|"no"|"unknown", "why": "short"}\nHEADLINE: ${c.story.headline}\nNOTES:\n${notes}` }] });
   const r = parse(text), hit = r.contact === "yes" || (c.target === "concussion" && r.contact !== "no"); log("caused by contact:", r.contact, "(" + r.why + ")");
   if (hit && !HIT_TARGETS.includes(c.target)) throw Object.assign(new Error("the injury came from contact, which we can't show for this body part: " + r.why), { unfit: true });
   if (!hit && c.target === "concussion") throw Object.assign(new Error("a concussion without a collision: " + r.why), { unfit: true });
@@ -288,7 +288,7 @@ headline: true only on the second-to-last line.`; };
 
 async function write(c, sources, notes, { previous, feedback = [], angle = "" } = {}) {
   const { story, target, trend, topic } = c;
-  const { text, version: model } = await ask({ json: true, temperature: previous ? 0.7 : 1.0, system: styleOf(c), contents: [{ role: "user", text: `${target ? "INJURY: " + (TARGETS[target].name || TARGETS[target].label) : topic === "stock" ? "THE PRICE " + (trend < 0 ? "FELL" : "ROSE") : "TEMPLATE: " + topic}\nHEADLINE: ${story.headline} (${story.source}, ${String(story.article_published || story.created_at || "").slice(0, 10)}; today is ${new Date().toISOString().slice(0, 10)})\n\nSOURCES\n${pack(sources)}\n\nRESEARCH NOTES (only usable where the sources say the same)\n${notes}\n\n${angle ? "ANGLE FOR THIS VERSION: " + angle + "\n\n" : ""}${previous ? "YOUR LAST VERSION\n" + JSON.stringify(previous) + "\n\n" : ""}${feedback.length ? "FIX THIS\n- " + feedback.join("\n- ") + "\n\n" : ""}${shapeOf(c)}` }] });
+  const { text, version: model } = await ask({ json: true, what: previous ? "repair" : "script", ...(previous ? { thinking: "low" } : {}), system: styleOf(c), contents: [{ role: "user", text: `${target ? "INJURY: " + (TARGETS[target].name || TARGETS[target].label) : topic === "stock" ? "THE PRICE " + (trend < 0 ? "FELL" : "ROSE") : "TEMPLATE: " + topic}\nHEADLINE: ${story.headline} (${story.source}, ${String(story.article_published || story.created_at || "").slice(0, 10)}; today is ${new Date().toISOString().slice(0, 10)})\n\nSOURCES\n${pack(sources)}\n\nRESEARCH NOTES (only usable where the sources say the same)\n${notes}\n\n${angle ? "ANGLE FOR THIS VERSION: " + angle + "\n\n" : ""}${previous ? "YOUR LAST VERSION\n" + JSON.stringify(previous) + "\n\n" : ""}${feedback.length ? "FIX THIS\n- " + feedback.join("\n- ") + "\n\n" : ""}${shapeOf(c)}` }] });
   const s = parse(text); s.lines = (s.lines || []).map((l) => ({ text: String(l.text || "").replace(/\.\.\./g, "…").trim(), shot: l.shot, delivery: l.delivery, pause_after_ms: l.pause_after_ms, emphasis: l.emphasis, ...(l.label ? { label: l.label } : {}), headline: !!l.headline })).filter((l) => l.text); s.recovery = ((target && s.recovery) || []).map((r) => ({ ...r, weeks: Number(r.weeks) || Math.max(0, ...(String(r.weeks).match(/[\d.]+/g) || []).map(Number)) })); s.figures = (!target && s.figures) || []; if (s.object) s.object.meters = Number(s.object.meters); if (s.amount) s.amount.value = Number(String(s.amount.value).replace(/[^\d.]/g, "")); if (!s.speed || !Number(s.speed.value)) delete s.speed; if (!isInjury(topic)) delete s.scene; s.model = model; return settle(s);
 }
 
@@ -308,7 +308,7 @@ export const NEED = { accuracy: 9, hook: 8 };
 const MARKS = ["hook", "tension", "clarity", "pacing", "accuracy"];
 /** Scores candidates 1-10. → [{ n, hook, tension, clarity, pacing, accuracy, total, notes }] */
 async function judge(list, sources) {
-  const { text } = await ask({ json: true, temperature: 0.2, system: `You are the hardest editor of a big short-video channel. You did not write these scripts. Score each one from 1 to 10, using the whole scale (5 = average, 8 = clearly better than most of what is on YouTube Shorts, 10 = perfect):
+  const { text } = await ask({ json: true, what: "scores", system: `You are the hardest editor of a big short-video channel. You did not write these scripts. Score each one from 1 to 10, using the whole scale (5 = average, 8 = clearly better than most of what is on YouTube Shorts, 10 = perfect):
 - hook: would a bored 20-year-old stop scrolling within 2 seconds of line 1 and still be there at line 3?
 - tension: does it keep climbing to the impact word, and does the twist land?
 - clarity: would a 15-year-old follow every line, hearing it once?
@@ -336,7 +336,7 @@ async function bestOf(c, sources, notes) {
 /** Second pass. → [{ i, line, verdict, source, quote, fix, why }] */
 export async function factCheck(script, sources) {
   const items = [...script.lines.slice(0, -1).map((l) => l.text), ...script.recovery.map((r) => "Recovery card: " + r.name + ": " + r.time), ...script.lines.filter((l) => l.label).map((l) => 'Label on screen, next to the highlighted part, during "' + l.text + '": ' + l.label), ...(script.speed ? ["Speed meter on screen: " + script.speed.value + " " + script.speed.unit] : []), ...(script.figures || []).map((r) => "Figures card: " + r.name + ": " + r.value), ...(script.object ? ["Label on screen: " + script.object.name + ", " + script.object.say] : []), ...(script.amount ? ["Label on screen: " + script.amount.say] : []), "Headline card: " + script.headline_card, "Title: " + script.title];
-  const { text, version: model } = await ask({ json: true, system: `You are a strict fact-checker for a news channel. Judge each numbered item ONLY against the SOURCES, not your own knowledge.
+  const { text, version: model } = await ask({ json: true, what: "fact-check", system: `You are a strict fact-checker for a news channel. Judge each numbered item ONLY against the SOURCES, not your own knowledge.
 verdict:
 - "supported": the sources state it, in these or other words. Copy a quote of 6 to 30 consecutive words, exactly as written, that proves it.
 - "no_claim": it makes no checkable claim (setting the scene like "He breaks into a sprint", or a comparison or figure of speech, such as "It's like...", "acts like a seatbelt").

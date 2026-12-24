@@ -27,7 +27,7 @@ Reply as JSON: {"pictures": [{"n": 1, "rating": "...", "why": "short"}]}`;
 async function rate(pics) {
   const out = []; for (let i = 0; i < pics.length; i += 9) {
     const part = pics.slice(i, i + 9), images = await Promise.all(part.map(async (p) => (await fs.readFile(p.file)).toString("base64")));
-    const { text } = await ask({ json: true, temperature: 0.1, system: LOOK, contents: [{ role: "user", text: part.map((p, k) => "Picture " + (k + 1) + ": " + p.about).join("\n"), images }] }), got = parse(text).pictures || [];
+    const { text } = await ask({ json: true, thinking: "low", what: "pictures", system: LOOK, contents: [{ role: "user", text: part.map((p, k) => "Picture " + (k + 1) + ": " + p.about).join("\n"), images }] }), got = parse(text).pictures || [];
     part.forEach((p, k) => { const g = got.find((x) => Number(x.n) === k + 1) || { rating: "broken", why: "not rated" }; out.push({ ...p, rating: g.rating, why: String(g.why || "") }); });
   }
   return out;
