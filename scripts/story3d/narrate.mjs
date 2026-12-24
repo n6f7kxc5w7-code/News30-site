@@ -55,13 +55,20 @@ async function take(text, file) {
 
 /* ── match what whisper heard to the script ── */
 const NUM = Object.fromEntries("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty".split(" ").map((w, i) => [w, String(i)])); Object.assign(NUM, { thirty: "30", forty: "40", fifty: "50", sixty: "60", seventy: "70", eighty: "80", ninety: "90", hundred: "100" });
+// "396", "5,000" and "9.6" as spoken, one word per part, so digits and
+// number words match whichever way either side writes them.
+const ONES = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split(" "), TENS = "- - twenty thirty forty fifty sixty seventy eighty ninety".split(" ");
+const spell = (n) => { for (const [v, w] of [[1e12, "trillion"], [1e9, "billion"], [1e6, "million"], [1e3, "thousand"], [100, "hundred"]]) if (n >= v) return [...spell(Math.floor(n / v)), w, ...(n % v ? spell(n % v) : [])]; return n < 20 ? [ONES[n]] : [TENS[Math.floor(n / 10)], ...(n % 10 ? [ONES[n % 10]] : [])]; };
+export const spoken = (p) => { const m = p.replace(/^[^\w]+|[^\w%]+$/g, "").match(/^(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d+))?$/); if (!m) return [p]; const n = Number(m[1].replace(/,/g, "")); return n < 1e15 ? [...spell(n), ...(m[2] ? ["point", ...[...m[2]].map((d) => ONES[d])] : [])] : [p]; };
 const key = (w) => { const k = w.toLowerCase().replace(/%/g, "percent").replace(/[^a-z0-9.]/g, "").replace(/^\.+|\.+$/g, ""); return NUM[k] || k; };
 function close(a, b) { if (a === b) return 1; if (!a || !b) return 0; const n = a.length, m = b.length, d = Array.from({ length: n + 1 }, (_, i) => [i]); for (let j = 0; j <= m; j++) d[0][j] = j; for (let i = 1; i <= n; i++) for (let j = 1; j <= m; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] !== b[j - 1])); return 1 - d[n][m] / Math.max(n, m); }
 
 /** → { words: [{ x, line, a, z }], matched (0-1), extra (0-1) } */
-export function align(lines, heard) {
-  const want = []; lines.forEach((l, line) => l.text.split(/\s+/).forEach((x, i) => { const parts = say(x).split(/\s+|-/).filter((p) => /\w/.test(p)); if (!parts.length) return; const w = { x, line, first: i === 0, a: null, z: null }; parts.forEach((p) => want.push({ k: key(p), w })); }));
-  const got = heard.flatMap((h) => { const p = say(h.w).split(/-|\s+/).filter((q) => /\w|%/.test(q)).flatMap((q) => (/^\W*[\d.,]+%/.test(q) ? [q.replace("%", ""), "percent"] : [q])); return p.map((q, i) => ({ k: key(q), a: h.a + ((h.z - h.a) * i) / p.length, z: h.a + ((h.z - h.a) * (i + 1)) / p.length })); });
+export function align(lines, raw) {
+  // whisper sometimes cuts numbers in two: "5" ",000", "10" ".8"
+  const heard = []; for (const h of raw) { const p = heard.at(-1); if (p && /\d$/.test(p.w) && /^[.,]\d/.test(h.w.trim())) { p.w += h.w.trim(); p.z = h.z; } else heard.push({ ...h }); }
+  const want = []; lines.forEach((l, line) => l.text.split(/\s+/).forEach((x, i) => { const parts = say(x).split(/\s+|-/).filter((p) => /\w/.test(p)).flatMap(spoken); if (!parts.length) return; const w = { x, line, first: i === 0, a: null, z: null }; parts.forEach((p) => want.push({ k: key(p), w })); }));
+  const got = heard.flatMap((h) => { const p = say(h.w).split(/-|\s+/).filter((q) => /\w|%/.test(q)).flatMap((q) => (/^\W*[\d.,]+%/.test(q) ? [...spoken(q.replace("%", "")), "percent"] : spoken(q))); return p.map((q, i) => ({ k: key(q), a: h.a + ((h.z - h.a) * i) / p.length, z: h.a + ((h.z - h.a) * (i + 1)) / p.length })); });
   const N = want.length, M = got.length, S = Array.from({ length: N + 1 }, () => new Float64Array(M + 1)), B = Array.from({ length: N + 1 }, () => new Uint8Array(M + 1));
   for (let i = 1; i <= N; i++) { S[i][0] = -i * .6; B[i][0] = 1; } for (let j = 1; j <= M; j++) { S[0][j] = -j * .6; B[0][j] = 2; }
   for (let i = 1; i <= N; i++) for (let j = 1; j <= M; j++) { const c = close(want[i - 1].k, got[j - 1].k), o = [S[i - 1][j - 1] + (c > .55 ? c : -1), S[i - 1][j] - .6, S[i][j - 1] - .6], b = o[0] >= o[1] && o[0] >= o[2] ? 0 : o[1] >= o[2] ? 1 : 2; S[i][j] = o[b]; B[i][j] = b; }
