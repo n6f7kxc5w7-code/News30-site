@@ -330,7 +330,7 @@ THE SWIPE TEST. Go through each script line by line as a 15-year-old with a thum
 - it explains, defines, names or gives background instead of moving the story;
 - it says a number, size, healing time or medical name that belongs on the screen;
 - it repeats what was already said or seen, or is filler anyone could write.
-A script may have ONE short explaining idea (one comparison or one look inside the body, at most two lines that belong together). Do not flag that one; flag every other line that explains. Do not flag a line for being short, for being a fragment, or for setting up the twist. Do not flag the one-word impact, the line that ties back to the headline or the last line. Do not invent flags: a tight script has none.
+A script may have ONE short explaining idea (one comparison or one look inside the body, at most two lines that belong together). Do not flag that one; flag every other line that explains. Do not flag a line for being short, for being a fragment, or for setting up the twist. Do not flag the line that stops time ("Freeze.", "Let's slow time down."), the one-word impact, the line that ties back to the headline or the last line. Do not invent flags: a tight script has none.
 The opening has to warn that something is about to go wrong. If the line that does so is weak, never answer with a cut: give a sharper "fix".
 For each flag give "why" (a few words) and "fix": a rewrite of at most 10 words that moves the story and claims nothing new, or "" if the script is better without the line.
 Say in "notes" what would make the script better, and every claim you could not find.
@@ -339,7 +339,7 @@ Reply as JSON: {"scores": [{"n": 1, "hook": 7, "tension": 7, "clarity": 8, "paci
   const got = parse(text).scores || []; return list.map((s, i) => {
     const g = got.find((x) => Number(x.n) === i + 1); if (!g) return { n: i + 1, notes: "not scored", flagged: [], ...Object.fromEntries(MARKS.map((m) => [m, 0])), total: 0 };
     const r = { n: i + 1, notes: String(g.notes || "") }; for (const m of MARKS) r[m] = Math.max(0, Math.min(10, Number(g[m]) || 0)); r.total = MARKS.reduce((n, m) => n + r[m], 0);
-    const hit = impactOf(s.lines); r.flagged = (Array.isArray(g.flagged) ? g.flagged : []).map((f) => ({ i: Number(f.line) - 1, why: String(f.why || ""), fix: String(f.fix || "").trim() })).filter((f, k, all) => s.lines[f.i] && f.i !== hit && f.i < s.lines.length - 1 && !s.lines[f.i].headline && all.findIndex((q) => q.i === f.i) === k).map((f) => ({ ...f, line: s.lines[f.i].text }));
+    const hit = impactOf(s.lines); r.flagged = (Array.isArray(g.flagged) ? g.flagged : []).map((f) => ({ i: Number(f.line) - 1, why: String(f.why || ""), fix: String(f.fix || "").trim() })).filter((f, k, all) => s.lines[f.i] && f.i !== hit && !(s.lines[f.i].delivery === "slow" && f.i < hit) && f.i < s.lines.length - 1 && !s.lines[f.i].headline && all.findIndex((q) => q.i === f.i) === k).map((f) => ({ ...f, line: s.lines[f.i].text }));
     return r;
   });
 }
