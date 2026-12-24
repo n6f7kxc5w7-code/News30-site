@@ -131,7 +131,12 @@ async function fetchPage(url) {
  *  often in a paragraph that never mentions the shares. */
 function relevant(text, target, max = 9000) {
   const re = !target ? /./ : new RegExp(TARGETS[target].find.source + "|heal|recover|weeks|months|return to|recur|re-?injur|pain|pop|surgery|sprint|swing|stride|stretch|lengthen|eccentric|decelerat|mechanism", "i");
-  let out = ""; for (const p of text.split("\n")) if (p.length > 40 && re.test(p)) { if (out.length + p.length > max) break; out += p + "\n"; } return out;
+  // First what is about the injury; then, while there is room, the paragraphs
+  // around it (how the body part is built is often explained without its name).
+  const ps = text.split("\n").filter((p) => p.length > 40), hits = ps.map((p) => re.test(p)), keep = new Set(); let used = 0; if (target && !hits.some(Boolean)) return "";
+  const take = (i) => { if (i >= 0 && i < ps.length && !keep.has(i) && used + ps[i].length <= max) { keep.add(i); used += ps[i].length + 1; } };
+  hits.forEach((h, i) => h && take(i)); for (const d of [1, 2, 3]) hits.forEach((h, i) => { if (h) { take(i - d); take(i + d); } });
+  return [...keep].sort((x, y) => x - y).map((i) => ps[i]).join("\n");
 }
 
 const STOCK_RESEARCH = (story) => `Use Google Search. Research the share price move behind this news story, for a short explainer video.
