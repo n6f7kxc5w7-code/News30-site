@@ -5,7 +5,7 @@
 
 export const FPS = 24;
 export const LAST_LINE = "The rest of the story, in 30 seconds, on news30.live.";
-export const WORDS = { min: 110, max: 140 };
+export const WORDS = { min: 70, max: 100 };
 
 // How a line is said (narrate.mjs sets speed, level and pauses from this).
 export const DELIVERY = ["hook", "normal", "build", "slow", "punch", "whisper", "outro"];
@@ -21,6 +21,7 @@ export const BEFORE_IMPACT = 400, AFTER_IMPACT = 600;
 export const TOPICS = ["injury", "contact", "stock", "scale", "crowd", "body"];
 export const isInjury = (t) => t === "injury" || t === "contact";
 
+const FIGURES_USE = "In the lab, with 2 or 3 key figures ON SCREEN. The line says something else: the twist or the reaction, never the numbers. ONE or TWO lines in a row, after the impact.";
 // Shot templates. Every script line becomes exactly one of these.
 // use: which topics have it, and what for.
 export const SHOTS = {
@@ -30,30 +31,30 @@ export const SHOTS = {
   sprint: { d3: true, variants: 5, use: { injury: "The runner at full speed. Setting the scene, the start.", contact: "The runner at full speed. Setting the scene, before the hit." } },
   slow: { d3: true, variants: 3, use: { injury: "Slow motion of the stride just before the injury. One movement at a time." } },
   clash: { d3: true, variants: 1, use: { contact: "Slow motion: another player runs in and hits the runner. EXACTLY ONE line, the moment of contact." } },
-  xray: { d3: true, variants: 4, use: { injury: "X-ray view of the leg with the important part highlighted. Anatomy, what the tissue does, comparisons.", contact: "X-ray view of the injured part. Anatomy, what it does, what the force does to it, comparisons." } },
+  xray: { d3: true, variants: 4, use: { injury: "X-ray view of the leg with the important part glowing, its name as the label. What happens to it, right now.", contact: "X-ray view of the part that gets hurt, its name as the label. What the force does to it, right now." } },
   injury: { d3: true, variants: 1, use: { injury: "The moment the tissue gives way, in x-ray. At most ONE line.", contact: "The moment the damage happens inside, in x-ray. At most ONE line, after clash." } },
   pullup: { d3: true, variants: 2, use: { injury: "The runner stumbles to a stop, hand on the leg. What it feels like. At most ONE line, right after injury." } },
   hold: { d3: true, variants: 2, use: { injury: "The runner bent over, still. The aftermath, the twist, and the line about the headline." } },
   down: { d3: true, variants: 2, use: { contact: "Sitting on the ground, holding the hurt part. What it feels like, the aftermath, the twist, and the line about the headline." } },
-  recovery: { d3: true, variants: 1, use: { injury: "The leg in the lab, with recovery-time bars. ONLY for lines that state healing times.", contact: "The figure in the lab, with recovery-time bars. ONLY for lines that state healing times." } },
+  recovery: { d3: true, variants: 1, use: { injury: "The leg in the lab while the recovery-time bars fill up ON SCREEN. The line says something else: the twist or the reaction, never the times. ONE or TWO lines in a row, after the impact.", contact: "The figure in the lab while the recovery-time bars fill up ON SCREEN. The line says something else: the twist or the reaction, never the times. ONE or TWO lines in a row, after the impact." } },
   walk: { d3: true, variants: 2, use: { stock: "Business suit, walking through the office. Setting the scene.", body: "Walking through the room. Setting the scene. At most ONE line." } },
-  screen: { d3: true, variants: 4, use: { stock: "Watching the big screen as the price line draws itself. What happened to the price, and why." } },
+  screen: { d3: true, variants: 4, use: { stock: "Watching the big screen as the price line draws itself. What the line does." } },
   stand: { d3: true, variants: 3, use: { scale: "Close on the person, alone. A pause, the twist, and the line about the headline.", crowd: "The person alone, close up. The hook, a pause, the twist, and the line about the headline.", body: "The person standing in the room. The hook, a pause, the twist, and the line about the headline." } },
   meet: { d3: true, variants: 3, use: { scale: "From behind the person, looking up at the thing towering over them. The hook, standing next to it." } },
   rise: { d3: true, variants: 1, use: { scale: "The camera pulls back until the whole thing fits. How enormous it is. ONE or TWO lines." } },
-  compare: { d3: true, variants: 1, use: { scale: "Seen from far away next to something familiar, with its size written on it. ONLY for lines that say how big it is." } },
-  around: { d3: true, variants: 2, use: { scale: "Moving along the thing. What it is made of, what it does, how it works." } },
-  many: { d3: true, variants: 1, use: { crowd: "They appear around the person until the whole amount is there, while the number counts up. The big number. ONE or TWO lines in a row." } },
-  above: { d3: true, variants: 1, use: { crowd: "The whole amount seen from high above. How much that is, everyday comparisons." } },
+  compare: { d3: true, variants: 1, use: { scale: "Seen from far away next to something familiar, with its size written on it ON SCREEN. The one word, and what it does to you." } },
+  around: { d3: true, variants: 2, use: { scale: "Moving along the thing. Being next to it, what it is doing." } },
+  many: { d3: true, variants: 1, use: { crowd: "They appear around the person until the whole amount is there, while the number counts up ON SCREEN. ONE or TWO lines in a row." } },
+  above: { d3: true, variants: 1, use: { crowd: "The whole amount seen from high above." } },
   among: { d3: true, variants: 2, use: { crowd: "Walking through the middle of it. What it means, who it is, where it goes." } },
-  scan: { d3: true, variants: 1, use: { body: "The body turns see-through and the organ lights up. Where it is and what it does. ONE or TWO lines." } },
-  organ: { d3: true, variants: 3, use: { body: "Close-up of the working organ, in x-ray. How it works, step by step, comparisons." } },
+  scan: { d3: true, variants: 1, use: { body: "The body turns see-through and the organ lights up, with its name on screen. ONE or TWO lines." } },
+  organ: { d3: true, variants: 3, use: { body: "Close-up of the working organ, in x-ray. What it is doing, right now." } },
   trouble: { d3: true, variants: 3, use: { body: "Close-up of the organ under strain, glowing. What goes wrong, or what the new treatment changes. At most THREE lines." } },
   flow: { d3: true, variants: 1, use: { body: "Inside a blood vessel, cells rushing past, with what the story is about drifting among them. ONLY for lines about the blood or something carried in it." } },
   shock: { d3: true, variants: 2, use: { stock: "Hands on head. The moment it sinks in. ONLY when the price fell; at most TWO lines.", scale: "Hands on head. The moment the size sinks in. At most ONE line.", crowd: "Hands on head. The moment the number sinks in. At most ONE line." } },
   cheer: { d3: true, variants: 2, use: { stock: "Arms up. ONLY when the price rose; at most TWO lines.", crowd: "Arms up. ONLY for good news; at most ONE line." } },
   slump: { d3: true, variants: 2, use: { stock: "Standing still, head down. The aftermath, the twist, and the headline line when the price fell.", body: "Head down, tired. What it feels like. At most TWO lines." } },
-  figures: { d3: true, variants: 1, use: { stock: "In the lab, with 2 or 3 key figures. ONLY for lines that state those numbers.", scale: "In the lab, with 2 or 3 key figures. ONLY for lines that state those numbers.", crowd: "In the lab, with 2 or 3 key figures. ONLY for lines that state those numbers.", body: "In the lab, with 2 or 3 key figures. ONLY for lines that state those numbers." } },
+  figures: { d3: true, variants: 1, use: { stock: FIGURES_USE, scale: FIGURES_USE, crowd: FIGURES_USE, body: FIGURES_USE } },
   end: { d3: false, variants: 1, use: Object.fromEntries(TOPICS.map((t) => [t, "End card. ONLY the fixed last line."])) },
 };
 // Shots that can fill any gap of a topic.
@@ -203,39 +204,63 @@ export function settle(script) {
     const said = l.text.toLowerCase().replace(/[^a-z0-9%$.' -]/g, ""); l.emphasis = (Array.isArray(l.emphasis) ? l.emphasis : [l.emphasis]).filter(Boolean).map((e) => String(e).trim()).filter((e) => said.includes(e.toLowerCase().replace(/[^a-z0-9%$.' -]/g, ""))).slice(0, 2);
     const p = Number(l.pause_after_ms); l.pause_after_ms = Math.round(Math.max(40, Math.min(700, Number.isFinite(p) && p > 0 ? p : PAUSE[l.delivery]))); if (i === L.length - 1) l.pause_after_ms = 0;
     // Shots that have to play out need a moment more than their words.
-    const least = { clash: 500, rise: 600, compare: 700, many: 420, above: 420 }[l.shot]; if (least) l.pause_after_ms = Math.max(l.pause_after_ms, least);
+    const least = { clash: 500, rise: 600, compare: 700, many: 420, above: 420, recovery: 380, figures: 380 }[l.shot]; if (least) l.pause_after_ms = Math.max(l.pause_after_ms, least);
     if (l.label) l.label = String(l.label).trim().slice(0, 26);
   });
+  // Nobody reads the bars or figures aloud, so they need time to be read:
+  // one short line is not enough, and the line before it joins in.
+  if (hit > 0) for (const k of ["recovery", "figures"]) { const on = L.map((l, i) => (l.shot === k ? i : -1)).filter((i) => i > hit), i = on[0]; if (on.length === 1 && i - 1 > hit && count_(L[i].text) < 10 && !L[i - 1].headline) L[i - 1].shot = k; }
   if (hit > 0) { L[hit - 1].pause_after_ms = BEFORE_IMPACT; L[hit].pause_after_ms = Math.max(AFTER_IMPACT, ["compare", "above"].includes(L[hit].shot) ? 900 : 0); L[hit].emphasis = [L[hit].text.replace(/[^\w' -]/g, "").trim()]; }
   return script;
 }
+
+// What belongs on the screen, not in the voice.
+const LECTURE = /\b(it'?s called|(is|are|we) call(ed)?|known as|(its|their|whose|one|only) (only )?(job|task|role)|which means|(that|this) means|that'?s (because|why|how)|the reason|(made|built) (up )?of|consists? of|responsible for|designed to|in other words|basically|works? (by|like)|did you know|on average|doctors (call|say)|experts)\b/i;
+const PART = /\b(hamstrings?|quads?|quadriceps|adductors?|achilles|gastrocnemius|soleus|menisc\w+|[AMLP]CL|concuss\w+)\b/i;
+const AMOUNT = /\d|%|\b(two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|(thir|four|fif|six|seven|eigh|nine)teen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundreds?|thousands?|[mbtr]+illions?|dozens?|percent|weeks|months|years|half)\b/i;
+// The only numbers that may be said: the made-up scene (time left, steps).
+const SCENE = /\b(left|to go|seconds?|minutes?|innings?|quarter|half|overtime|score|tied|steps?|strides?|yards?|inch(es)?|o'clock|morning|night)\b/i;
+const LIKE = /\b(like|as if|as though|as \w+ as)\b/i, FEELS = /\b(feels?|felt|sounds?|looks?)( \w+)? (like|as if|as though)\b/i;
 
 /** Every rule that can be checked without a model. → list of problems
  *  examples: the style examples, whose phrases must not be reused */
 export function problems(script, topic = "injury", trend = -1, examples = []) {
   const out = []; const L = script.lines || [], hit = impactOf(L);
-  if (L.length < 16 || L.length > 32) out.push("Use 18 to 28 lines, one sentence each (got " + L.length + ").");
+  if (L.length < 12 || L.length > 24) out.push("Use 14 to 20 lines, one sentence or fragment each (got " + L.length + ").");
   if (!L.length) return out;
-  const n = wordCount(L); if (n < WORDS.min || n > WORDS.max) out.push("The whole script must be " + WORDS.min + "-" + WORDS.max + " words including the last line (got " + n + ").");
+  const n = wordCount(L); if (n < WORDS.min || n > WORDS.max) out.push("The whole script must be " + WORDS.min + "-" + WORDS.max + " words including the last line (got " + n + ")." + (n > WORDS.max ? " Cut lines that explain; do not squeeze them." : " Add action, not explanation."));
   if (L[L.length - 1].text !== LAST_LINE) out.push('The last line must be exactly: "' + LAST_LINE + '"');
   if (/\btoday\b|\btalking about\b|^(in this|welcome|did you know|hello|hi)\b/i.test(L[0].text)) out.push("Line 1 must drop us into a moment with stakes, no intro.");
-  if (!L.some((l) => /\b(like|as if)\b/i.test(l.text))) out.push("Add one everyday comparison (\"Like ...\").");
-  if (!L.some((l, i) => i > 1 && (hit < 0 || i < hit) && l.delivery === "slow" && /\b(slow|freeze|pause|stop|rewind|zoom|look)\w*\b/i.test(l.text))) out.push('Before the impact there must be a line with delivery "slow" that stops time to look inside, like "Let\'s slow this down." or "Freeze right here."');
+  // Story first: one short idea at most, and the facts go on the screen.
+  if (L.filter((l) => LIKE.test(l.text) && !FEELS.test(l.text)).length > 1) out.push("Keep only ONE comparison in the whole script; cut the others.");
+  L.slice(0, -1).forEach((l, i) => {
+    const lec = l.text.match(LECTURE), part = l.text.match(PART), num = l.text.match(AMOUNT);
+    if (lec) out.push("Line " + (i + 1) + ' lectures ("' + lec[0] + '"). Cut it, or show what happens instead.');
+    if (part) out.push("Line " + (i + 1) + ' says "' + part[0] + '". Say it the everyday way (his leg, his knee, his head) and put the name in a label.');
+    const slow = L.findIndex((q) => q.delivery === "slow"); if (num && !((slow < 0 || i < slow || l.headline) && (i < 8 || l.headline) && SCENE.test(l.text))) out.push("Line " + (i + 1) + ' says a number or a length of time ("' + num[0] + '"). Those go on screen only: labels, bars or figures.');
+  });
+  const slow = L.findIndex((l, i) => i > 1 && (hit < 0 || i < hit) && l.delivery === "slow" && /\b(slow|freeze|pause|stop|rewind|zoom|look|hold|wait)\w*\b/i.test(l.text));
+  if (slow < 0) out.push('Before the impact there must be a line with delivery "slow" that stops time, like "Freeze." or "Let\'s slow time down."');
   if (hit < 0) out.push('One line must be the impact: ONE word alone ("Pop.", "Snap."), delivery "punch", in the middle of the script.');
   else {
     if (!IMPACT[topic].includes(L[hit].shot)) out.push('The impact line ("' + L[hit].text + '") must use the shot ' + IMPACT[topic].join(" or ") + ".");
-    if (L.slice(Math.max(0, hit - 3), hit).filter((l) => l.delivery === "build").length < 3) out.push('The three lines right before the impact must climb to it, step by step, all with delivery "build".');
-    if (!L.slice(hit + 1).some((l) => l.delivery === "punch" && count_(l.text) > 2)) out.push('After the impact there must be one twist line, set up with something like "And here\'s the brutal part:", with delivery "punch".');
+    if (L[hit - 1].delivery !== "build") out.push('The line right before the impact must climb to it, with delivery "build".');
+    if (slow >= 0 && hit - slow - 1 > 5) out.push("Too much happens between the line that stops time and the impact: at most 4 short lines, or it turns into a lesson.");
+    if (slow > 9) out.push("Stop time sooner: at most 8 short lines before it.");
+    const twist = L.findIndex((l, i) => i > hit && l.delivery === "punch" && count_(l.text) > 2);
+    if (twist < 0) out.push('After the impact there must be one twist line, set up with something like "And the brutal part?", with delivery "punch".');
+    else if (twist - hit - 1 > 2) out.push("One reaction after the impact (at most 2 short lines), then the twist.");
+    if (twist > 0 && L.length - 2 - twist > 4) out.push("After the twist: at most 3 short lines, then the line about the headline.");
     if (L.filter((l) => l.delivery === "punch").length > 3) out.push("Use delivery punch only for the impact and the twist.");
   }
   for (const [i, l] of L.entries()) {
     if (!SHOTS[l.shot] || !SHOTS[l.shot].use[topic]) out.push("Line " + (i + 1) + ': unknown shot "' + l.shot + '".');
     if (i < L.length - 1 && l.text.split(/(?<=[.?!])\s+/).filter((p) => /\w/.test(p)).length > 1) out.push("Line " + (i + 1) + " has several sentences; give each its own line.");
-    if (i < L.length - 1 && count_(l.text) > 14) out.push("Line " + (i + 1) + " is too long; 4 to 12 words.");
+    if (i < L.length - 1 && count_(l.text) > 11) out.push("Line " + (i + 1) + " is too long; 2 to 10 words.");
     if (/[\u2014\u2013*#<>\[\]()]/.test(l.text)) out.push("Line " + (i + 1) + ": no dashes, brackets, markdown or symbols; it is read aloud.");
     if ((l.text.match(/\b[A-Z]{3,}\b/g) || []).some((w) => !/^(ACL|MCL|LCL|PCL|NFL|NBA|MLB|NHL|MLS|WNBA|NCAA|UEFA|FIFA|DNA|RNA|NASA|ESA|USA|CEO|LED|MRI|GPS|FDA|CDC|NIH)$/.test(w))) out.push("Line " + (i + 1) + ": no words in capital letters.");
   }
-  for (const [i, l] of L.entries()) { const j = l.text.match(JARGON); if (j) out.push("Line " + (i + 1) + ' uses "' + j[0] + '"; say it the way you would to a 12-year-old.'); }
+  for (const [i, l] of L.entries()) { const j = l.text.match(JARGON); if (j) out.push("Line " + (i + 1) + ' uses "' + j[0] + '"; say it the everyday way, or put it in a label.'); }
   if (examples.length) { const seen = new Set(examples.flatMap(run7)); for (const [i, l] of L.slice(0, -1).entries()) { const hit = !l.headline && run7(l.text).find((r) => seen.has(r)); if (hit) out.push("Line " + (i + 1) + ' copies an example ("' + hit + '"); say it your own way.'); } }
   const has = (k) => L.some((l) => l.shot === k), count = (k) => L.filter((l) => l.shot === k).length, need = (k) => { if (!has(k)) out.push("At least one line must use the " + k + " shot."); }, most = (k, n) => { if (count(k) > n) out.push("Use the " + k + " shot for at most " + n + " line" + (n > 1 ? "s" : "") + "."); };
   if (isInjury(topic)) { if (count("injury") !== 1) out.push("Exactly one line must use the injury shot."); need("xray"); }
@@ -267,7 +292,11 @@ export function problems(script, topic = "injury", trend = -1, examples = []) {
     if (G.some((r) => !r.name || !r.value || String(r.value).length > 12 || String(r.name).length > 26)) out.push("Each figure needs a short name (under 26 characters) and a short value (under 12).");
   }
   if (!L.some((l) => l.headline)) out.push("The second-to-last line must tie back to the headline (headline: true).");
-  const R = script.recovery || [];
+  const R = script.recovery || [], late = (k) => L.some((l, i) => l.shot === k && i < hit);
+  if (["injury", "contact", "body"].includes(topic) && !L.some((l) => l.label && ["xray", "injury", "scan", "organ", "trouble"].includes(l.shot))) out.push("Give at least one x-ray or organ line a label: what the voice leaves out is written there.");
+  if (R.length > 1 && !L.some((l) => l.shot === "recovery")) out.push("The recovery times are only seen if a line uses the recovery shot: put the twist or the reaction on it.");
+  if (!isInjury(topic) && (script.figures || []).length > 1 && !L.some((l) => l.shot === "figures")) out.push("The figures are only seen if a line uses the figures shot: put the twist or the reaction on it.");
+  if (hit > 0 && (late("recovery") || late("figures"))) out.push("Use the recovery and figures shots only after the impact.");
   if (L.some((l) => l.shot === "recovery") && (R.length < 2 || R.length > 3)) out.push("Give 2 or 3 recovery rows.");
   for (const r of R) if (!(r.weeks > 0) || String(r.time).length > 18 || String(r.name).length > 16) out.push('Recovery row "' + r.name + ": " + r.time + '": name at most 16 characters, time at most 18 characters, weeks a plain number.');
   return out;
@@ -298,6 +327,8 @@ export function planShots(lines, total, words = [], topic = "injury", script = {
     if (kind === "screen" && kinds.indexOf("screen") === i) s.draw = true; // the line draws itself once
     if (l.headline) s.headline = true;
     if (kind === "recovery" || kind === "figures") s.run = [i - a, run];
+    // Two or three words are too short for a shot of their own next to the same shot.
+    const p = shots.at(-1); if (p && p.kind === kind && s.frames < .75 * FPS && i !== impact && p.line !== impact && l.delivery === "normal" && !l.headline && !s.run && !l.label) { p.frames += s.frames; p.k1 = s.k1; return; }
     shots.push(s);
   });
   const dur = (s) => s.frames / FPS, at = (s) => s.frame0 / FPS, inside = (s) => s.set === "lab" && s.kind !== "figures"; let entries = 0;
@@ -320,8 +351,9 @@ export function planShots(lines, total, words = [], topic = "injury", script = {
   const overlays = [], end = (s) => at(s) + dur(s); let named = false;
   for (const s of shots) { const l = lines[s.line]; if (!inside(s) || s.kind === "recovery") continue; const text = l.label || (!named ? label : ""); if (!text) continue; named = true; overlays.push({ type: "label", text, from: at(s) + (s.emerge || s.wipe ? .4 : .12), to: end(s), line: s.line }); }
   if (script.speed && script.speed.value) { const s = shots.find((q) => q.set === "place" && /\b(miles?|kilomet\w+|mph|km)\b/i.test(lines[q.line].text)) || shots.find((q) => q.kind === "sprint"); if (s) overlays.push({ type: "speed", value: Number(script.speed.value), unit: script.speed.unit, from: at(s) + .1, to: end(s) }); }
-  if (impact > 0) { const b = Math.max(0, impact - 3), h = shots.find((s) => s.line === impact); overlays.push({ type: "tension", from: lines[b].at, to: at(h) + (h.shakeat || 0) }); }
-  const slow = lines.findIndex((l) => l.delivery === "slow"); if (slow > 0) overlays.push({ type: "slowmo", from: lines[slow].at, to: Math.min(total, lines[slow].at + 1.5) });
+  const slow = lines.findIndex((l) => l.delivery === "slow");
+  if (impact > 0) { const b = Math.max(0, impact - 3, slow + 1), h = shots.find((s) => s.line === impact); overlays.push({ type: "tension", from: lines[b].at, to: at(h) + (h.shakeat || 0) }); }
+  if (slow > 0) overlays.push({ type: "slowmo", from: lines[slow].at, to: Math.min(total, lines[slow].at + 1.5, slow === impact - 1 ? total : Math.max(lines[slow].at + .7, lines[slow + 1].at)) });
 
   // At least one change in every 2.5 seconds: a cut, something new on
   // screen, or an effect. The drifting camera does not count. Where it is

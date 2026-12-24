@@ -1,6 +1,6 @@
 # .github/workflows/story3d.yml
 #
-# "Story behind the headline": ~40 s 3D Shorts, the channel's main uploads.
+# "Story behind the headline": ~35 s 3D Shorts, the channel's main uploads.
 # See scripts/story3d/.
 #
 #   slot      finds the next free publish time: 12:05 and 19:05 Oslo time,
@@ -53,7 +53,7 @@ on:
         type: string
         default: ""
       story_id:
-        description: "Use this published_stories id (empty: pick one)"
+        description: "Use this published_stories id, or words from its headline (empty: pick one)"
         type: string
         default: ""
       upload:
