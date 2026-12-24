@@ -1,0 +1,138 @@
+{
+ "id": "stock",
+ "name": "Market move",
+ "group": "money",
+ "status": "live",
+ "fits": "a person watches one listed company's share price clearly rise or fall by 5% or more, with a reported reason.",
+ "pick": [
+  "direction"
+ ],
+ "environments": [
+  "office",
+  "grid lab"
+ ],
+ "place": "office",
+ "outfit": "office",
+ "assets": [
+  "price line that draws itself"
+ ],
+ "shots": {
+  "walk": "Business suit, walking through the office. Setting the scene.",
+  "screen": "Watching the big screen as the price line draws itself. What the line does.",
+  "shock": "Hands on head. The moment it sinks in. ONLY when the price fell; at most TWO lines.",
+  "cheer": "Arms up. ONLY when the price rose; at most TWO lines.",
+  "slump": "Standing still, head down. The aftermath, the twist, and the headline line when the price fell.",
+  "figures": "In the lab, with 2 or 3 key figures ON SCREEN. The line says something else: the twist or the reaction, never the numbers. ONE or TWO lines in a row, after the impact."
+ },
+ "plain": "screen",
+ "cutaways": [],
+ "onlyBefore": [],
+ "transitions": [
+  "dive",
+  "wipe",
+  "whip"
+ ],
+ "overlays": [
+  "tension",
+  "slowmo",
+  "figures"
+ ],
+ "sfx": [
+  {
+   "shot": "shock",
+   "at": 0.1,
+   "play": "impact",
+   "gain": -4
+  },
+  {
+   "shot": "shock",
+   "at": 0.1,
+   "play": "riser",
+   "gain": -3
+  },
+  {
+   "shot": "cheer",
+   "at": 0.1,
+   "play": "ding"
+  },
+  {
+   "shot": "end",
+   "play": "ding"
+  },
+  {
+   "shot": "end",
+   "play": "boom",
+   "gain": -4
+  }
+ ],
+ "script": {
+  "what": "This one follows an ordinary person in an office on the day a share price {falls}",
+  "who": [
+   "- The character is \"he\" or \"she\", an ordinary person watching, never a real person or an insider.",
+   "- Only give a reason for the move that the sources report. No predictions and no advice to buy, sell or hold."
+  ],
+  "order": {
+   "down": "walk, screen, walk, screen, screen (time slows down), screen, screen, shock (the one word), slump, slump (the twist is set up), figures (the twist, while the numbers show), slump (headline), end",
+   "up": "walk, screen, walk, screen, screen (time slows down), screen, screen, cheer (the one word), walk, screen (the twist is set up), figures (the twist, while the numbers show), screen (headline), end"
+  },
+  "impact": {
+   "words": {
+    "down": "\"Gone.\", \"Down.\"",
+    "up": "\"Up.\", \"Boom.\""
+   },
+   "shots": [
+    "shock",
+    "cheer"
+   ]
+  },
+  "shape": "\"figures\": [{\"name\": \"One-day move\", \"value\": \"-12%\"}],",
+  "rules": []
+ },
+ "limits": {
+  "need": [
+   "screen"
+  ],
+  "never": {
+   "down": [
+    "cheer"
+   ],
+   "up": [
+    "shock",
+    "slump"
+   ]
+  }
+ },
+ "card": {
+  "rows": "figures",
+  "title": {
+   "down": "How big was the fall?",
+   "up": "How big was the jump?"
+  },
+  "note": "The chart in this video is an illustration, not real price data"
+ },
+ "research": [
+  "Use Google Search. Research the share price move behind this news story, for a short explainer video.",
+  "HEADLINE: {headline}",
+  "SUMMARY: {summary}",
+  "Find, from major financial news outlets, company filings and exchanges only:",
+  "1. how far the price moved, when, and what it was reported to mean in market value",
+  "2. the reported reason, step by step",
+  "3. what analysts or the company said, with names",
+  "4. one surprising, well-documented fact that puts the move in perspective",
+  "5. how a price move like this works, in plain words",
+  "Answer as a short list of facts, each with its date."
+ ],
+ "sources": {
+  "lookAt": [
+   "cnbc.com",
+   "reuters.com",
+   "marketwatch.com",
+   "finance.yahoo.com",
+   "investopedia.com"
+  ]
+ },
+ "youtube": {
+  "category": "25",
+  "note": "Illustration: the 3D person, the office and the price line are generic. They do not show any real person, company office or real price data. General information, not investment advice."
+ }
+}

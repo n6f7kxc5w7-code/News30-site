@@ -1,0 +1,148 @@
+{
+ "id": "injury",
+ "name": "Sports injury without contact",
+ "group": "sports",
+ "status": "live",
+ "fits": "a lone runner hurts the hamstring, quadriceps, groin, calf, achilles, acl, knee or ankle, without contact. The story must be about a named athlete with that injury.",
+ "pick": [
+  "target",
+  "sport",
+  "side"
+ ],
+ "targets": [
+  "hamstring",
+  "quadriceps",
+  "groin",
+  "calf",
+  "achilles",
+  "acl",
+  "knee",
+  "ankle"
+ ],
+ "environments": [
+  "stadium",
+  "grid lab"
+ ],
+ "place": "stadium",
+ "outfit": "sport",
+ "assets": [
+  "leg muscles and ligaments",
+  "turf, dirt and sweat",
+  "scoreboard"
+ ],
+ "shots": {
+  "board": "The stadium scoreboard, with the clock and score from \"scene\". ONLY for the line about the time left or the score. At most ONE line.",
+  "fans": "The crowd at night, waving phone lights. Noise, pressure, everyone watching. At most TWO lines.",
+  "feet": "Slow motion at ground level: one shoe comes down and grips, dirt flies. The step, the push-off, the turn. At most TWO lines.",
+  "sprint": "The runner at full speed. Setting the scene, the start.",
+  "slow": "Slow motion of the stride just before the injury. One movement at a time.",
+  "xray": "X-ray view of the leg with the important part glowing, its name as the label. What happens to it, right now.",
+  "injury": "The moment the tissue gives way, in x-ray. At most ONE line.",
+  "pullup": "The runner stumbles to a stop, hand on the leg. What it feels like. At most ONE line, right after injury.",
+  "hold": "The runner bent over, still. The aftermath, the twist, and the line about the headline.",
+  "recovery": "The leg in the lab while the recovery-time bars fill up ON SCREEN. The line says something else: the twist or the reaction, never the times. ONE or TWO lines in a row, after the impact."
+ },
+ "plain": "hold",
+ "cutaways": [
+  "fans",
+  "feet",
+  "board"
+ ],
+ "onlyBefore": [
+  "sprint",
+  "slow",
+  "feet"
+ ],
+ "transitions": [
+  "dive",
+  "wipe",
+  "whip"
+ ],
+ "overlays": [
+  "label",
+  "speed",
+  "tension",
+  "slowmo",
+  "recovery"
+ ],
+ "sfx": [
+  {
+   "shot": "end",
+   "play": "ding"
+  },
+  {
+   "shot": "end",
+   "play": "boom",
+   "gain": -4
+  }
+ ],
+ "script": {
+  "what": "This one follows a made-up player into the moment a body part gives way, and cuts inside the leg for the second it happens",
+  "who": [
+   "- The character is \"he\" (\"she\" if the story is about women's sport): a nameless, made-up player in a made-up match. Never the person in the news.",
+   "- scene: the match clock and score on our scoreboard are fiction, and the ONLY things you may invent. Say at most the time left and that the score is tied, and put the same in \"scene\". Line 1 shows the runner himself (shot \"sprint\")."
+  ],
+  "order": "sprint, board, sprint, feet, sprint, slow (time slows down), xray, slow, xray, injury (the one word), pullup, hold, hold (the twist is set up), recovery (the twist, while the bars fill), hold (headline), end",
+  "impact": {
+   "words": "\"Pop.\", \"Snap.\" or \"Tear.\"",
+   "shots": [
+    "injury"
+   ]
+  },
+  "shape": "\"scene\": {\"clock\": \"1:30\", \"score\": [21, 21], \"period\": \"4TH\"}, \"speed\": {\"value\": 19, \"unit\": \"mph\"} (a meter on screen, only if a source gives a sprint speed; no line says it; otherwise leave it out), \"recovery\": [{\"name\": \"Mild strain\", \"time\": \"up to 3 weeks\", \"weeks\": 3}],",
+  "rules": [
+   "scene: fits the sport. American football: \"1:30\", \"4TH\". Soccer: \"89:30\", \"\". Basketball: \"0:45\", \"4TH\". Baseball: \"9\" as clock, \"INN\". Other sports: a clock and \"\".",
+   "recovery: 2 or 3 rows from mild to severe, all from the sources. name: at most 16 characters. time: at most 18 characters, like \"4 to 6 months\", with both ends of a range. weeks: the upper end as a plain number, only used to draw the bar. If the sources give no healing times, leave recovery empty and do not use the recovery shot. These bars are the only place for healing times."
+  ]
+ },
+ "limits": {
+  "exactly": {
+   "injury": 1
+  },
+  "need": [
+   "xray"
+  ],
+  "most": {
+   "board": 1,
+   "fans": 2,
+   "feet": 2
+  },
+  "open": [
+   "sprint",
+   "board",
+   "fans",
+   "feet"
+  ],
+  "labels": true
+ },
+ "card": {
+  "rows": "recovery",
+  "title": "How long does it take to heal?",
+  "note": "General guide, not about any one player"
+ },
+ "research": [
+  "Use Google Search. Research the {injury} injury behind this news story, for a short explainer video.",
+  "HEADLINE: {headline}",
+  "SUMMARY: {summary}",
+  "Find, from medical sources (NIH/PubMed, AAOS OrthoInfo, Cleveland Clinic, Mayo Clinic, NHS, Johns Hopkins) and major news outlets only:",
+  "1. how it works while running, step by step: what it does in each part of the stride, what pulls against what, at which exact moment it is most at risk and why (search for a sports medicine review on the injury mechanism)",
+  "2. what the injury feels like",
+  "3. typical recovery times for mild, partial and complete injuries",
+  "4. two or three surprising, well-documented facts (how often it comes back, how fast it happens, how big the forces are, who gets it most)",
+  "5. what is actually reported about this person's injury, and whether contact caused it",
+  "Answer as a short list of facts."
+ ],
+ "sources": {
+  "need": "medical",
+  "lookAt": [
+   "my.clevelandclinic.org",
+   "mayoclinic.org",
+   "orthoinfo.aaos.org",
+   "medlineplus.gov"
+  ]
+ },
+ "youtube": {
+  "category": "17",
+  "note": "Illustration: the 3D runner is a generic figure that shows how this kind of injury can happen. It does not show any real person or how anyone in the news was hurt. The kit, stadium, score and clock are made up. General information, not medical advice."
+ }
+}

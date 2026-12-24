@@ -5,7 +5,9 @@
 #
 #   slot      finds the next free publish time: 12:05 and 19:05 Oslo time,
 #             at least 12 hours ahead (slots.mjs)
-#   prepare   picks the story that fits a 3D template best, writes three
+#   prepare   Gemini reads every recent story and gives it a template from
+#             scripts/story3d/templates/ or "skip"; the best fit is made (7 of
+#             10 or more, never the template of the video before it). Writes three
 #             scripts with Gemini, scores them, fact-checks the best (at most
 #             $2 a video), checks the Fish credit, records the voice line by
 #             line, finds the time of every word (faster-whisper), plans the
@@ -49,7 +51,7 @@ on:
         type: boolean
         default: false
       template:
-        description: "Only use stories for this template (injury, contact, stock, scale, crowd, body)"
+        description: "Only use stories for this template: a file name in scripts/story3d/templates (also one still being tested)"
         type: string
         default: ""
       story_id:
@@ -104,6 +106,7 @@ jobs:
       go: ${{ steps.find.outputs.go }}
       at: ${{ steps.find.outputs.at }}
       name: ${{ steps.find.outputs.name }}
+      not: ${{ steps.find.outputs.not }}
       mode: ${{ steps.find.outputs.mode }}
       formats: ${{ steps.find.outputs.formats }}
     steps:
@@ -133,6 +136,7 @@ jobs:
       ready: ${{ steps.plan.outputs.only != 'true' && (steps.make.outputs.found == 'true' || steps.plan.outputs.script == 'frames') }}
       upload: ${{ steps.plan.outputs.upload }}
       found: ${{ steps.make.outputs.found }}
+      template: ${{ steps.make.outputs.template }}
     steps:
       - id: plan
         run: |
@@ -163,6 +167,7 @@ jobs:
           FISH_API_KEY: ${{ secrets.FISH_API_KEY }}
           STORY_VOICE_ID: ${{ vars.STORY_VOICE_ID }}
           FISH_VOICE_ID: ${{ secrets.FISH_VOICE_ID }} # only if STORY_VOICE_ID is empty
+          NOT_TEMPLATES: ${{ needs.slot.outputs.not }}
         run: node scripts/story3d/prepare.mjs prep $([ -n "$SCRIPT_FROM" ] && echo --script approved)
       - name: Install Blender (bpy)
         if: steps.make.outputs.found == 'true' && steps.plan.outputs.only != 'true'
@@ -256,6 +261,10 @@ jobs:
       - if: ${{ !cancelled() && steps.upload.outputs.slot }}
         uses: actions/upload-artifact@v4
         with: { name: "slot-${{ steps.upload.outputs.slot }}", path: slot.txt, retention-days: 7 }
+      # Which template it used, so the next video gets another one.
+      - if: ${{ !cancelled() && steps.upload.outputs.slot && needs.prepare.outputs.template }}
+        uses: actions/upload-artifact@v4
+        with: { name: "template-${{ needs.prepare.outputs.template }}", path: slot.txt, retention-days: 7 }
 
   fallback:
     needs: [slot, prepare]

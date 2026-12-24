@@ -14,7 +14,7 @@ import { execFile } from "child_process";
 import { promisify } from "util";
 import { createRequire } from "module";
 import { fileURLToPath } from "url";
-import { punchAt } from "./library.mjs";
+import { punchAt, templateOf, BLOCKS } from "./library.mjs";
 
 const exec = promisify(execFile);
 const ffmpeg = createRequire(import.meta.url)("ffmpeg-static");
@@ -42,7 +42,7 @@ const RUN = 1.75, WALK = 0.92, AT = { hamstring: .875, quadriceps: .40, groin: .
 
 /** Moments the feet land, in seconds from the start of a shot. */
 export function footfalls(kind, seconds, target) {
-  if (kind === "feet") return [+(seconds * .22).toFixed(3)]; const phase = kind === "sprint" ? (t) => .30 + RUN * t : ["walk", "among"].includes(kind) ? (t) => WALK * t : null; const out = [];
+  if (kind === "feet") return [+(seconds * .22).toFixed(3)]; const phase = kind === "sprint" || kind === "engine" ? (t) => .30 + RUN * t * (kind === "engine" ? .5 : 1) : ["walk", "among"].includes(kind) ? (t) => WALK * t : null; const out = [];
   let p = kind === "pullup" ? AT[target] ?? .875 : 0; const dt = 1 / 240, sm = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
   for (let t = 0; t < seconds; t += dt) {
     let a, b; if (phase) { a = phase(t); b = phase(t + dt); } else if (kind === "pullup") { a = p; b = p += RUN * .8 * (1 - sm((t - .35) / 1.75)) * dt; } else break;
@@ -54,38 +54,34 @@ export function footfalls(kind, seconds, target) {
 /** Shot plan → [{ t, name, gain (dB), len }] */
 export function cues(tl) {
   const F = tl.fps, S = tl.shots, out = [], add = (t, name, gain = 0, len) => t > -1.9 && t < tl.seconds && out.push({ t: +t.toFixed(3), name, gain, len });
-  const at = (s) => s.frame0 / F, dur = (s) => s.frames / F; const hitShot = S.find((s) => s.kind === "injury"); const I = tl.impact >= 0 && tl.lines[tl.impact] ? tl.impact : -1, hit = I >= 0 ? tl.lines[I].at + .01 : hitShot ? at(hitShot) + (hitShot.hit ?? .18) * dur(hitShot) : null, hush = I > 0 ? tl.lines[I - 1].at + tl.lines[I - 1].dur + .03 : hit;
+  const at = (s) => s.frame0 / F, dur = (s) => s.frames / F; const hitShot = S.find((s) => BLOCKS[s.kind].moment), own = templateOf(tl.topic).sfx; const I = tl.impact >= 0 && tl.lines[tl.impact] ? tl.impact : -1, hit = I >= 0 ? tl.lines[I].at + .01 : hitShot ? at(hitShot) + (hitShot.hit ?? .18) * dur(hitShot) : null, hush = I > 0 ? tl.lines[I - 1].at + tl.lines[I - 1].dur + .03 : hit;
   const place = tl.place || tl.look, ground = GROUND[place] || "concrete", end = S.at(-1);
-  if (GROUND[place] && !["office", "clinic", "open"].includes(place) && tl.topic !== "body") { const stop = hit ?? at(end); // The stadium is far away while we are inside the body, and holds its breath.
+  if (GROUND[place] && !["office", "clinic", "open"].includes(place) && templateOf(tl.topic).environments.includes("stadium")) { const stop = hit ?? at(end); // The stadium is far away while we are inside the body, and holds its breath.
     const quiet = S.find((s) => s.set === "lab"), q = Math.min(stop, quiet ? at(quiet) : stop); add(0, "crowd", 2, q + .3); if (hush - q > 1) add(q, "crowd", -8, hush - q); add(stop + .5, "crowd", -9, at(end) - stop - .5); for (const s of S) if (s.kind === "fans") add(at(s), "crowd", 5, dur(s) + .3); }
   let step = 0;
   S.forEach((s, i) => {
     const p = S[i - 1], t = at(s), fresh = !p || p.kind !== s.kind;
     for (const f of footfalls(s.kind, dur(s), tl.target)) add(t + f, ground, s.kind === "feet" ? 5 : s.kind === "pullup" ? -2 : (step++ % 2) * -1.5);
-    if (s.kind === "slow" && fresh) add(t + .1, "slowdown"); if (s.emerge) { add(t - .28, "slowdown", 2); add(t, "boom", -5); } else if (s.wipe) add(t + .15, "riser", -6); else if (s.whip) add(t + .05, "whoosh", 3); else if (p && fresh && s.kind !== "slow" && !["injury", "end", "recovery", "figures", "rise", "many"].includes(s.kind)) add(t, "whoosh");
+    if (s.kind === "slow" && fresh) add(t + .1, "slowdown"); if (s.emerge) { add(t - .28, "slowdown", 2); add(t, "boom", -5); } else if (s.wipe) add(t + .15, "riser", -6); else if (s.whip) add(t + .05, "whoosh", 3); else if (p && fresh && s.kind !== "slow" && !["end", "recovery", "figures", "rise", "many", "cash", "versus"].includes(s.kind) && !BLOCKS[s.kind].moment) add(t, "whoosh");
+    // What this template adds: a sound so many seconds into a shot, at a part of it, or from the hit on.
+    for (const c of own) if (c.shot === s.kind && (fresh || c.hit)) add(t + (c.hit ? (s.hit ?? .12) * dur(s) + (c.at || 0) : c.part ? Math.min(dur(s), c.within || 99) * c.part : c.at || 0), c.play, c.gain || 0);
     // The hit lands at motion.HIT; big things and big numbers build up.
     if (s.kind === "clash") { const h = t + .46 * dur(s); add(t + .1, "slowdown", -3); add(h, "riser", -4); add(h, "impact", -1); add(h + .02, "thud", 2); }
-    if (s.kind === "rise" && fresh) { add(t + .15, "slowdown"); add(t + Math.min(dur(s), 3) * .7, "boom", 1); }
-    if (s.kind === "compare" && fresh) add(t + .25, "ding", -4);
+    if (s.kind === "cash" && fresh) { const n = S.slice(i).findIndex((q) => q.kind !== "cash"), all = S.slice(i, n < 0 ? undefined : i + n).reduce((m, q) => m + dur(q), 0); for (let k = 0; k < all / .16; k++) add(t + .1 + k * .16, k % 3 ? "carpet" : "thud", k % 3 ? 2 : -9); }
     if (s.kind === "many" && fresh && !s.full) { const all = S.filter((q) => q.kind === "many" && !q.full).reduce((n, q) => n + dur(q), 0); add(t + all * .87, "riser", -2); add(t + all * .87, "boom", 1); for (let k = 0; k < 12; k++) add(t + all * .87 * Math.sqrt((k + 1) / 13), "step" + (1 + (k % 3)), -6); }
-    if (s.kind === "trouble" && fresh) { add(t + .15, "impact", -7); }
-    if (s.kind === "shock" && tl.topic !== "stock" && fresh) add(t + .1, "boom", -2);
-    if (["scan", "organ", "trouble", "flow"].includes(s.kind)) for (let b = t + .3; b < t + dur(s) - .3; b += s.kind === "trouble" ? .8 : 1.15) add(b, "heartbeat", s.kind === "trouble" ? -2 : -5);
+    if (["scan", "organ", "trouble", "flow", "engine"].includes(s.kind)) for (let b = t + .3; b < t + dur(s) - .3; b += s.kind === "trouble" ? .8 : 1.15) add(b, "heartbeat", s.kind === "trouble" ? -2 : -5);
     if (s.kind === "down" && fresh) for (let b = t + .3; b < t + Math.min(dur(s), 2.6); b += 1.3) add(b, "heartbeat", -7);
     if (s.kind === "feet") add(t + .22 * dur(s), "thud", 1);
     if (["slow", "xray"].includes(s.kind) && (hit === null || t < hit)) for (let b = t + .25; b < Math.min(t + dur(s), hit ? hush - .1 : 1e9); b += 1.15) add(b, "heartbeat", -3);
     if (s.kind === "hold" && fresh) for (let b = t + .3; b < t + Math.min(dur(s), 2.6); b += 1.3) add(b, "heartbeat", -7);
-    if (s.kind === "shock" && fresh && tl.topic === "stock") { add(t + .1, "impact", -4); add(t + .1, "riser", -3); }
-    if (s.kind === "cheer" && fresh) add(t + .1, "ding");
     if (s.run && s.run[0] === 0) (tl.card.rows || []).forEach((_, n, a) => { const c = S.filter((q) => q.run), k = c.filter((q) => Math.floor((q.run[0] * a.length) / q.run[1]) <= n).pop() || c[0], first = Math.floor((k.run[0] * a.length) / k.run[1]); add(at(k) + .15 + (n - first) * .45, "step" + Math.min(3, n + 1)); });
-    if (s.kind === "end") { add(t, "ding"); add(t, "boom", -4); }
   });
   // Every punch word gets its hit, exactly on the word.
   tl.lines.forEach((l, i) => { if (l.delivery === "punch" && i !== I) { const t = punchAt(l, i, tl.words); add(t, "impact", -3); add(t, "boom", -3); } });
   if (hit !== null && !hitShot) { add(hush, "riser"); add(hit, "impact", 1); add(hit, "boom", 1); }
-  if (hit !== null && hitShot) { add(hush, "riser"); add(hit, "tear"); add(hit + .02, "snap"); add(hit, "impact"); const pull = S.find((s) => s.kind === "pullup"); if (pull) add(at(pull) + .12, "thud"); }
+  if (hit !== null && hitShot) { add(hush, "riser"); if (hitShot.kind === "injury") { add(hit, "tear"); add(hit + .02, "snap"); } add(hit, "impact"); const pull = S.find((s) => s.kind === "pullup"); if (pull) add(at(pull) + .12, "thud"); }
   // The music builds to the big moment and opens up after it.
-  const peak = hush ?? (() => { const s = S.find((q) => q.kind === "rise") || S.filter((q) => q.kind === "many" && !q.full).pop() || S.find((q) => q.kind === "trouble"); return s ? at(s) + dur(s) * .8 : null; })();
+  const peak = hush ?? (() => { const s = S.find((q) => q.kind === "rise") || S.filter((q) => q.kind === "many" && !q.full).pop() || S.find((q) => q.kind === "trouble" || q.kind === "versus"); return s ? at(s) + dur(s) * .8 : null; })();
   return { list: out.sort((a, b) => a.t - b.t), hit: peak, rest: hit === null ? null : Math.max(hit + 1.0, peak + 1.1) };
 }
 

@@ -1,0 +1,141 @@
+{
+ "id": "crowd",
+ "name": "A big number made visible",
+ "group": "universal",
+ "status": "live",
+ "data": [
+  "amount"
+ ],
+ "fits": "one big number becomes something you can see: that many people, dollars (from $1 million) or miles around a person. For stories where the number itself is the news and has a surprising side.",
+ "pick": [],
+ "environments": [
+  "city",
+  "grid lab"
+ ],
+ "place": "city",
+ "outfit": {
+  "by": "unit",
+  "money": "office",
+  "distance": "athletics",
+  "people": "casual"
+ },
+ "assets": [
+  "thousands of generic people, blocks of plain paper money, or lights along a road"
+ ],
+ "shots": {
+  "stand": "The person alone, close up. The hook, a pause, the twist, and the line about the headline.",
+  "many": "They appear around the person until the whole amount is there, while the number counts up ON SCREEN. ONE or TWO lines in a row.",
+  "above": "The whole amount seen from high above.",
+  "among": "Walking through the middle of it. What it means, who it is, where it goes.",
+  "shock": "Hands on head. The moment the number sinks in. At most ONE line.",
+  "cheer": "Arms up. ONLY for good news; at most ONE line.",
+  "figures": "In the lab, with 2 or 3 key figures ON SCREEN. The line says something else: the twist or the reaction, never the numbers. ONE or TWO lines in a row, after the impact."
+ },
+ "plain": "stand",
+ "cutaways": [],
+ "onlyBefore": [],
+ "transitions": [
+  "dive",
+  "wipe",
+  "whip"
+ ],
+ "overlays": [
+  "count",
+  "tension",
+  "slowmo",
+  "figures"
+ ],
+ "sfx": [
+  {
+   "shot": "shock",
+   "at": 0.1,
+   "play": "boom",
+   "gain": -2
+  },
+  {
+   "shot": "cheer",
+   "at": 0.1,
+   "play": "ding"
+  },
+  {
+   "shot": "end",
+   "play": "ding"
+  },
+  {
+   "shot": "end",
+   "play": "boom",
+   "gain": -4
+  }
+ ],
+ "script": {
+  "what": "This one takes the big number in the story and makes it visible: that many people, dollars or miles appear around one person",
+  "who": [
+   "- The character is \"you\", an ordinary person. Start with just you and one of it, then let the number grow around you.",
+   "- Never say the number: it counts up on the screen. The voice says what it is like to stand in it. The one comparison names a thing everyone knows and must follow from the number.",
+   "- Never mention the shapes on screen (\"each block is...\"): the label explains them."
+  ],
+  "order": "stand, stand, stand, stand (time slows down), many, many, above (the one word), shock, among (the twist is set up), figures (the twist, while the numbers show), stand (headline), end",
+  "impact": {
+   "words": "\"All.\", \"Everyone.\", \"Gone.\"",
+   "shots": [
+    "above"
+   ]
+  },
+  "shape": "\"amount\": {\"unit\": \"people\"|\"money\"|\"distance\", \"value\": 10800000000, \"say\": \"$10.8 billion\"}, \"figures\": [{\"name\": \"Per person\", \"value\": \"$32\"}],",
+  "rules": [
+   "amount: the ONE number the video shows. value: the full number (dollars, people or miles). say: the same number, short, as written on screen: \"$10.8 billion\", \"45,000 people\" or \"26,000 miles\"."
+  ]
+ },
+ "limits": {
+  "need": [
+   "many"
+  ],
+  "most": {
+   "many": 3,
+   "shock": 1,
+   "cheer": 1
+  },
+  "before": [
+   [
+    "many",
+    "above"
+   ],
+   [
+    "many",
+    "among"
+   ]
+  ]
+ },
+ "card": {
+  "rows": "figures",
+  "title": "How much is that?",
+  "note": "{key}"
+ },
+ "research": [
+  "Use Google Search. Research the big number in this news story, for a short explainer video that makes the number visible.",
+  "Find, from official statistics, company filings, major institutions and major news outlets only:",
+  "1. the exact number, what it counts, for which period, and who reported it",
+  "2. what it can be compared with: other well-known numbers (populations, budgets, prices, distances), each with its value",
+  "3. how it came about, step by step, in plain words",
+  "4. one surprising, well-documented fact that puts the number in perspective",
+  "5. what exactly is reported in the news story",
+  "HEADLINE: {headline}",
+  "SUMMARY: {summary}",
+  "Answer as a short list of facts, each with its source."
+ ],
+ "sources": {
+  "lookAt": [
+   "census.gov",
+   "bls.gov",
+   "reuters.com",
+   "cnbc.com",
+   "npr.org",
+   "worldbank.org",
+   "britannica.com"
+  ]
+ },
+ "youtube": {
+  "category": "25",
+  "note": "Illustration: {key}. The people and things shown are generic and do not show any real person or place."
+ }
+}

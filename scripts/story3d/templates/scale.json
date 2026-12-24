@@ -1,0 +1,141 @@
+{
+ "id": "scale",
+ "name": "How big is it?",
+ "group": "universal",
+ "status": "live",
+ "data": [
+  "object"
+ ],
+ "fits": "a person stands next to ONE real thing the story is about, shown at its real size. Only these: {objects}. Between {min} and {max} meters. For science, space, engineering and record stories where the size is surprising.",
+ "pick": [
+  "object"
+ ],
+ "environments": [
+  "city",
+  "grid lab"
+ ],
+ "place": "city",
+ "outfit": "crew",
+ "assets": [
+  "one generic 3D model at its real size",
+  "a bus, a house or a 10-story building to compare"
+ ],
+ "shots": {
+  "stand": "Close on the person, alone. A pause, the twist, and the line about the headline.",
+  "meet": "From behind the person, looking up at the thing towering over them. The hook, standing next to it.",
+  "rise": "The camera pulls back until the whole thing fits. How enormous it is. ONE or TWO lines.",
+  "compare": "Seen from far away next to something familiar, with its size written on it ON SCREEN. The one word, and what it does to you.",
+  "around": "Moving along the thing. Being next to it, what it is doing.",
+  "shock": "Hands on head. The moment the size sinks in. At most ONE line.",
+  "figures": "In the lab, with 2 or 3 key figures ON SCREEN. The line says something else: the twist or the reaction, never the numbers. ONE or TWO lines in a row, after the impact."
+ },
+ "plain": "stand",
+ "cutaways": [],
+ "onlyBefore": [],
+ "transitions": [
+  "wipe",
+  "whip"
+ ],
+ "overlays": [
+  "marks",
+  "tension",
+  "slowmo",
+  "figures"
+ ],
+ "sfx": [
+  {
+   "shot": "rise",
+   "at": 0.15,
+   "play": "slowdown"
+  },
+  {
+   "shot": "rise",
+   "part": 0.7,
+   "within": 3,
+   "play": "boom",
+   "gain": 1
+  },
+  {
+   "shot": "compare",
+   "at": 0.25,
+   "play": "ding",
+   "gain": -4
+  },
+  {
+   "shot": "shock",
+   "at": 0.1,
+   "play": "boom",
+   "gain": -2
+  },
+  {
+   "shot": "end",
+   "play": "ding"
+  },
+  {
+   "shot": "end",
+   "play": "boom",
+   "gain": -4
+  }
+ ],
+ "script": {
+  "what": "This one puts a small human next to {object}, at its real size",
+  "who": [
+   "- The character is \"you\", an ordinary person standing next to it. Start at your feet, then let it grow.",
+   "- Never say its size: the screen shows it. Make it felt with what happens to you: your neck, your steps, your shadow. The one comparison names a thing everyone knows and must follow from the size.",
+   "- The slow line stops time to look up or look closer (\"Now let's stop, and look up.\")."
+  ],
+  "order": "stand, meet, stand, meet, meet (time stops), rise, rise, compare (the one word), shock, around (the twist is set up), figures (the twist, while the numbers show), stand (headline), end",
+  "impact": {
+   "words": "\"Enormous.\", \"Gigantic.\"",
+   "shots": [
+    "compare"
+   ]
+  },
+  "shape": "\"object\": {\"kind\": \"{kind}\", \"name\": \"its short name, under 25 characters\", \"meters\": 121, \"say\": \"397 feet\"}, \"figures\": [{\"name\": \"Weight\", \"value\": \"5,000 tons\"}],",
+  "rules": [
+   "object: the thing the video shows. meters: its {measure}, as a number. say: the same size in feet, as written on screen."
+  ]
+ },
+ "limits": {
+  "need": [
+   "rise",
+   "compare"
+  ],
+  "most": {
+   "rise": 3,
+   "compare": 2,
+   "shock": 1
+  }
+ },
+ "card": {
+  "rows": "figures",
+  "title": "How big is it?",
+  "note": "Generic 3D model at the reported size"
+ },
+ "research": [
+  "Use Google Search. Research the size of {object} in this news story, for a short explainer video that shows it at its real size next to a person.",
+  "Find, from the makers, space agencies, science institutions, record keepers and major news outlets only:",
+  "1. its exact {measure} (in feet and meters), and its weight or other key numbers",
+  "2. two or three everyday things of a similar or much smaller size, with numbers",
+  "3. how it works or what it does, step by step, in plain words",
+  "4. one surprising, well-documented fact about its size or power",
+  "5. what exactly is reported in the news story",
+  "HEADLINE: {headline}",
+  "SUMMARY: {summary}",
+  "Answer as a short list of facts, each with its source."
+ ],
+ "sources": {
+  "lookAt": [
+   "nasa.gov",
+   "space.com",
+   "britannica.com",
+   "nationalgeographic.com",
+   "guinnessworldrecords.com",
+   "the maker's own website"
+  ]
+ },
+ "youtube": {
+  "category": "28",
+  "note": "Illustration: the 3D model is generic and drawn at the reported size. It is not an exact model of the real thing, and the person is not a real person."
+ }
+}

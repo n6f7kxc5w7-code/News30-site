@@ -15,7 +15,8 @@
 // No fallback to another model: without grounding there is no video.
 
 import { geminiGenerate } from "../../api/_gemini.js";
-import { SHOTS, TARGETS, LOOKS, LAST_LINE, WORDS, DELIVERY, impactOf, settle, OBJECTS, LONG, SIZE, ORGANS, AGENTS, HIT_TARGETS, TOPICS, problems, isMedical, isReliable, isInjury, LOOK_AT, avoid, targetOf, stockOf } from "./library.mjs";
+import { SHOTS, TARGETS, LOOKS, LAST_LINE, WORDS, DELIVERY, impactOf, settle, OBJECTS, LONG, SIZE, ORGANS, AGENTS, MOVES, HIT_TARGETS, problems, isMedical, isReliable, avoid, targetOf, stockOf, headHit, STRESS } from "./library.mjs";
+import { TEMPLATES, T, live, fill, way } from "./registry.mjs";
 
 const log = (...a) => console.log("[story3d]", ...a);
 // Prices in USD per million tokens and per 1,000 searches (the first 5,000
@@ -45,48 +46,62 @@ async function askOnce(o) {
 export const parse = (t) => { const m = t.replace(/^```(?:json)?|```$/gm, "").match(/\{[\s\S]*\}/); if (!m) throw new Error("the model returned no JSON"); return JSON.parse(m[0]); };
 const norm = (s) => String(s).toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, " ").trim();
 
-/* ── which story fits our shots best? ── */
-const list = (o) => Object.entries(o).map(([k, v]) => k + " (" + v + ")").join(", ");
-/** Reads all candidate headlines at once. → the stories that fit, best first:
- *  [{ story, topic, score, target, trend, organ, agent, place, sport, side, reason }] */
-export async function choose(stories, made = []) {
+/* ── which story fits which template? ── */
+const list = (o) => Object.entries(o).map(([k, v]) => k + " (" + v + ")").join(", "), any = (a) => a.map((k) => JSON.stringify(k)).join("|");
+export const FIT = 7;      // out of 10; below this there is no video
+const SPORT = LOOKS.filter((l) => l !== "office");
+// What a template can ask the picker to add, and what our own text and models
+// have to say about it. check: → true, or why the story can't be used.
+const FIELDS = {
+  target: { ask: (t) => `"target": ${any(t.targets)}`, check: (c, p, t) => { c.target = targetOf(c.story) || (t.heads && headHit(c.story) ? "concussion" : null); return !c.target ? "no injury our shots can show" : t.targets.includes(c.target) || "this template can't show: " + c.target; } },
+  sport: { ask: () => `"sport": ${any(SPORT)} ("football" is American football, "soccer" is association football, "athletics" every other sport)`, check: (c, p) => { c.sport = SPORT.includes(p.sport) ? p.sport : "athletics"; return true; } },
+  side: { ask: () => `"side": "left"|"right"|"unknown"`, check: (c, p) => { c.side = p.side; return true; } },
+  direction: { ask: () => `"direction": "up"|"down"`, check: (c) => { c.trend = stockOf(c.story); return !!c.trend || "no clear price move of 5% or more"; } },
+  object: { ask: () => `"object": ${any(Object.keys(OBJECTS))}`, check: (c, p) => { c.object = p.object; return !!OBJECTS[p.object] || "no model of " + p.object; } },
+  organ: { ask: (t) => `"organ": ${any(t.organs || Object.keys(ORGANS))}`, check: (c, p, t) => { c.organ = p.organ; return (t.organs || Object.keys(ORGANS)).includes(p.organ) || "no model of " + p.organ; } },
+  agent: { ask: () => `"agent": what the blood carries, ${any(Object.keys(AGENTS))}`, check: (c, p) => { c.agent = AGENTS[p.agent] ? p.agent : "cells"; return true; } },
+  place: { ask: () => `"place": "clinic"|"track" (track when the story is about exercise or sport)`, check: (c, p) => { c.place = p.place === "track" ? "track" : "clinic"; return true; } },
+  move: { ask: () => `"move": ${any(Object.keys(MOVES))}, with the right sport: ${Object.entries(MOVES).map(([k, m]) => k + " (" + m.sports.join(", ") + ")").join(", ")}`, check: (c, p) => { c.move = p.move; return (!!MOVES[p.move] && MOVES[p.move].sports.includes(p.sport)) || "no model of a " + p.sport + " " + p.move; } },
+};
+const catalog = (ids) => ids.map((id) => { const t = T(id), v = { objects: list(OBJECTS), organs: list(ORGANS), ...SIZE }; return "- " + id + ": " + fill(t.fits, v) + (t.pick || []).filter((k) => FIELDS[k]).map((k, i) => (i ? "; " : " ALSO GIVE ") + FIELDS[k].ask(t)).join("") + (t.pick && t.pick.length ? "." : ""); }).join("\n");
+
+/** Reads every candidate story. → the ones that fit, best first:
+ *  [{ story, topic, score, reason, target, trend, organ, … }]
+ *  use: the templates that may be used now; the daily run leaves out what is
+ *  still being tested and the template of the video next to this one. */
+export async function choose(stories, made = [], use = live()) {
   // In small batches: given hundreds at once, the model overlooks good ones.
-  const all = stories.filter((s) => !avoid(s)).slice(0, 240), out = [];
-  for (let i = 0; i < all.length; i += 40) out.push(...(await chooseFrom(all.slice(i, i + 40), made)));
+  const all = stories.filter((s) => !avoid(s, use)).slice(0, 240), out = [];
+  for (let i = 0; i < all.length; i += 40) out.push(...(await chooseFrom(all.slice(i, i + 40), made, use)));
   return out.sort((a, b) => b.score - a.score);
 }
 const hint = (s) => { const t = targetOf(s), m = !t && stockOf(s); return t ? " (our text check: " + TARGETS[t].label.toLowerCase() + " injury)" : m ? " (our text check: share price move)" : ""; };
-async function chooseFrom(all, made) {
-  const { text } = await ask({ json: true, what: "story pick", system: `You pick stories for "Story behind the headline": 30-second 3D animations that show ONE physical moment behind a news story. Each video uses one template:
-- injury: a lone runner hurts the hamstring, quadriceps, groin, calf, achilles, acl, knee or ankle, without contact. The story must be about a named athlete with that injury.
-- contact: two players collide; the runner is left with a concussion or an acl, knee or ankle ligament injury. The story must be about a named athlete with that injury.
-- stock: a person watches one listed company's share price clearly rise or fall by 5% or more, with a reported reason.
-- scale: a person stands next to ONE real thing the story is about, shown at its real size. Only these: ${list(OBJECTS)}. Between ${SIZE.min} and ${SIZE.max} meters. For science, space, engineering and record stories where the size is surprising.
-- crowd: one big number becomes something you can see: that many people, dollars (from $1 million) or miles around a person. For stories where the number itself is the news and has a surprising side.
-- body: what happens inside an ordinary person's body: ${list(ORGANS)}. For health, illness, medicine, sleep, food, sport science and other science stories.
+async function chooseFrom(all, made, use) {
+  const { text } = await ask({ json: true, what: "story pick", system: `You pick stories for "Story behind the headline": 30-second 3D animations that show ONE physical moment behind a news story. Read EVERY story and give it the one template that shows it best, or "skip".
+TEMPLATES
+${catalog(use)}
 RULES
-- Never: tragedies, deaths, victims, disasters, crime, courts, war, weapons, elections, politics, governments' conflicts, migration, religion, celebrity gossip, or a real person's private illness. When in doubt, leave it out.
-- The template must explain the story, not just decorate it. Is there a moment that makes someone hold their breath, or say "I had no idea it was that big"?
-- Score 1 to 10: 10 = the story is exactly this, vivid and surprising; 7 = good; 5 = forced. Use each story once, with its best template.
-- Go through EVERY story, one by one, and ask what physical thing is behind it: the injury in a team report, the size of the machine, the number in a business or sports headline, the organ in a health story. Two of these videos are made every day, so list all that score 6 or more, but never raise a score to fill the list.
-- ALREADY MADE lists our recent videos. Never pick a story about the same event or the same person's same injury, also when another outlet reports it. Take 2 points off a story that would show the same thing (the same body part, object or organ) as one of the newest 4.
+- "skip" when the story is mainly about deaths or victims, violent crime, war violence or terror, also when a template would technically fit. A disaster only if the story is about the science, not the people hurt. "skip" celebrity gossip and a real person's private illness. When in doubt, skip.
+- The template must explain the story, not just decorate it. Is there a moment that makes someone hold their breath, or say "I had no idea"?
+- fit, 1 to 10: 10 = the story is exactly this, vivid and surprising; 7 = good, worth a video; 5 = forced. Be honest: only 7 and higher gets made, and two of these videos are made every day. Never raise a score to fill the list.
+- If several templates fit, take the one that shows this story most directly. The more special template wins from a general one.
+- Go through the stories one by one and ask what physical thing is behind each: the injury in a team report, the ball in a record kick, the money in a transfer, the size of the machine, the organ in a health story.
+- ALREADY MADE lists our recent videos. "skip" a story about the same event or the same person's same injury, also when another outlet reports it. Take 2 points off a story that would show the same thing (the same body part, object or organ) as one of the newest 4.
 A hint from our text check means the words are there; judge the story yourself.
-Reply as JSON, best first, or an empty list: {"picks": [{"n": 12, "template": "scale", "score": 9, "reason": "short", "target": "acl" (injury and contact only), "direction": "up"|"down" (stock only), "object": "rocket" (scale only), "organ": "heart", "agent": "what the blood carries, one of: ${Object.keys(AGENTS).join(", ")}" (body only), "place": "clinic"|"track" (body only: track when the story is about exercise or sport), "sport": ${LOOKS.filter((l) => l !== "office").map((l) => JSON.stringify(l)).join("|")} (injury and contact only: "football" is American football, "soccer" is association football, "athletics" every other sport), "side": "left"|"right"|"unknown" (injury and contact only)}]}`,
+Reply as JSON with one entry for EVERY story, in order: {"stories": [{"n": 1, "template": "skip", "fit": 0, "reason": "at most 8 words"}, {"n": 2, "template": "${use[0]}", "fit": 8, "reason": "at most 12 words", …what that template says to also give}]}`,
     contents: [{ role: "user", text: (made.length ? "ALREADY MADE, newest first\n" + made.map((h) => "- " + h).join("\n") + "\n\n" : "") + "STORIES\n" + all.map((s, i) => i + 1 + ". [" + s.category + "] " + s.headline + (s.description ? " | " + String(s.description).slice(0, 260) : "") + hint(s)).join("\n") }] });
-  const out = [], used = new Set();
-  for (const p of parse(text).picks || []) {
-    const story = all[Number(p.n) - 1], topic = p.template, no = (why) => log("  not used:", story ? story.headline : "#" + p.n, "|", topic, "|", why);
-    if (!story || used.has(story.id) || !TOPICS.includes(topic)) { no("unknown story or template"); continue; } used.add(story.id);
-    const c = { story, topic, score: Number(p.score) || 0, reason: String(p.reason || ""), target: null, trend: null, side: p.side, sport: p.sport };
-    if (c.score < 7) { no("score " + c.score); continue; }
-    // The model proposes; our own stored text has to agree.
-    if (isInjury(topic)) { c.target = targetOf(story); if (!c.target) { no("no injury our shots can show"); continue; } }
-    if (topic === "stock") { c.trend = stockOf(story); if (!c.trend) { no("no clear price move of 5% or more"); continue; } }
-    if (topic === "scale" && !OBJECTS[p.object]) { no("no model of " + p.object); continue; } if (topic === "scale") c.object = p.object;
-    if (topic === "body") { c.organ = ORGANS[p.organ] ? p.organ : null; if (!c.organ) { no("no model of " + p.organ); continue; } c.agent = AGENTS[p.agent] ? p.agent : "cells"; c.place = p.place === "track" ? "track" : "clinic"; }
+  const out = [], used = new Set(), got = parse(text).stories || []; let skipped = 0;
+  for (const p of got) {
+    const story = all[Number(p.n) - 1], no = (why) => log("  not used:", story ? story.headline : "#" + p.n, "|", p.template, "|", why);
+    if (!story || used.has(story.id)) continue; used.add(story.id); if (p.template === "skip") { skipped++; if (all.length < 4) no(p.reason); continue; }
+    if (!use.includes(p.template)) { no("not a template we can use now"); continue; }
+    const c = { story, topic: p.template, score: Number(p.fit) || 0, reason: String(p.reason || ""), target: null, trend: null };
+    if (c.score < FIT) { no("fit " + c.score + ": " + c.reason); continue; }
+    // The model proposes; our own stored text and models have to agree.
+    const t = T(c.topic), why = (t.pick || []).filter((k) => FIELDS[k]).map((k) => FIELDS[k].check(c, p, t)).find((r) => r !== true); if (why) { no(why); continue; }
     out.push(c);
   }
-  return out;
+  log("picker:", all.length, "stories read,", skipped, "skipped,", out.length, "fit" + (used.size < all.length ? "; no answer for " + (all.length - used.size) : "")); return out;
 }
 
 /** After the research: a hit needs the collision shots, and only then. */
@@ -95,7 +110,7 @@ async function settleContact(c, notes) {
   const r = parse(text), hit = r.contact === "yes" || (c.target === "concussion" && r.contact !== "no"); log("caused by contact:", r.contact, "(" + r.why + ")");
   if (hit && !HIT_TARGETS.includes(c.target)) throw Object.assign(new Error("the injury came from contact, which we can't show for this body part: " + r.why), { unfit: true });
   if (!hit && c.target === "concussion") throw Object.assign(new Error("a concussion without a collision: " + r.why), { unfit: true });
-  c.topic = hit ? "contact" : "injury";
+  if (!(hit && T(c.topic).shots.clash)) c.topic = hit ? "contact" : "injury";
 }
 
 /* ── sources ── */
@@ -139,61 +154,24 @@ function relevant(text, target, max = 9000) {
   return [...keep].sort((x, y) => x - y).map((i) => ps[i]).join("\n");
 }
 
-const STOCK_RESEARCH = (story) => `Use Google Search. Research the share price move behind this news story, for a short explainer video.
-HEADLINE: ${story.headline}
-SUMMARY: ${story.description || ""}
-Find, from major financial news outlets, company filings and exchanges only:
-1. how far the price moved, when, and what it was reported to mean in market value
-2. the reported reason, step by step
-3. what analysts or the company said, with names
-4. one surprising, well-documented fact that puts the move in perspective
-5. how a price move like this works, in plain words
-Answer as a short list of facts, each with its date.`;
-
-const FIND = {
-  scale: (c) => `Research the size of ${OBJECTS[c.object]} in this news story, for a short explainer video that shows it at its real size next to a person.
-Find, from the makers, space agencies, science institutions, record keepers and major news outlets only:
-1. its exact ${LONG.includes(c.object) ? "length" : "height"} (in feet and meters), and its weight or other key numbers
-2. two or three everyday things of a similar or much smaller size, with numbers
-3. how it works or what it does, step by step, in plain words
-4. one surprising, well-documented fact about its size or power
-5. what exactly is reported in the news story`,
-  crowd: () => `Research the big number in this news story, for a short explainer video that makes the number visible.
-Find, from official statistics, company filings, major institutions and major news outlets only:
-1. the exact number, what it counts, for which period, and who reported it
-2. what it can be compared with: other well-known numbers (populations, budgets, prices, distances), each with its value
-3. how it came about, step by step, in plain words
-4. one surprising, well-documented fact that puts the number in perspective
-5. what exactly is reported in the news story`,
-  body: (c) => `Research what happens inside the body in this news story, for a short explainer video. The part shown is: ${ORGANS[c.organ]}.
-Find, from medical and scientific sources (NIH, CDC, WHO, Cleveland Clinic, Mayo Clinic, NHS, Johns Hopkins, medical journals) and major news outlets only:
-1. what this organ normally does, step by step, with a surprising number
-2. what goes wrong or changes in this story, step by step, in plain words
-3. what it feels like, or what you would notice
-4. one surprising, well-documented fact
-5. what exactly is reported in the news story: who found it, in how many people, and how certain it is`,
-};
+/** What a template's texts can fill in about this story. */
+const vars = (c) => ({
+  headline: c.story.headline, summary: c.story.description || "", falls: c.trend < 0 ? "falls" : "rises", injury: c.target ? TARGETS[c.target].label.toLowerCase() : "",
+  kind: c.object, object: OBJECTS[c.object], measure: LONG.includes(c.object) ? "length" : "height", organ: c.organ && T(c.topic).id === "body" ? ORGANS[c.organ] : STRESS[c.organ], carries: !c.agent || c.agent === "cells" ? "" : "In the flow shot, " + AGENTS[c.agent] + " drifts among the blood cells.", inside: ["virus", "bacteria", "fat", "sugar", "medicine"].includes(c.agent) ? "flow, " : "organ, ",
+  sport: { football: "American football" }[c.sport] || c.sport, ...(MOVES[c.move] ? { move: MOVES[c.move].name, moving: MOVES[c.move].doing, ball: { football: "football", soccer: "soccer ball", basketball: "basketball", baseball: "baseball" }[c.sport], goal: MOVES[c.move].goal[c.sport] } : {}),
+});
 export async function research(c) {
   const { story, target } = c;
-  const question = FIND[c.topic] ? "Use Google Search. " + FIND[c.topic](c) + "\nHEADLINE: " + story.headline + "\nSUMMARY: " + (story.description || "") + "\nAnswer as a short list of facts, each with its source." : !target ? STOCK_RESEARCH(story) : `Use Google Search. Research the ${TARGETS[target].label.toLowerCase()} injury behind this news story, for a short explainer video.
-HEADLINE: ${story.headline}
-SUMMARY: ${story.description || ""}
-Find, from medical sources (NIH/PubMed, AAOS OrthoInfo, Cleveland Clinic, Mayo Clinic, NHS, Johns Hopkins) and major news outlets only:
-1. how it works while running, step by step: what it does in each part of the stride, what pulls against what, at which exact moment it is most at risk and why (search for a sports medicine review on the injury mechanism)
-2. what the injury feels like
-3. typical recovery times for mild, partial and complete injuries
-4. two or three surprising, well-documented facts (how often it comes back, how fast it happens, how big the forces are, who gets it most)
-5. what is actually reported about this person's injury, and whether contact caused it
-Answer as a short list of facts.`;
+  const M = T(c.topic), question = M.research.map((l) => fill(l, vars(c))).join("\n");
   const sources = []; let papers = 0; const seen = new Set(), tried = new Set(); let notes = "";
   // Our own stored summary of the outlet's report always counts as a source.
   sources.push({ id: "S1", url: story.article_url, title: story.source + ": " + story.headline, text: [story.headline, story.description, "This news story was reported by " + story.source + "."].filter(Boolean).join("\n") });
   const medical = () => sources.filter((s) => isMedical(s.url)).length;
-  const lacking = () => (target ? medical() < 2 && "fewer than 2 reliable medical sources could be read" : sources.length < 3 ? "fewer than 2 reliable outlets could be read" : c.topic === "body" && !medical() && "no reliable medical source could be read");
+  const lacking = () => (target ? medical() < 2 && "fewer than 2 reliable medical sources could be read" : sources.length < 3 ? "fewer than 2 reliable outlets could be read" : M.sources.need === "medical once" && !medical() && "no reliable medical source could be read");
   // A second search names good places to look, if the first found too little.
   for (const round of [1, 2]) {
     if (round === 2) { if (!lacking()) break; log("searching again:", lacking()); }
-    const { text, grounding, version: model } = await ask({ search: true, requireSearch: true, contents: [{ role: "user", text: question + (round === 2 ? "\nUse pages from these sites, and search for each of them by name: " + (LOOK_AT[c.topic] || LOOK_AT.injury).join(", ") + "." : "") }] }); notes += text + "\n";
+    const { text, grounding, version: model } = await ask({ search: true, requireSearch: true, contents: [{ role: "user", text: question + (round === 2 ? "\nUse pages from these sites, and search for each of them by name: " + M.sources.lookAt.join(", ") + "." : "") }] }); notes += text + "\n";
     const chunks = ((grounding && grounding.groundingChunks) || []).map((c) => c.web && c.web.uri).filter(Boolean);
     if (!chunks.length) throw new Error("Gemini answered without Google Search sources");
     const urls = [...new Set([story.article_url, ...(target ? TARGETS[target].curated : []), ...chunks].filter(Boolean))].slice(0, 24);
@@ -219,43 +197,11 @@ const EXAMPLES = [`Ninety seconds left. Score tied. And his leg is about to betr
 
 const shotsFor = (topic) => Object.entries(SHOTS).filter(([, v]) => v.use[topic]).map(([k, v]) => "- " + k + ": " + v.use[topic]).join("\n");
 
-// What each kind of story shows, and what is special about writing it.
-const ABOUT = {
-  injury: () => ({ what: "This one follows a made-up player into the moment a body part gives way, and cuts inside the leg for the second it happens",
-    who: `- The character is "he" ("she" if the story is about women's sport): a nameless, made-up player in a made-up match. Never the person in the news.
-- scene: the match clock and score on our scoreboard are fiction, and the ONLY things you may invent. Say at most the time left and that the score is tied, and put the same in "scene". Line 1 shows the runner himself (shot "sprint").`,
-    order: "sprint, board, sprint, feet, sprint, slow (time slows down), xray, slow, xray, injury (the one word), pullup, hold, hold (the twist is set up), recovery (the twist, while the bars fill), hold (headline), end",
-    impact: `"Pop.", "Snap." or "Tear."`,
-    shape: `"scene": {"clock": "1:30", "score": [21, 21], "period": "4TH"}, "speed": {"value": 19, "unit": "mph"} (a meter on screen, only if a source gives a sprint speed; no line says it; otherwise leave it out), "recovery": [{"name": "Mild strain", "time": "up to 3 weeks", "weeks": 3}],`,
-    rules: `scene: fits the sport. American football: "1:30", "4TH". Soccer: "89:30", "". Basketball: "0:45", "4TH". Baseball: "9" as clock, "INN". Other sports: a clock and "".
-recovery: 2 or 3 rows from mild to severe, all from the sources. name: at most 16 characters. time: at most 18 characters, like "4 to 6 months", with both ends of a range. weeks: the upper end as a plain number, only used to draw the bar. If the sources give no healing times, leave recovery empty and do not use the recovery shot. These bars are the only place for healing times.` }),
-  contact: () => { const a = ABOUT.injury(); return { ...a, what: "This one follows a made-up player into a collision, and cuts inside the body for the second it happens",
-    order: "sprint, board, sprint, feet, sprint (another player closes in), xray (time stops), clash, xray, injury (the one word), down, down (the twist is set up), recovery (the twist, while the bars fill), down (headline), end",
-    who: a.who + `\n- The other player is only "another player": never blame anyone, and never say or suggest this is how the person in the news got hurt.`, impact: `"Crack." only if it is not a bone; better "Snap.", "Pop." or "Impact."` }; },
-  stock: (c) => ({ what: `This one follows an ordinary person in an office on the day a share price ${c.trend < 0 ? "falls" : "rises"}`, who: `- The character is "he" or "she", an ordinary person watching, never a real person or an insider.\n- Only give a reason for the move that the sources report. No predictions and no advice to buy, sell or hold.`,
-    order: c.trend < 0 ? "walk, screen, walk, screen, screen (time slows down), screen, screen, shock (the one word), slump, slump (the twist is set up), figures (the twist, while the numbers show), slump (headline), end" : "walk, screen, walk, screen, screen (time slows down), screen, screen, cheer (the one word), walk, screen (the twist is set up), figures (the twist, while the numbers show), screen (headline), end", impact: c.trend < 0 ? `"Gone.", "Down."` : `"Up.", "Boom."`,
-    shape: `"figures": [{"name": "One-day move", "value": "-12%"}],`, rules: "" }),
-  scale: (c) => ({ what: `This one puts a small human next to ${OBJECTS[c.object]}, at its real size`, who: `- The character is "you", an ordinary person standing next to it. Start at your feet, then let it grow.
-- Never say its size: the screen shows it. Make it felt with what happens to you: your neck, your steps, your shadow. The one comparison names a thing everyone knows and must follow from the size.
-- The slow line stops time to look up or look closer ("Now let's stop, and look up.").`,
-    order: "stand, meet, stand, meet, meet (time stops), rise, rise, compare (the one word), shock, around (the twist is set up), figures (the twist, while the numbers show), stand (headline), end", impact: `"Enormous.", "Gigantic."`,
-    shape: `"object": {"kind": "${c.object}", "name": "its short name, under 25 characters", "meters": 121, "say": "397 feet"}, "figures": [{"name": "Weight", "value": "5,000 tons"}],`,
-    rules: `object: the thing the video shows. meters: its ${LONG.includes(c.object) ? "length" : "height"}, as a number. say: the same size in feet, as written on screen.` }),
-  crowd: () => ({ what: "This one takes the big number in the story and makes it visible: that many people, dollars or miles appear around one person", who: `- The character is "you", an ordinary person. Start with just you and one of it, then let the number grow around you.
-- Never say the number: it counts up on the screen. The voice says what it is like to stand in it. The one comparison names a thing everyone knows and must follow from the number.
-- Never mention the shapes on screen ("each block is..."): the label explains them.`,
-    order: "stand, stand, stand, stand (time slows down), many, many, above (the one word), shock, among (the twist is set up), figures (the twist, while the numbers show), stand (headline), end", impact: `"All.", "Everyone.", "Gone."`,
-    shape: `"amount": {"unit": "people"|"money"|"distance", "value": 10800000000, "say": "$10.8 billion"}, "figures": [{"name": "Per person", "value": "$32"}],`,
-    rules: `amount: the ONE number the video shows. value: the full number (dollars, people or miles). say: the same number, short, as written on screen: "$10.8 billion", "45,000 people" or "26,000 miles".` }),
-  body: (c) => ({ what: `This one goes inside an ordinary body. The part that lights up is: ${ORGANS[c.organ]}`, who: `- The character is "you", an ordinary person in an ordinary moment that turns out to matter.
-- Only the organ named above lights up, with its name on screen; show what happens to it, never what it is for. ${c.agent === "cells" ? "" : "In the flow shot, " + AGENTS[c.agent] + " drifts among the blood cells."}
-- No medical advice, no scare tactics, no promises of a cure. Say how sure the finding is when it is early ("in a small study", "in mice"). Never about a named person's illness.`,
-    order: `stand, walk, stand, scan (time slows down), ${["virus", "bacteria", "fat", "sugar", "medicine"].includes(c.agent) ? "flow, " : "organ, "}organ, trouble (the one word), slump, stand (the twist is set up), figures (the twist, while the numbers show), stand (headline), end`, impact: `"Stop.", "Blocked.", "Gone."`,
-    shape: `"figures": [{"name": "Beats a day", "value": "100,000"}],`, rules: "" }),
-};
 const FIGURES = `\nfigures: 2 or 3 numbers, all from the sources, seen on screen and never said; if you have none, leave it empty and do not use the figures shot. name: under 26 characters, value: under 12.`;
+/** What each kind of story shows, and what is special about writing it. */
+const about = (c) => { const a = T(c.topic).script, f = (x) => fill(way(x, c.trend), vars(c)); return { what: f(a.what), who: a.who.map(f).join("\n"), order: f(a.order), impact: f(a.impact.words), shape: f(a.shape), rules: a.rules.map(f).join("\n") }; };
 
-const styleOf = (c) => { const a = ABOUT[c.topic](c); return `You write 30-second scripts for "Story behind the headline", 3D animations people can't stop watching. ${a.what}. It is a scene from a thriller, never a lesson: the moment a viewer feels taught, they swipe.
+const styleOf = (c) => { const a = about(c); return `You write 30-second scripts for "Story behind the headline", 3D animations people can't stop watching. ${a.what}. It is a scene from a thriller, never a lesson: the moment a viewer feels taught, they swipe.
 THE THREE LAWS
 1. Story first. Every line moves the story forward: something happens, or something is about to. Cut any line that only explains, defines or gives background. You get ONE short explaining idea in the whole script, one comparison or one look inside, and it has to happen as action ("His leg whips forward like a catapult…"). No second one.
 2. Show, don't say. Names of body parts, numbers, sizes and healing times are written on the screen (labels, bars, figures), and the voice NEVER says them. Say "his leg", "his knee", "his head". No "It's called the...", no "Its job is...", no "weeks", "months" or percentages. The only numbers in the voice are the made-up clock, score and steps before time stops.
@@ -287,19 +233,19 @@ STYLE EXAMPLES (rhythm, length and structure only; do not reuse their facts, phr
 ${EXAMPLES.map((e, i) => i + 1 + '. "' + e + '"').join("\n")}`; };
 
 const ANGLES = ["Open on time running out.", "Open on one small, ordinary movement that is about to go wrong.", "Open with the body or the thing itself as the danger nobody sees coming."];
-const shapeOf = (c) => { const a = ABOUT[c.topic](c); return `Reply as JSON:
+const shapeOf = (c) => { const a = about(c); return `Reply as JSON:
 {"title": "YouTube title, under 70 characters, a hook, true", "lines": [{"text": "...", "shot": "...", "delivery": "${DELIVERY.join('"|"')}", "pause_after_ms": 120, "emphasis": ["word"], "label": "", "headline": false}],
  ${a.shape} "headline_card": "the headline in under 70 characters, with the name"}
 delivery: line 1 "hook"; the line that stops time "slow"; the last one or more before the impact "build"; the impact and the line that sets up the twist "punch"; one chilling, quiet line may be "whisper"; the last "outro"; everything else "normal".
 pause_after_ms: silence after the line, 60 to 400. emphasis: 1 or 2 key words exactly as they stand in the line, or none.
 label: for lines in x-ray or organ shots: 1 to 4 words written next to the glowing part. This is where the names and numbers go that the voice leaves out ("Hamstring", "ACL", "3 muscles", "8x body weight"), true according to the sources. The first one names the part. Give a new one to each x-ray or organ line that has something worth knowing.
-${a.rules}${isInjury(c.topic) ? "" : FIGURES}
+${a.rules}${T(c.topic).card.rows === "recovery" ? "" : FIGURES}
 headline: true only on the second-to-last line.`; };
 
 async function write(c, sources, notes, { previous, feedback = [], angle = "" } = {}) {
   const { story, target, trend, topic } = c;
-  const { text, version: model } = await ask({ json: true, what: previous ? "repair" : "script", thinking: previous ? "low" : "medium", system: styleOf(c), contents: [{ role: "user", text: `${target ? "INJURY: " + (TARGETS[target].name || TARGETS[target].label) : topic === "stock" ? "THE PRICE " + (trend < 0 ? "FELL" : "ROSE") : "TEMPLATE: " + topic}\nHEADLINE: ${story.headline} (${story.source}, ${String(story.article_published || story.created_at || "").slice(0, 10)}; today is ${new Date().toISOString().slice(0, 10)})\n\nSOURCES\n${pack(sources)}\n\nRESEARCH NOTES (only usable where the sources say the same)\n${notes}\n\n${angle ? "ANGLE FOR THIS VERSION: " + angle + "\n\n" : ""}${previous ? "YOUR LAST VERSION\n" + JSON.stringify(previous) + "\n\n" : ""}${feedback.length ? "FIX THIS\n- " + feedback.join("\n- ") + "\n\n" : ""}${shapeOf(c)}` }] });
-  const s = parse(text); s.lines = (s.lines || []).map((l) => ({ text: String(l.text || "").replace(/\.\.\./g, "…").trim(), shot: l.shot, delivery: l.delivery, pause_after_ms: l.pause_after_ms, emphasis: l.emphasis, ...(l.label ? { label: l.label } : {}), headline: !!l.headline })).filter((l) => l.text); s.recovery = ((target && s.recovery) || []).map((r) => ({ ...r, weeks: Number(r.weeks) || Math.max(0, ...(String(r.weeks).match(/[\d.]+/g) || []).map(Number)) })); s.figures = (!target && s.figures) || []; if (s.object) s.object.meters = Number(s.object.meters); if (s.amount) s.amount.value = Number(String(s.amount.value).replace(/[^\d.]/g, "")); if (!s.speed || !Number(s.speed.value)) delete s.speed; if (!isInjury(topic)) delete s.scene; s.model = model; return settle(s);
+  const { text, version: model } = await ask({ json: true, what: previous ? "repair" : "script", thinking: previous ? "low" : "medium", system: styleOf(c), contents: [{ role: "user", text: `${target ? "INJURY: " + (TARGETS[target].name || TARGETS[target].label) : trend ? "THE PRICE " + (trend < 0 ? "FELL" : "ROSE") : "TEMPLATE: " + topic}\nHEADLINE: ${story.headline} (${story.source}, ${String(story.article_published || story.created_at || "").slice(0, 10)}; today is ${new Date().toISOString().slice(0, 10)})\n\nSOURCES\n${pack(sources)}\n\nRESEARCH NOTES (only usable where the sources say the same)\n${notes}\n\n${angle ? "ANGLE FOR THIS VERSION: " + angle + "\n\n" : ""}${previous ? "YOUR LAST VERSION\n" + JSON.stringify(previous) + "\n\n" : ""}${feedback.length ? "FIX THIS\n- " + feedback.join("\n- ") + "\n\n" : ""}${shapeOf(c)}` }] });
+  const s = parse(text); s.lines = (s.lines || []).map((l) => ({ text: String(l.text || "").replace(/\.\.\./g, "…").trim(), shot: l.shot, delivery: l.delivery, pause_after_ms: l.pause_after_ms, emphasis: l.emphasis, ...(l.label ? { label: l.label } : {}), headline: !!l.headline })).filter((l) => l.text); s.recovery = ((target && s.recovery) || []).map((r) => ({ ...r, weeks: Number(r.weeks) || Math.max(0, ...(String(r.weeks).match(/[\d.]+/g) || []).map(Number)) })); s.figures = (!target && s.figures) || []; if (s.object) s.object.meters = Number(s.object.meters); if (s.amount) s.amount.value = Number(String(s.amount.value).replace(/[^\d.]/g, "")); if (!s.speed || !Number(s.speed.value)) delete s.speed; if (s.versus) s.versus.price = Number(String(s.versus.price).replace(/[^\d.]/g, "")); if (s.meter) { s.meter.value = Number(String(s.meter.value).replace(/[^\d.]/g, "")); if (!s.meter.value) delete s.meter; } if (!T(topic).environments.includes("stadium")) delete s.scene; s.model = model; return settle(s);
 }
 
 /** One candidate that meets every rule code can check, or null. */
@@ -316,7 +262,7 @@ async function candidate(c, sources, notes, n, feedback) {
 /* ── the judge ── */
 export const NEED = { accuracy: 9, hook: 8, flagged: 1 };
 const MARKS = ["hook", "tension", "clarity", "pacing", "accuracy"];
-const onScreen = (s) => [...s.lines.filter((l) => l.label).map((l) => "label " + JSON.stringify(l.label)), ...s.recovery.map((r) => r.name + ": " + r.time), ...s.figures.map((r) => r.name + ": " + r.value)];
+const onScreen = (s) => [...s.lines.filter((l) => l.label).map((l) => "label " + JSON.stringify(l.label)), ...s.recovery.map((r) => r.name + ": " + r.time), ...s.figures.map((r) => r.name + ": " + r.value), ...(s.meter ? [s.meter.name + ": " + s.meter.value + " " + s.meter.unit] : []), ...(s.versus ? [s.amount.say + " = " + s.versus.say + " at " + s.versus.each + " each"] : [])];
 /** Scores candidates 1-10 and runs the swipe test on every line.
  *  → [{ n, hook, tension, clarity, pacing, accuracy, total, notes, flagged: [{ i, line, why, fix }] }] */
 async function judge(list, sources) {
@@ -364,7 +310,7 @@ const swipeNotes = (flagged) => flagged.map((f) => `"${f.line}" fails the swipe 
 
 /** Second pass. → [{ i, line, verdict, source, quote, fix, why }] */
 export async function factCheck(script, sources) {
-  const items = [...script.lines.slice(0, -1).map((l) => l.text), ...script.recovery.map((r) => "Recovery card: " + r.name + ": " + r.time), ...script.lines.filter((l) => l.label).map((l) => 'Label on screen, next to the highlighted part, during "' + l.text + '": ' + l.label), ...(script.speed ? ["Speed meter on screen: " + script.speed.value + " " + script.speed.unit] : []), ...(script.figures || []).map((r) => "Figures card: " + r.name + ": " + r.value), ...(script.object ? ["Label on screen: " + script.object.name + ", " + script.object.say] : []), ...(script.amount ? ["Label on screen: " + script.amount.say] : []), "Headline card: " + script.headline_card, "Title: " + script.title];
+  const items = [...script.lines.slice(0, -1).map((l) => l.text), ...script.recovery.map((r) => "Recovery card: " + r.name + ": " + r.time), ...script.lines.filter((l) => l.label).map((l) => 'Label on screen, next to the highlighted part, during "' + l.text + '": ' + l.label), ...(script.speed ? ["Speed meter on screen: " + script.speed.value + " " + script.speed.unit] : []), ...(script.figures || []).map((r) => "Figures card: " + r.name + ": " + r.value), ...(script.object ? ["Label on screen: " + script.object.name + ", " + script.object.say] : []), ...(script.meter ? ["Meter on screen: " + script.meter.name + " " + script.meter.value + " " + script.meter.unit] : []), ...(script.amount ? ["Label on screen: " + script.amount.say] : []), ...(script.versus ? ["Label on screen: " + script.amount.say + " is about " + script.versus.say + ", at " + script.versus.each + " each"] : []), "Headline card: " + script.headline_card, "Title: " + script.title];
   const { text, version: model } = await ask({ json: true, what: "fact-check", system: `You are a strict fact-checker for a news channel. Judge each numbered item ONLY against the SOURCES, not your own knowledge.
 verdict:
 - "supported": the sources state it, in these or other words. Copy a quote of 6 to 30 consecutive words, exactly as written, that proves it.

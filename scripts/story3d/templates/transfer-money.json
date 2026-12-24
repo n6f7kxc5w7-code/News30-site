@@ -1,0 +1,166 @@
+{
+ "id": "transfer-money",
+ "name": "Transfer money",
+ "group": "sports",
+ "status": "test",
+ "fits": "the price of a player or a deal in sport is the news: a transfer fee, a contract, a salary, a record signing, prize money, the sale of a club, from 1 million to 5 billion. The money is piled up at its real size and turned into everyday things.",
+ "pick": [
+  "sport"
+ ],
+ "data": [
+  "amount",
+  "versus"
+ ],
+ "environments": [
+  "stadium",
+  "grid lab"
+ ],
+ "place": "stadium",
+ "outfit": "sport",
+ "assets": [
+  "bundles of plain paper money at real size",
+  "rows of small houses, cars, jets or people"
+ ],
+ "shots": {
+  "stand": "The player alone on the field at night. The hook, a pause, the twist, and the line about the headline.",
+  "fans": "The crowd at night, waving phone lights. Everyone watching, everyone with an opinion. At most TWO lines.",
+  "sprint": "The player running. What he does for it. At most TWO lines.",
+  "cash": "Bundles of money drop out of the dark and pile up beside him, at real size, while the sum counts up ON SCREEN. TWO to FOUR lines.",
+  "rain": "Loose notes fall all around him, in slow motion. The line that stops time, or the moment before. At most TWO lines.",
+  "versus": "In the lab: the money becomes rows and rows of everyday things, with their number ON SCREEN. The one word, and at most one line after it.",
+  "shock": "Hands on head. The moment it sinks in. At most ONE line.",
+  "cheer": "Arms up. At most ONE line.",
+  "figures": "In the lab, with 2 or 3 key figures ON SCREEN. The line says something else: the twist or the reaction, never the numbers. ONE or TWO lines in a row, after the impact."
+ },
+ "plain": "stand",
+ "cutaways": [
+  "fans"
+ ],
+ "onlyBefore": [],
+ "transitions": [
+  "whip"
+ ],
+ "overlays": [
+  "count",
+  "versus",
+  "tension",
+  "slowmo",
+  "figures"
+ ],
+ "camera": {
+  "stand": [
+   "front",
+   "front, low",
+   "side"
+  ]
+ },
+ "sfx": [
+  {
+   "shot": "rain",
+   "at": 0.1,
+   "play": "slowdown",
+   "gain": -2
+  },
+  {
+   "shot": "versus",
+   "at": 0.25,
+   "play": "ding",
+   "gain": -3
+  },
+  {
+   "shot": "shock",
+   "at": 0.1,
+   "play": "boom",
+   "gain": -2
+  },
+  {
+   "shot": "cheer",
+   "at": 0.1,
+   "play": "ding"
+  },
+  {
+   "shot": "end",
+   "play": "ding"
+  },
+  {
+   "shot": "end",
+   "play": "boom",
+   "gain": -4
+  }
+ ],
+ "script": {
+  "what": "This one takes the price in the story and makes it real: the money piles up next to a made-up player, and then turns into everyday things",
+  "who": [
+   "- The character is \"he\" (\"she\" if the story is about women's sport): a nameless, made-up player in a made-up match. Never the person in the news.",
+   "- Never say the sum or the number of things: both count up on the screen. The voice says what it is like to stand next to it.",
+   "- No jealousy, no blame, no opinion on whether anyone is worth it. No betting. Say \"reported\" on a card if the fee is only reported.",
+   "- Do not explain the notes or bundles; the label does."
+  ],
+  "order": "stand, fans, stand, cash, cash, rain (time slows down), cash, cash, versus (the one word), shock, stand (the twist is set up), figures (the twist, while the numbers show), stand (headline), end",
+  "impact": {
+   "words": "\"Houses.\", \"Cars.\", \"All.\" or \"Sold.\"",
+   "shots": [
+    "versus"
+   ]
+  },
+  "shape": "\"amount\": {\"unit\": \"money\", \"value\": 120000000, \"say\": \"$120 million\"}, \"versus\": {\"thing\": \"house\"|\"car\"|\"plane\"|\"worker\", \"price\": 420000, \"each\": \"$420,000\", \"say\": \"286 average U.S. homes\"}, \"figures\": [{\"name\": \"Per day\", \"value\": \"$82,000\"}],",
+  "rules": [
+   "amount: the ONE sum the video shows, in the currency of the story ($, € or £). value: the full number. say: short, as written on screen.",
+   "versus: what that sum could buy, so that it feels real. price: what ONE costs, from the sources, in the same currency. say: how many, rounded, and what (\"286 average U.S. homes\"). thing: which model stands in rows; worker = one person's pay for a year (\"1,900 years of average pay\"). Between 3 and 5,000 of them; 50 to 600 looks best.",
+   "figures: simple sums from the deal are fine (per year, per day, per game), if the length of the deal is in the sources."
+  ]
+ },
+ "limits": {
+  "need": [
+   "cash",
+   "versus"
+  ],
+  "most": {
+   "cash": 5,
+   "rain": 2,
+   "versus": 2,
+   "shock": 1,
+   "cheer": 1,
+   "fans": 2,
+   "sprint": 2
+  },
+  "before": [
+   [
+    "cash",
+    "versus"
+   ]
+  ]
+ },
+ "card": {
+  "rows": "figures",
+  "title": "What it comes down to",
+  "note": "{key}"
+ },
+ "research": [
+  "Use Google Search. Research the money in this sports news story, for a short explainer video that shows the sum next to everyday things.",
+  "HEADLINE: {headline}",
+  "SUMMARY: {summary}",
+  "Find, from major news and sports outlets, leagues and official statistics only:",
+  "1. the exact sum: what it is (fee, contract, salary, sale), for how many years, what part is guaranteed or reported, and who reported it",
+  "2. the average price of a home and of a new car in that country, and the average yearly pay of a full-time worker there, each with source and date (for the U.S.: census.gov, bls.gov, Kelley Blue Book reports)",
+  "3. how the sum compares with the record, and with ten or twenty years ago",
+  "4. one surprising, well-documented fact about this kind of deal",
+  "5. what exactly is reported in the news story",
+  "Answer as a short list of facts, each with its source."
+ ],
+ "sources": {
+  "lookAt": [
+   "bls.gov",
+   "census.gov",
+   "espn.com",
+   "forbes.com",
+   "reuters.com",
+   "apnews.com",
+   "cnbc.com"
+  ]
+ },
+ "youtube": {
+  "category": "17",
+  "note": "Illustration: {key}. The 3D player and the things shown are generic and do not show any real person, club or home. The kit and stadium are made up."
+ }
+}

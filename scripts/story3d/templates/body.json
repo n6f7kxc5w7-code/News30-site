@@ -1,0 +1,140 @@
+{
+ "id": "body",
+ "name": "Inside the body",
+ "group": "health",
+ "status": "live",
+ "data": [
+  "organ"
+ ],
+ "fits": "what happens inside an ordinary person's body: {organs}. For health, illness, medicine, sleep, food, sport science and other science stories.",
+ "pick": [
+  "organ",
+  "agent",
+  "place"
+ ],
+ "environments": [
+  "clinic",
+  "track",
+  "grid lab",
+  "bloodstream"
+ ],
+ "place": {
+  "by": "place",
+  "track": "track",
+  "clinic": "clinic"
+ },
+ "outfit": {
+  "by": "place",
+  "track": "athletics",
+  "clinic": "casual"
+ },
+ "assets": [
+  "organs in soft red and coral",
+  "a blood vessel with cells"
+ ],
+ "shots": {
+  "walk": "Walking through the room. Setting the scene. At most ONE line.",
+  "stand": "The person standing in the room. The hook, a pause, the twist, and the line about the headline.",
+  "scan": "The body turns see-through and the organ lights up, with its name on screen. ONE or TWO lines.",
+  "organ": "Close-up of the working organ, in x-ray. What it is doing, right now.",
+  "trouble": "Close-up of the organ under strain, glowing. What goes wrong, or what the new treatment changes. At most THREE lines.",
+  "flow": "Inside a blood vessel, cells rushing past, with what the story is about drifting among them. ONLY for lines about the blood or something carried in it.",
+  "slump": "Head down, tired. What it feels like. At most TWO lines.",
+  "figures": "In the lab, with 2 or 3 key figures ON SCREEN. The line says something else: the twist or the reaction, never the numbers. ONE or TWO lines in a row, after the impact."
+ },
+ "plain": "stand",
+ "cutaways": [],
+ "onlyBefore": [],
+ "transitions": [
+  "dive",
+  "wipe",
+  "whip"
+ ],
+ "overlays": [
+  "label",
+  "tension",
+  "slowmo",
+  "figures"
+ ],
+ "sfx": [
+  {
+   "shot": "trouble",
+   "at": 0.15,
+   "play": "impact",
+   "gain": -7
+  },
+  {
+   "shot": "end",
+   "play": "ding"
+  },
+  {
+   "shot": "end",
+   "play": "boom",
+   "gain": -4
+  }
+ ],
+ "script": {
+  "what": "This one goes inside an ordinary body. The part that lights up is: {organ}",
+  "who": [
+   "- The character is \"you\", an ordinary person in an ordinary moment that turns out to matter.",
+   "- Only the organ named above lights up, with its name on screen; show what happens to it, never what it is for. {carries}",
+   "- No medical advice, no scare tactics, no promises of a cure. Say how sure the finding is when it is early (\"in a small study\", \"in mice\"). Never about a named person's illness."
+  ],
+  "order": "stand, walk, stand, scan (time slows down), {inside}organ, trouble (the one word), slump, stand (the twist is set up), figures (the twist, while the numbers show), stand (headline), end",
+  "impact": {
+   "words": "\"Stop.\", \"Blocked.\", \"Gone.\"",
+   "shots": [
+    "trouble"
+   ]
+  },
+  "shape": "\"figures\": [{\"name\": \"Beats a day\", \"value\": \"100,000\"}],",
+  "rules": []
+ },
+ "limits": {
+  "need": [
+   "scan"
+  ],
+  "any": [
+   "organ",
+   "trouble"
+  ],
+  "most": {
+   "scan": 2,
+   "trouble": 4,
+   "walk": 1
+  },
+  "labels": true
+ },
+ "card": {
+  "rows": "figures",
+  "title": "What the numbers say",
+  "note": "General information, not medical advice"
+ },
+ "research": [
+  "Use Google Search. Research what happens inside the body in this news story, for a short explainer video. The part shown is: {organ}.",
+  "Find, from medical and scientific sources (NIH, CDC, WHO, Cleveland Clinic, Mayo Clinic, NHS, Johns Hopkins, medical journals) and major news outlets only:",
+  "1. what this organ normally does, step by step, with a surprising number",
+  "2. what goes wrong or changes in this story, step by step, in plain words",
+  "3. what it feels like, or what you would notice",
+  "4. one surprising, well-documented fact",
+  "5. what exactly is reported in the news story: who found it, in how many people, and how certain it is",
+  "HEADLINE: {headline}",
+  "SUMMARY: {summary}",
+  "Answer as a short list of facts, each with its source."
+ ],
+ "sources": {
+  "need": "medical once",
+  "lookAt": [
+   "my.clevelandclinic.org",
+   "mayoclinic.org",
+   "nih.gov",
+   "medlineplus.gov",
+   "nhs.uk",
+   "cdc.gov"
+  ]
+ },
+ "youtube": {
+  "category": "28",
+  "note": "Illustration: the 3D figure and the organs are simplified and do not show any real person. General information, not medical advice."
+ }
+}

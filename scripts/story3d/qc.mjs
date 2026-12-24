@@ -11,7 +11,7 @@ import { execFile } from "child_process";
 import { promisify } from "util";
 import { fileURLToPath } from "url";
 import { ask, parse, geminiCost, alreadySpent } from "./script.mjs";
-import { SHOTS } from "./library.mjs";
+import { SHOTS, templateOf } from "./library.mjs";
 
 const exec = promisify(execFile), log = (...a) => console.log("[story3d]", ...a), [mode, prep, dir] = process.argv.slice(2);
 const file = path.join(prep, "timeline.json"), tl = JSON.parse(await fs.readFile(file, "utf8")), costs = path.join(prep, "cost.json"), cost = JSON.parse(await fs.readFile(costs, "utf8")); alreadySpent(cost.gemini);
@@ -39,7 +39,7 @@ const picture = (s) => (SHOTS[s.kind].use[tl.topic] || "").split(".")[0].replace
 const about = (s) => s.kind + ": " + picture(s) + '. Said here: "' + tl.lines[s.line].text + '"';
 
 if (mode === "shots") {
-  const swap = { injury: "hold", contact: "down", stock: "screen", scale: "stand", crowd: "stand", body: "stand" }[tl.topic]; let todo = tl.shots.map((s, i) => i).filter((i) => SHOTS[tl.shots[i].kind].d3); const tries = {}, notes = [], was = {};
+  const swap = templateOf(tl.topic).plain; let todo = tl.shots.map((s, i) => i).filter((i) => SHOTS[tl.shots[i].kind].d3); const tries = {}, notes = [], was = {};
   for (let round = 1; todo.length; round++) {
     const frame = (i) => { const s = tl.shots[i], n = s.frames - (s.freeze || 0); return s.frame0 + Math.min(n - 1, Math.round(n * (s.wipe || s.emerge ? .75 : .55))); }, out = path.join(prep, "check" + round), t = Date.now();
     await exec(process.env.PYTHON || "python", [fileURLToPath(new URL("./render.py", import.meta.url)), file, out, "0", "1", "40", "4", todo.map(frame).join(",")], { maxBuffer: 1 << 28 });

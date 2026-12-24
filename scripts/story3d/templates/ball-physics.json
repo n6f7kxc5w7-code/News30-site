@@ -1,0 +1,206 @@
+{
+ "id": "ball-physics",
+ "name": "Ball physics",
+ "group": "sports",
+ "status": "test",
+ "fits": "ONE kick, throw or shot is the story, or its star is known for it: a long field goal, a free kick, a penalty, a deep pass, a fast pitch, a buzzer-beater, a distance or speed record, a new ball. The video shows the strike, the flight and the spin.",
+ "pick": [
+  "sport",
+  "move"
+ ],
+ "data": [
+  "ball"
+ ],
+ "environments": [
+  "stadium",
+  "grid lab"
+ ],
+ "place": "stadium",
+ "outfit": "sport",
+ "assets": [
+  "a generic ball for the sport",
+  "a glowing trail",
+  "streams of air around the ball",
+  "scoreboard"
+ ],
+ "shots": {
+  "board": "The stadium scoreboard, with the clock and score from \"scene\". ONLY for the line about the time left or the score. At most ONE line.",
+  "fans": "The crowd at night, waving phone lights. Noise, or everyone holding their breath. At most TWO lines.",
+  "address": "The player and the ball, before it starts. The stakes, the silence. The hook.",
+  "sprint": "The player running up. Only for a kick or a throw on the run. At most TWO lines.",
+  "windup": "Slow motion: the leg or arm goes back, then comes through. One movement at a time.",
+  "strike": "The ball goes, in slow motion. ONE line only, the impact word.",
+  "flight": "The ball in the air with a glowing trail, a stadium rushing past. Where it is going, what it does. ONE to THREE lines after the impact.",
+  "spin": "In the lab: the ball turns in streams of glowing air. What the air does to it. The one look inside. At most TWO lines.",
+  "stand": "The player alone, watching. The twist, and the line about the headline.",
+  "cheer": "Arms up. At most ONE line.",
+  "figures": "In the lab, with 2 or 3 key figures ON SCREEN. The line says something else: the twist or the reaction, never the numbers. ONE or TWO lines in a row, after the impact."
+ },
+ "plain": "stand",
+ "cutaways": [
+  "fans",
+  "board"
+ ],
+ "onlyBefore": [
+  "address",
+  "sprint",
+  "windup"
+ ],
+ "transitions": [
+  "dive",
+  "wipe",
+  "whip"
+ ],
+ "overlays": [
+  "label",
+  "meter",
+  "tension",
+  "slowmo",
+  "figures"
+ ],
+ "camera": {
+  "stand": [
+   "front",
+   "front, low",
+   "side"
+  ]
+ },
+ "sfx": [
+  {
+   "shot": "windup",
+   "at": 0.1,
+   "play": "slowdown",
+   "gain": -2
+  },
+  {
+   "shot": "strike",
+   "at": 0,
+   "play": "thud",
+   "gain": 4,
+   "hit": true
+  },
+  {
+   "shot": "strike",
+   "at": 0.06,
+   "play": "whoosh",
+   "gain": 4,
+   "hit": true
+  },
+  {
+   "shot": "flight",
+   "at": 0.1,
+   "play": "whoosh",
+   "gain": 2
+  },
+  {
+   "shot": "spin",
+   "at": 0.1,
+   "play": "slowdown",
+   "gain": -5
+  },
+  {
+   "shot": "cheer",
+   "at": 0.1,
+   "play": "ding"
+  },
+  {
+   "shot": "end",
+   "play": "ding"
+  },
+  {
+   "shot": "end",
+   "play": "boom",
+   "gain": -4
+  }
+ ],
+ "script": {
+  "what": "This one follows one ball: a made-up player {moving} toward {goal}, and time slows down at the strike",
+  "who": [
+   "- The character is \"he\" (\"she\" if the story is about women's sport): a nameless, made-up player in a made-up match. Never the person in the news.",
+   "- scene: the match clock and score on our scoreboard are fiction, and the ONLY things you may invent. Say at most the time left and that the score is tied, and put the same in \"scene\".",
+   "- The ball is a {ball}. The move is a {move}. After the strike the ball is the hero: follow it.",
+   "- The one look inside is what the air, the spin or the foot does to the ball, told as something that happens (\"The air grabs it.\").",
+   "- Never say whether the made-up {move} scores as if it were the real one."
+  ],
+  "order": "address, board, address, fans, windup (time slows down), spin or windup, windup, strike (the one word), flight, flight (the twist is set up), figures (the twist, while the numbers show), stand (headline), end",
+  "impact": {
+   "words": "\"Bang.\", \"Boom.\", \"Gone.\" or \"Release.\"",
+   "shots": [
+    "strike"
+   ]
+  },
+  "shape": "\"scene\": {\"clock\": \"0:03\", \"score\": [21, 21], \"period\": \"4TH\"}, \"meter\": {\"name\": \"Distance\", \"value\": 68, \"unit\": \"yards\"}, \"figures\": [{\"name\": \"Longest ever\", \"value\": \"68 yards\"}],",
+  "rules": [
+   "scene: fits the sport. American football: \"1:30\", \"4TH\". Soccer: \"89:30\", \"\". Basketball: \"0:45\", \"4TH\". Baseball: \"9\" as clock, \"INN\". Other sports: a clock and \"\".",
+   "meter: the ONE number that counts up while the ball flies: its speed or distance, from the sources, in units Americans use. name at most 18 characters. If the sources give none, leave it out."
+  ]
+ },
+ "limits": {
+  "exactly": {
+   "strike": 1
+  },
+  "need": [
+   "windup",
+   "flight"
+  ],
+  "most": {
+   "board": 1,
+   "fans": 2,
+   "sprint": 2,
+   "spin": 2,
+   "cheer": 1,
+   "flight": 4
+  },
+  "before": [
+   [
+    "windup",
+    "strike"
+   ],
+   [
+    "strike",
+    "flight"
+   ]
+  ],
+  "open": [
+   "address",
+   "board",
+   "fans",
+   "sprint",
+   "windup"
+  ]
+ },
+ "card": {
+  "rows": "figures",
+  "title": "By the numbers",
+  "note": "The ball's path in this video is an illustration"
+ },
+ "research": [
+  "Use Google Search. Research the physics and the numbers behind the {move} in this news story, for a short explainer video.",
+  "HEADLINE: {headline}",
+  "SUMMARY: {summary}",
+  "Find, from major sports and news outlets, leagues, universities and science magazines only:",
+  "1. what exactly happened or is reported: distance, speed, time, record, who and when",
+  "2. how such a {move} with a {ball} works, step by step: the strike or release, how long the contact lasts, the spin, what the air does to the ball",
+  "3. the speed, spin and distance of such a {move} by professionals, with numbers",
+  "4. the record, and how the number in this story compares",
+  "5. one surprising, well-documented fact about the ball in flight",
+  "Answer as a short list of facts, each with its source."
+ ],
+ "sources": {
+  "lookAt": [
+   "espn.com",
+   "nfl.com",
+   "mlb.com",
+   "nba.com",
+   "fifa.com",
+   "nasa.gov",
+   "scientificamerican.com",
+   "wired.com",
+   "britannica.com"
+  ]
+ },
+ "youtube": {
+  "category": "17",
+  "note": "Illustration: the 3D player and the ball are generic. They do not show any real person or the real path of any ball. The kit, stadium, score and clock are made up."
+ }
+}
