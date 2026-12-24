@@ -36,15 +36,15 @@ const save = async () => { cost.gemini = geminiCost(); await fs.writeFile(costs,
 const about = (s) => s.kind + ": " + (SHOTS[s.kind].use[tl.topic] || "").split(".")[0] + '. Said here: "' + tl.lines[s.line].text + '"';
 
 if (mode === "shots") {
-  const swap = { injury: "hold", contact: "down", stock: "screen", scale: "stand", crowd: "stand", body: "stand" }[tl.topic]; let todo = tl.shots.map((s, i) => i).filter((i) => SHOTS[tl.shots[i].kind].d3); const tries = {}, notes = [];
+  const swap = { injury: "hold", contact: "down", stock: "screen", scale: "stand", crowd: "stand", body: "stand" }[tl.topic]; let todo = tl.shots.map((s, i) => i).filter((i) => SHOTS[tl.shots[i].kind].d3); const tries = {}, notes = [], was = {};
   for (let round = 1; todo.length; round++) {
     const frame = (i) => { const s = tl.shots[i], n = s.frames - (s.freeze || 0); return s.frame0 + Math.min(n - 1, Math.round(n * (s.wipe || s.emerge ? .75 : .55))); }, out = path.join(prep, "check" + round), t = Date.now();
     await exec(process.env.PYTHON || "python", [fileURLToPath(new URL("./render.py", import.meta.url)), file, out, "0", "1", "40", "4", todo.map(frame).join(",")], { maxBuffer: 1 << 28 });
-    const r = await rate(todo.map((i) => ({ i, file: path.join(out, "f" + String(frame(i)).padStart(5, "0") + ".jpg"), about: about(tl.shots[i]) }))); log("test frames round " + round + ":", todo.length, "in", ((Date.now() - t) / 1000).toFixed(0) + "s"); for (const x of r) { log("  shot " + (x.i + 1), tl.shots[x.i].kind, "→", x.rating, "|", x.why); notes.push({ round, shot: x.i, kind: tl.shots[x.i].kind, rating: x.rating, why: x.why }); }
+    const r = await rate(todo.map((i) => ({ i, file: path.join(out, "f" + String(frame(i)).padStart(5, "0") + ".jpg"), about: about(tl.shots[i]) + (was[i] ? ". From another camera a reviewer said: \"" + was[i] + "\". Look for that same fault first; if it is still there, even faintly, the picture is broken" : "") }))); log("test frames round " + round + ":", todo.length, "in", ((Date.now() - t) / 1000).toFixed(0) + "s"); for (const x of r) { log("  shot " + (x.i + 1), tl.shots[x.i].kind, "→", x.rating, "|", x.why); notes.push({ round, shot: x.i, kind: tl.shots[x.i].kind, rating: x.rating, why: x.why }); }
     const fails = r.filter(bad), hard = []; for (const x of fails) {
-      const s = tl.shots[x.i], n = (tries[x.i] = (tries[x.i] || 0) + 1), v = SHOTS[s.kind].variants;
+      if (x.rating === "broken") was[x.i] = String(x.why || "").slice(0, 160); const s = tl.shots[x.i], n = (tries[x.i] = (tries[x.i] || 0) + 1), v = SHOTS[s.kind].variants;
       if (n < Math.min(v, 3)) { s.variant = (s.variant + 1) % v; log("  shot " + (x.i + 1) + ": another camera"); }
-      else if (n <= 3 && !s.impact && s.kind !== swap && s.set === "place") { s.kind = swap; s.variant = 0; tries[x.i] = 2; for (const k of ["ramp", "rate", "dive"]) delete s[k]; log("  shot " + (x.i + 1) + ": replaced by " + swap); }
+      else if (n <= 3 && !s.impact && s.kind !== swap && s.set === "place") { s.kind = swap; s.variant = 0; delete was[x.i]; tries[x.i] = 2; for (const k of ["ramp", "rate", "dive"]) delete s[k]; log("  shot " + (x.i + 1) + ": replaced by " + swap); }
       else hard.push(x);
     }
     // "Empty" is a matter of taste; a real fault is not.
