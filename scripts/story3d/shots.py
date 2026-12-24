@@ -63,7 +63,7 @@ def camera(kind, var, u, c):
     return None
 
 
-BIG = ("rise", "many", "above", "compare", "around", "flow")       # already moving a lot
+BIG = ("flight", "cash", "versus", "daze", "rise", "many", "above", "compare", "around", "flow")       # already moving a lot
 def alive(sh, t, dur, pos, aim, lens, mid):
     """No camera is ever still: every shot drifts, circles and breathes, and
     some whip in, tilt, shake or dive. → position, aim, lens, roll (degrees)

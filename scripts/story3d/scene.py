@@ -17,7 +17,7 @@ import runner
 HERE = os.path.dirname(os.path.abspath(__file__))
 from bl import *
 from bl import XR, XRAY_VALUES, PULSE_VALUES, TEAR_VALUES
-import outfits, places, organs, props, shots, sets
+import outfits, places, organs, props, shots, sets, acts
 
 def shoe_obj(name, pts, sole, mat):
     """A plain slip-on: hull of the foot, thickened, rounded, flat-soled."""
@@ -129,7 +129,7 @@ def build(tl, only=None):
     frames, blocks = [], []
     for i, sh in enumerate(tl["shots"]):
         if sh["kind"] not in KINDS or (only is not None and i not in only): continue
-        c = M.clip(B, sh["kind"], "knee" if target == "acl" else target or "knee", sh["frames"] / fps, fps, sh.get("k0", 0), sh.get("k1", 1), sh.get("ramp", False)); blocks.append((sh, len(frames), len(c))); frames += c
+        c = acts.clip(B, sh["kind"], sh, tl, fps) or M.clip(B, sh["kind"], "knee" if target == "acl" else target or "knee", sh["frames"] / fps, fps, sh.get("k0", 0), sh.get("k1", 1), sh.get("ramp", False)); blocks.append((sh, len(frames), len(c))); frames += c
     N = len(frames)
 
     look = tl.get("look", "athletics"); inside = target in organs.FOCUS; kinds = {sh["kind"] for sh, _, _ in blocks}; ticks = []; N = len(frames)
@@ -138,8 +138,10 @@ def build(tl, only=None):
     span = {}; [span.setdefault(sh["kind"], []).append((b0, b0 + n)) for sh, b0, n in blocks]
     def only_in(objs, *ks): ticks.append(lambda f: [setattr(o, "hide_render", not any(a <= f < b for k in ks for a, b in span.get(k, []))) for o in objs])
     me = figure(sc, D, frames, look, fps=fps)
+    if any(k in span for k in acts.ALONE): ticks.append(lambda f: [setattr(o, "hide_render", any(a <= f < b for k in acts.ALONE for a, b in span.get(k, []))) for o in me])
     for sh, b0, n in blocks:
         if sh["kind"] == "clash": only_in(figure(sc, D, M.clash(B, sh["frames"] / fps, fps, target or "knee")[1], look, b0, True, fps), "clash")
+        if sh["kind"] == "daze": [only_in(figure(sc, D, fr, look, b0, True, fps), "daze") for fr in acts.helpers(B, n, fps, sh["frame0"] / fps)]
 
     # ── inside the body: an organ, or the leg (below) ──
     def follow(bone, name):
@@ -155,7 +157,7 @@ def build(tl, only=None):
         parts_, lit = organs.build(D, target)
         for bone, obs in parts_.items():
             e = follow(bone, "in_" + bone); [setattr(o, "parent", e) for o in obs]
-        only_in([o for obs in parts_.values() for o in obs], "xray", "injury", "recovery", "scan", "organ", "trouble")
+        only_in([o for obs in parts_.values() for o in obs], "xray", "injury", "recovery", "scan", "organ", "trouble", *acts.XRAY)
     # ── inside the thigh: stylised muscles and bones, right leg ──
     def thigh_empty(bone, name):
         e = bpy.data.objects.new(name, None); sc.collection.objects.link(e); e.rotation_mode = "QUATERNION"; al = B.al[{"upperleg01.R": "thighR", "upperleg01.L": "thighL", "lowerleg01.R": "shankR", "lowerleg01.L": "shankL"}[bone]]
@@ -179,12 +181,13 @@ def build(tl, only=None):
             v, f, uv = tube([(0, 0, .012), (0, 0, -.02), (0, -.004, -L * .25), (0, -.006, -L * .5), (0, 0, -L * .8), (0, 0, -L * .94), (0, 0, -L * .99)], [.018, .022, .0135, .0125, .015, .029, .024]); mesh_obj("femur" + tag, v, f, [bone]).parent = e
         for e in (eS, eSL):
             v, f, uv = tube([(0, 0, -.012), (0, 0, -.03), (0, -.004, -Ls * .25), (0, 0, -Ls * .6), (0, 0, -Ls * .92), (0, 0, -Ls * .99)], [.026, .028, .0125, .0105, .013, .018]); mesh_obj("tibia", v, f, [bone]).parent = e
-        only_in(list(set(bpy.data.objects) - leg0), "xray", "injury", "recovery")
+        only_in(list(set(bpy.data.objects) - leg0), "xray", "injury", "recovery", "organ", "trouble", *acts.XRAY)
 
     # ── place ──
     place = tl.get("place") or look; before = set(bpy.data.objects); AMB, POWER = places.build(place, tl.get("trend", -1)); C = {}; sub = tl.get("subject") or {}; props.KEEP.clear(); props.KEEP.update(o.name for o in bpy.data.objects)
-    if tl.get("topic") == "scale": C = props.scale_scene(sub["object"], sub["size"]); only_in(C["refs"], "compare")
-    if tl.get("topic") == "crowd":
+    facts, tk, extra = acts.build(tl, D, B, frames, blocks, fps); ticks += tk
+    if "object" in sub: C = props.scale_scene(sub["object"], sub["size"]); only_in(C["refs"], "compare")
+    if "each" in sub and "count" in sub and "volume" not in sub:
         rings, C["crowd"], C["tall"] = props.crowd(D, B, sub["unit"], sub["count"]); first = next((k for k, q in enumerate(tl["shots"]) if q["kind"] == "many"), None)
         def grown(f):
             """How much of the crowd is there: it fills up during the first
@@ -207,6 +210,7 @@ def build(tl, only=None):
                 for fc in curves(o):
                     for kp in fc.keyframe_points: kp.interpolation = "LINEAR"
             only = [o for o in bpy.data.objects if o not in old]; old |= set(only); ticks.append(lambda f, O=only, a=b0, b=b0 + n: [setattr(o, "hide_render", not a <= f < b) for o in O])
+    C.update(facts)
     # ── the two sets: the place, and the grid lab for x-rays and data ──
     setof = lambda sh: sh.get("set") or ("lab" if sh["kind"] in LAB else "place"); shot_at = {}
     for sh, b0, n in blocks:
@@ -218,22 +222,23 @@ def build(tl, only=None):
         # Grass, dirt and sweat fly in the same slow motion as the figure.
         soft_ = {"football": ((.030, .085, .018), (.055, .13, .028), (.075, .040, .018)), "soccer": ((.030, .085, .018), (.055, .13, .028), (.075, .040, .018)), "baseball": ((.24, .11, .05), (.17, .072, .032)), "athletics": ((.20, .05, .025),)}.get(look)
         for sh, b0, n in blocks:
-            if sh["kind"] not in ("sprint", "slow", "feet", "pullup", "clash"): continue
-            fr = frames[b0:b0 + n]; hits, sweat = [], []; ph = [f.get("run") for f in fr]; tau = np.arange(n) / fps * (.28 if sh["kind"] == "clash" else 1)
+            if sh["kind"] not in ("sprint", "slow", "feet", "pullup", "clash") and not (sh["kind"] == "strike" and C.get("move") == "kick"): continue
+            fr = frames[b0:b0 + n]; hits, sweat = [], []; ph = [f.get("run") for f in fr]; tau = np.arange(n) / fps * (.28 if sh["kind"] in ("clash", "strike") else 1)
             if ph[0] is not None: tau = np.array(ph) / M.RUN if sh["kind"] != "pullup" else np.arange(n) / fps
             for i in range(1, n):
                 if ph[0] is not None and soft_:
                     for at_, up in ((0., (0, -.6, 1.3)), (.15, (0, 3.0, 2.5))):        # it lands; it pushes off
                         for G, o_ in (("R", 0.), ("L", .5)):
                             if math.floor(ph[i] - at_ - o_) > math.floor(ph[i - 1] - at_ - o_): q = B.soles(fr[i]["fk"])[G][1] + fr[i]["root"]; hits.append((tau[i], (q[0], q[1], .02), up, 70 if at_ else 34, (.75, .9, .9)))
-                if int(tau[i] / .07) > int(tau[i - 1] / .07) and sh["kind"] != "clash": h = fr[i]["fk"]["head"][1] + fr[i]["root"]; sweat.append((tau[i], h + [0, -.05, .04], (0, -3.6, .7), 3, (.55, .6, .5)))
+                if int(tau[i] / .07) > int(tau[i - 1] / .07) and sh["kind"] not in ("clash", "strike"): h = fr[i]["fk"]["head"][1] + fr[i]["root"]; sweat.append((tau[i], h + [0, -.05, .04], (0, -3.6, .7), 3, (.55, .6, .5)))
             if sh["kind"] == "clash": i = int(M.HIT * n); h = fr[i]["fk"]["head"][1] + fr[i]["root"]; sweat.append((tau[i], h, (0, -1, 1.2), 46, (1.6, 1.6, 1.3))); soft_ and hits.append((tau[i], (0, h[1], .03), (0, 0, 2.2), 150, (1.4, 1.4, 1.2)))
+            if sh["kind"] == "strike" and soft_: q = C["rest"]; hits.append((sh.get("hit", .12) * sh["frames"] / fps * .28, (q[0], q[1] + .05, .03), (0, -5.5, 2.6), 130, (.8, 1.1, .9)))
             for bursts, cols, size, streak in ((hits, soft_, .0062, .013), (sweat, ((.72, .80, .82),), .0034, .010)):
                 ob, mv = sets.debris(bursts, cols, size=size, streak=streak) if bursts else ([], None)
                 if ob: ticks.append(lambda f, o=ob[0], mv=mv, b0=b0, n=n, tau=tau: (setattr(o, "hide_render", not b0 <= f < b0 + n), mv(tau[f - b0]) if b0 <= f < b0 + n else None))
-    world_ = [o for o in bpy.data.objects if o not in before and not o.name.startswith("debris")]
+    extra_ = set(extra); world_ = [o for o in bpy.data.objects if o not in before and o not in extra_ and not o.name.startswith("debris")]
     lab_ = []
-    if any(setof(sh) == "lab" for sh, _, _ in blocks): lab_, tk = sets.lab(); ticks += [lambda f, k=k: setof(shot_at[f][0]) == "lab" and k(f, now(f)) for k in tk]
+    if any(setof(sh) == "lab" for sh, _, _ in blocks): lab_, tk = sets.lab(); lab_ += extra; ticks += [lambda f, k=k: setof(shot_at[f][0]) == "lab" and k(f, now(f)) for k in tk]
     here = {}
     def swap(f):
         """Only one set is there at a time; hidden things cost nothing."""
@@ -268,11 +273,12 @@ def build(tl, only=None):
         ysm = np.convolve(np.interp(np.arange(-9, n + 9), np.arange(n), ys) + np.concatenate([(np.arange(-9, 0)) * (ys[1] - ys[0]), np.zeros(n), np.arange(1, 10) * (ys[-1] - ys[-2])]), k, "valid")
         kind, var = sh["kind"], sh.get("variant", 0); prevq = None; at = lambda bone, al_, o, f: f["fk"][bone][1] + f["root"] + (f["fk"][bone][0] @ al_.T) @ np.array(o)
         for i, f in enumerate(fr):
-            t = (i - 1) / fps; u = min(1, max(0, t * fps / max(1, sh["frames"] - 1))); hip = np.array([0, ysm[i], .92]); mid = at(fb, al, off, f); lens = 50
+            t = (i - 1) / fps; u = min(1, max(0, t * fps / max(1, sh["frames"] - 1))); hip = np.array([0, ysm[i], .92]); mid = C["spin"] if kind == "spin" and "spin" in C else at(fb, al, off, f); lens = 50
             def orbit(c, az, r, dz): a = math.radians(az); r *= anatomy.CLOSER.get(target, near_ if inside else 1) if kind in ("xray", "injury") and c is mid else 1; p_ = c + np.array([-math.cos(a) * r, math.sin(a) * r, dz]); p_[2] = max(p_[2], .13); return p_
             chest = at("spine02", np.eye(3), chest0, f)
             foot = B.soles(fr[-2]['fk'])['R' if fr[-2].get('phase', 0) < .5 else 'L'][1] + fr[-2]['root'] if kind == 'feet' else hip
-            new = shots.camera(kind, var, sh.get("k0", 0) + (sh.get("k1", 1) - sh.get("k0", 0)) * u if kind == "rise" else u, dict(C, foot=foot, low=target != "concussion", hip=hip, mid=mid, chest=chest, az=az0, close=near_, orbit=orbit, grow=C["grown"](b0 + i) if "grown" in C else 1.))
+            look_ = dict(C, foot=foot, low=target != "concussion", hip=hip, mid=mid, chest=chest, az=az0, close=near_, orbit=orbit, grow=C["grown"](b0 + i) if "grown" in C else 1., fresh=not sh.get("k0", 0))
+            new = acts.camera(kind, var, u, look_, b0 + i) or shots.camera(kind, var, sh.get("k0", 0) + (sh.get("k1", 1) - sh.get("k0", 0)) * u if kind == "rise" else u, look_)
             if new: pos, aim, lens = new
             elif kind == "flow": pos, aim, lens = organs.AT + [.25 * math.sin(2 * u), 3.0 - 1.6 * u, .15 * math.cos(2.4 * u)], organs.AT + [.35, -9., .1], 30
             elif kind == "sprint":
@@ -299,22 +305,26 @@ def build(tl, only=None):
             pos, aim, lens, roll = shots.alive(sh, t, sh["frames"] / fps, pos, aim, lens, mid)
             F_ = b0 + i; cam.location = pos; q = (Vector(aim) - Vector(pos)).to_track_quat("-Z", "Y") @ Matrix.Rotation(math.radians(roll), 3, "Z").to_quaternion()
             if prevq and prevq.dot(q) < 0: q = -q
-            prevq = q; cam.rotation_quaternion = q; cam_d.lens = lens; far_ = float(np.linalg.norm(np.array(aim) - pos)); cam_d.dof.focus_distance = far_; cam_d.dof.aperture_fstop = 4.0 if far_ < 6 and kind != "flow" else 40.; rig.location = (0, ysm[i], 0)
+            prevq = q; cam.rotation_quaternion = q; cam_d.lens = lens; far_ = float(np.linalg.norm(np.array(aim) - pos)); cam_d.dof.focus_distance = far_; cam_d.dof.aperture_fstop = 4.0 if far_ < 6 and kind != "flow" else 40.; rig.location = tuple(C["ball"][F_][0] - [0, 0, .9]) if kind == "flight" and F_ in C.get("ball", {}) else (0, ysm[i], 0)
             if 1 <= i <= sh["frames"] - sh.get("freeze", 0):
                 c = q.conjugated() @ (Vector(mid) - Vector(pos)); z_ = lens / 36 / max(1e-6, -c.z); g = sh["frame0"] + i - 1; jobs.append((g, F_))
                 track[g] = [round(.5 + c.x * z_ * tl["height"] / tl["width"], 4), round(.5 - c.y * z_, 4)]   # where the label points
                 if C.get("marks") is not None:      # size comparison: names of the things
                     def spot_(p3): w_ = q.conjugated() @ (Vector(p3) - Vector(pos)); k_ = lens / 36 / max(1e-6, -w_.z); return [round(.5 + w_.x * k_ * tl["height"] / tl["width"], 4), round(.5 - w_.y * k_, 4)] if w_.z < -.01 else None
                     track[g].append([[nm, spot_(p3)] for nm, p3 in [("", C["tip"]), ("You", (0, ysm[i], 1.92)), *C["marks"]]])
-            x = 0. if kind not in ("xray", "injury", "recovery", "scan", "organ", "trouble") else .27 + .73 * S(.02, .55, t) if sh.get("wipe") else 1.
+            x = 0. if kind not in ("xray", "injury", "recovery", "scan", "organ", "trouble", *acts.XRAY) else .27 + .73 * S(.02, .55, t) if sh.get("wipe") else 1.
             tear = pulse = 0.
-            if kind == "injury": h = sh.get("hit", .18); tear = S(0, .24, t - h * sh["frames"] / fps); pulse = min(1, max(0, (u - h + .04) / .06)) * (.62 + .38 * math.cos(2 * math.pi * 1.6 * t))  # hit: when the word is said
+            if kind == "jolt": h = sh.get("hit", .12); pulse = min(1, max(0, (u - h + .02) / .05)) * (.70 + .30 * math.cos(2 * math.pi * 1.8 * t))
+            elif kind == "engine": pulse = x * (.30 + .45 * u + .22 * math.cos(2 * math.pi * 1.75 * t))
+            elif kind == "injury": h = sh.get("hit", .18); tear = S(0, .24, t - h * sh["frames"] / fps); pulse = min(1, max(0, (u - h + .04) / .06)) * (.62 + .38 * math.cos(2 * math.pi * 1.6 * t))  # hit: when the word is said
             elif kind == "recovery": tear = 1 - u; pulse = .35 + .2 * math.cos(2 * math.pi * .8 * t)
             elif kind == "xray" and sh.get("after"): tear = 1.; pulse = .45 + .25 * math.cos(2 * math.pi * .9 * t)
             elif kind in ("scan", "organ"): pulse = x * (.26 + .26 * math.cos(2 * math.pi * 1.1 * t))
             elif kind == "trouble": pulse = min(1, max(0, (t - .15) / .3)) * (.68 + .32 * math.cos(2 * math.pi * 1.7 * t))
-            if inside and target == "concussion" and kind == "injury": bump = math.exp(-5 * max(0, t - h * sh["frames"] / fps)) * math.sin(26 * max(0, t - h * sh["frames"] / fps)) if u > h else 0; [(setattr(o, "location", (.004 * bump, -.020 * bump, 0)), o.keyframe_insert("location", frame=F_)) for o in lit]
-            elif lit and target in ("heart", "lungs", "airways") and kind in ("scan", "organ", "trouble"):   # it beats, it breathes
+            if inside and target == "concussion" and kind == "jolt":      # the head stops, the brain goes on: forward, back, and settles
+                q_ = max(0, t - h * sh["frames"] / fps); b_ = math.exp(-2.6 * q_) * math.sin(15 * q_); [(setattr(o, "location", (0, -.017 * b_, .004 * b_)), o.keyframe_insert("location", frame=F_)) for o in lit]
+            elif inside and target == "concussion" and kind == "injury": bump = math.exp(-5 * max(0, t - h * sh["frames"] / fps)) * math.sin(26 * max(0, t - h * sh["frames"] / fps)) if u > h else 0; [(setattr(o, "location", (.004 * bump, -.020 * bump, 0)), o.keyframe_insert("location", frame=F_)) for o in lit]
+            elif lit and target in ("heart", "lungs", "airways") and kind in ("scan", "organ", "trouble", "engine"):   # it beats, it breathes
                 w_ = (.055 * max(0, math.sin(2 * math.pi * (1.25 if kind != "trouble" else 2.1) * t)) ** 3 if target == "heart" else .035 * math.sin(2 * math.pi * (.30 if kind != "trouble" else .62) * t)); c_ = np.array(organs.FOCUS[target][1])
                 for o in lit: o.scale = (1 + w_,) * 3; o.location = -c_ * w_; o.keyframe_insert("scale", frame=F_); o.keyframe_insert("location", frame=F_)
             for lst, val in ((XRAY_VALUES, x), (PULSE_VALUES, pulse), (TEAR_VALUES, tear)):
@@ -338,4 +348,4 @@ def curves(o):
     return [fc for l in a.layers for st in l.strips for bag in st.channelbags for fc in bag.fcurves]
 
 LAB = ("xray", "injury", "scan", "organ", "trouble", "recovery", "figures")
-KINDS = ("feet", "sprint", "slow", "xray", "injury", "pullup", "hold", "clash", "down", "among") + M.OFFICE + M.STILL
+KINDS = acts.KINDS + ("feet", "sprint", "slow", "xray", "injury", "pullup", "hold", "clash", "down", "among") + M.OFFICE + M.STILL

@@ -328,6 +328,12 @@ export function planShots(lines, total, words = [], topic = "injury", script = {
     const p = shots.at(-1); if (p && p.kind === kind && s.frames < .75 * FPS && i !== impact && p.line !== impact && l.delivery === "normal" && !l.headline && !s.run && !l.label) { p.frames += s.frames; p.k1 = s.k1; return; }
     shots.push(s);
   });
+  // One movement over several shots, also when another shot comes in between:
+  // the pile keeps growing, the leg keeps swinging, the ball keeps flying.
+  for (const kind of ["cash", "windup", "flight"]) {
+    const own_ = shots.filter((s) => s.kind === kind), all = own_.reduce((n, s) => n + s.frames, 0); let sofar = 0;
+    for (const s of shots) if (s.kind === kind) { s.k0 = sofar / all; sofar += s.frames; s.k1 = sofar / all; } else if (kind === "cash" && s.kind === "rain") s.k0 = s.k1 = all ? sofar / all : 0;
+  }
   const dur = (s) => s.frames / FPS, at = (s) => s.frame0 / FPS, inside = (s) => s.set === "lab" && !BLOCKS[s.kind].bare, may = (k) => (M.transitions || []).includes(k); let entries = 0;
   shots.forEach((s, i) => {
     const l = lines[s.line], p = shots[i - 1];
