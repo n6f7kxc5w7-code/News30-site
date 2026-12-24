@@ -259,7 +259,7 @@ const styleOf = (c) => { const a = ABOUT[c.topic](c); return `You write 30-secon
 THE THREE LAWS
 1. Story first. Every line moves the story forward: something happens, or something is about to. Cut any line that only explains, defines or gives background. You get ONE short explaining idea in the whole script, one comparison or one look inside, and it has to happen as action ("His leg whips forward like a catapult…"). No second one.
 2. Show, don't say. Names of body parts, numbers, sizes and healing times are written on the screen (labels, bars, figures), and the voice NEVER says them. Say "his leg", "his knee", "his head". No "It's called the...", no "Its job is...", no "weeks", "months" or percentages. The only numbers in the voice are the made-up clock, score and steps before time stops.
-3. Short. ${WORDS.min}-${WORDS.max} words in total, last line included (aim for 80 to 95); 14 to 20 lines; 2 to 10 words per line. Fragments are good: "Score tied." "Full speed." "Freeze."
+3. Short. ${WORDS.min}-${WORDS.max} words in total, last line included (aim for 85 to 95: an editor may still cut a line); 14 to 20 lines; 2 to 10 words per line. Fragments are good: "Score tied." "Full speed." "Freeze."
 STRUCTURE
 1. A moment with stakes, 2 to 4 lines. Line 1 makes someone stop scrolling in two seconds; within three lines, tease what is coming, in your own words (the examples say "his leg is about to betray him"; do not use "betray").
    HOOK CRAFT: first write 6 different openings for yourself and keep the strongest. A strong one names a concrete threat, a contradiction or something the viewer can feel in their own body, and leaves a question open. A clock or a tied score alone is background: the same line or the next must turn it into danger. Never "today we're talking about", no greeting, no filler such as "fans hold their breath".
@@ -331,6 +331,7 @@ THE SWIPE TEST. Go through each script line by line as a 15-year-old with a thum
 - it says a number, size, healing time or medical name that belongs on the screen;
 - it repeats what was already said or seen, or is filler anyone could write.
 A script may have ONE short explaining idea (one comparison or one look inside the body, at most two lines that belong together). Do not flag that one; flag every other line that explains. Do not flag a line for being short, for being a fragment, or for setting up the twist. Do not flag the one-word impact, the line that ties back to the headline or the last line. Do not invent flags: a tight script has none.
+The opening has to warn that something is about to go wrong. If the line that does so is weak, never answer with a cut: give a sharper "fix".
 For each flag give "why" (a few words) and "fix": a rewrite of at most 10 words that moves the story and claims nothing new, or "" if the script is better without the line.
 Say in "notes" what would make the script better, and every claim you could not find.
 Reply as JSON: {"scores": [{"n": 1, "hook": 7, "tension": 7, "clarity": 8, "pacing": 7, "accuracy": 9, "flagged": [{"line": 6, "why": "explains", "fix": ""}], "notes": "short"}]}`,
@@ -418,11 +419,11 @@ export async function makeScript(c) {
   // The last word on the final text. → true, or the script goes round again.
   let mends = 0; const swipe = async () => {
     const [r] = await judge([script], sources); r.round = "final"; r.first = script.lines[0].text; scores.push(r); logScore("of the final text", r); // Every claim has just passed the fact-check, so here only the opening counts.
-    const weak = r.hook < NEED.hook - (r.first === best.script.lines[0].text ? 1 : 0);
+    const opening = (q) => q.lines.slice(0, 4).map((l) => l.text).join("|"), weak = r.hook < NEED.hook && !(mends && r.hook === NEED.hook - 1 && opening(script) === opening(best.script));   // an opening that already scored 8 may get a 7 on the second look
     if (!weak && (!r.flagged.length || (mends > 1 && r.flagged.length <= NEED.flagged))) return true;
     if (++mends > 3) throw Object.assign(new Error("the final text did not pass the swipe test"), { unfit: true, scores });
-    const m = !weak && mend(c, script, r.flagged); if (m && r.flagged.every((f) => !f.fix)) { script = m; log("swipe test: cut"); return r.flagged.length <= NEED.flagged || swipe(); }   // only cuts: nothing new to check
-    if (m) { script = m; feedback = []; } else feedback = [...swipeNotes(r.flagged), ...(weak ? ["An editor scored the opening " + r.hook + " (needed " + NEED.hook + "): " + r.notes] : []), "Keep every other line."];
+    const m = !weak && mend(c, script, r.flagged); if (m && r.flagged.every((f) => !f.fix && f.i > 3)) { script = m; log("swipe test: cut"); return r.flagged.length <= NEED.flagged || swipe(); }   // only cuts after the opening: nothing new to check
+    if (m) { script = m; feedback = []; } else feedback = [...swipeNotes(r.flagged), ...(weak ? ["An editor scored the opening " + r.hook + " (needed " + NEED.hook + "). Write new first lines: a concrete danger nobody has seen coming yet, in lines 1 to 3. " + r.notes] : []), "Keep every other line."];
     return false;
   };
   for (let round = 1; round <= 7; round++) {
