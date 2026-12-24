@@ -157,7 +157,7 @@ export function targetOf(story) {
 }
 
 // Medical facts may only come from these (or their subdomains) …
-const MEDICAL = ["nih.gov", "aaos.org", "clevelandclinic.org", "mayoclinic.org", "nhs.uk", "hopkinsmedicine.org", "medlineplus.gov", "bmj.com", "hss.edu", "sma.org.au", "aspetar.com", "massgeneral.org", "who.int", "cdc.gov", "fda.gov", "heart.org", "lung.org", "cancer.org", "kidney.org", "niddk.nih.gov", "health.harvard.edu", "nejm.org", "thelancet.com", "jamanetwork.com", "msdmanuals.com", "merckmanuals.com", "physio-pedia.com"];
+const MEDICAL = ["nih.gov", "aaos.org", "orthoinfo.org", "clevelandclinic.org", "mayoclinic.org", "nhs.uk", "hopkinsmedicine.org", "medlineplus.gov", "bmj.com", "hss.edu", "sma.org.au", "aspetar.com", "massgeneral.org", "who.int", "cdc.gov", "fda.gov", "heart.org", "lung.org", "cancer.org", "kidney.org", "niddk.nih.gov", "health.harvard.edu", "nejm.org", "thelancet.com", "jamanetwork.com", "msdmanuals.com", "merckmanuals.com", "physio-pedia.com"];
 // … and facts about the news itself from these or the story's own outlet.
 const NEWS = ["espn.com", "apnews.com", "reuters.com", "bbc.com", "bbc.co.uk", "cnn.com", "nytimes.com", "theguardian.com", "cbssports.com", "nbcsports.com", "skysports.com", "nfl.com", "nba.com", "mlb.com", "nhl.com", "premierleague.com", "uefa.com", "fifa.com"];
 const MONEY = ["sec.gov", "cnbc.com", "bloomberg.com", "ft.com", "wsj.com", "marketwatch.com", "nasdaq.com", "nyse.com", "investopedia.com", "federalreserve.gov", "businesswire.com", "prnewswire.com", "globenewswire.com"];

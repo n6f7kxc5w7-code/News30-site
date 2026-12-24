@@ -103,10 +103,24 @@ const ENT = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", ndash
 export const htmlToText = (h) => h.replace(/<(script|style|noscript|svg|nav|footer|header|form)\b[\s\S]*?<\/\1>/gi, " ").replace(/<\/(p|li|h\d|div|tr)>/gi, "\n").replace(/<[^>]+>/g, " ")
   .replace(/&(#x?[0-9a-f]+|\w+);/gi, (m, e) => (e[0] === "#" ? String.fromCodePoint(Math.min(0x10ffff, parseInt(e.slice(e[1] === "x" ? 2 : 1), e[1] === "x" ? 16 : 10) || 32)) : ENT[e] || " ")).replace(/[ \t]+/g, " ").replace(/\s*\n\s*/g, "\n").trim();
 
+// Medical journal articles: PubMed Central's own public API for programs
+// (its web pages are for people). At most 3 requests a second.
+let nextPmc = 0;
+async function fetchArticle(id) {
+  const url = "https://pmc.ncbi.nlm.nih.gov/articles/PMC" + id + "/", at = Math.max(Date.now(), nextPmc); nextPmc = at + 400; await new Promise((q) => setTimeout(q, at - Date.now()));
+  try {
+    const r = await fetch("https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=pmc&id=" + id, { signal: AbortSignal.timeout(25000) }); if (!r.ok) return { url, text: "", status: r.status };
+    const xml = (await r.text()).slice(0, 4e6), get = (t) => (xml.match(new RegExp("<" + t + "\\b[^>]*>([\\s\\S]*?)</" + t + ">")) || [])[1] || "";
+    const main = (get("abstract") + "\n" + get("body")).replace(/<(table-wrap|fig|xref|disp-formula|ref-list)\b[\s\S]*?<\/\1>/g, " "); return { url, title: htmlToText(get("article-title")).slice(0, 140), text: htmlToText(main), status: r.status };
+  } catch (e) { return { url, text: "", status: e.name }; }
+}
+
 async function fetchPage(url) {
+  const pmc = url.match(/ncbi\.nlm\.nih\.gov\/(?:pmc\/)?articles\/PMC(\d+)/i); if (pmc) return fetchArticle(pmc[1]);
   try {
     const r = await fetch(url, { signal: AbortSignal.timeout(15000), redirect: "follow", headers: { "User-Agent": "Mozilla/5.0 (compatible; NewsFactCheck/1.0)", Accept: "text/html" } });
-    if (!r.ok || !/html/.test(r.headers.get("content-type") || "")) return { url: r.url || url, text: "", status: r.status };
+    if ((!r.ok || !/html/.test(r.headers.get("content-type") || "")) && !/ncbi\.nlm\.nih\.gov\/(?:pmc\/)?articles\/PMC\d/i.test(r.url || "")) return { url: r.url || url, text: "", status: r.status };
+    const moved = (r.url || "").match(/ncbi\.nlm\.nih\.gov\/(?:pmc\/)?articles\/PMC(\d+)/i); if (moved) return fetchArticle(moved[1]);
     const html = (await r.text()).slice(0, 3e6); const title = (html.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1];
     return { url: r.url || url, title: title ? htmlToText(title).slice(0, 140) : "", text: htmlToText(html), status: r.status };
   } catch (e) { return { url, text: "", status: e.name }; }
@@ -116,7 +130,7 @@ async function fetchPage(url) {
  *  about the injury. Share prices: all of it, because the reason for a move is
  *  often in a paragraph that never mentions the shares. */
 function relevant(text, target, max = 9000) {
-  const re = !target ? /./ : new RegExp(TARGETS[target].find.source + "|heal|recover|weeks|months|return to|recur|re-?injur|pain|pop|surgery|sprint", "i");
+  const re = !target ? /./ : new RegExp(TARGETS[target].find.source + "|heal|recover|weeks|months|return to|recur|re-?injur|pain|pop|surgery|sprint|swing|stride|stretch|lengthen|eccentric|decelerat|mechanism", "i");
   let out = ""; for (const p of text.split("\n")) if (p.length > 40 && re.test(p)) { if (out.length + p.length > max) break; out += p + "\n"; } return out;
 }
 
@@ -160,13 +174,13 @@ export async function research(c) {
 HEADLINE: ${story.headline}
 SUMMARY: ${story.description || ""}
 Find, from medical sources (NIH/PubMed, AAOS OrthoInfo, Cleveland Clinic, Mayo Clinic, NHS, Johns Hopkins) and major news outlets only:
-1. what this part of the body does, and at which moment it is most at risk, step by step
+1. how it works while running, step by step: what it does in each part of the stride, what pulls against what, at which exact moment it is most at risk and why (search for a sports medicine review on the injury mechanism)
 2. what the injury feels like
 3. typical recovery times for mild, partial and complete injuries
-4. one surprising, well-documented fact (for example how often it comes back)
+4. two or three surprising, well-documented facts (how often it comes back, how fast it happens, how big the forces are, who gets it most)
 5. what is actually reported about this person's injury, and whether contact caused it
 Answer as a short list of facts.`;
-  const sources = []; const seen = new Set(), tried = new Set(); let notes = "";
+  const sources = []; let papers = 0; const seen = new Set(), tried = new Set(); let notes = "";
   // Our own stored summary of the outlet's report always counts as a source.
   sources.push({ id: "S1", url: story.article_url, title: story.source + ": " + story.headline, text: [story.headline, story.description, "This news story was reported by " + story.source + "."].filter(Boolean).join("\n") });
   const medical = () => sources.filter((s) => isMedical(s.url)).length;
@@ -182,6 +196,8 @@ Answer as a short list of facts.`;
     for (const p of pages) {
       const key = p.url.split(/[?#]/)[0]; const ok = isReliable(p.url, story); const body = ok ? relevant(p.text, target) : "";
       if (!ok || body.length < 200 || seen.has(key)) { if (!seen.has(key)) log("source skipped:", key.slice(0, 110), ok ? "(no usable text, " + p.status + ")" : "(not on the reliable list)"); seen.add(key); continue; }
+      // Four papers are plenty; every page is read again in each check.
+      if (/\/articles\/PMC/.test(key) && ++papers > 4) { seen.add(key); continue; }
       seen.add(key); sources.push({ id: "S" + (sources.length + 1), url: key, title: p.title, text: body });
     }
     log("research by", model + ":", chunks.length, "search results,", sources.length, "usable sources"); for (const s of sources) log("  ", s.id, s.url);
@@ -237,6 +253,7 @@ const FIGURES = `\nfigures: 2 or 3 numbers, all from the sources and all said in
 const styleOf = (c) => { const a = ABOUT[c.topic](c); return `You write 45-second scripts for "Story behind the headline", 3D animations people can't stop watching. ${a.what}. Think of a thriller scene, not an explainer.
 STRUCTURE
 1. Line 1 drops us into a moment with stakes: time running out, pressure, one step from trouble. Within the first three lines, tease what is about to happen ("And his own leg is about to betray him."). It must make someone stop scrolling in two seconds. Never "today we're talking about", no greeting.
+   HOOK CRAFT: first write 6 different openings for yourself and keep the strongest. A strong one names a concrete threat, a contradiction or something the viewer can feel in their own body, in 4 to 10 words, and leaves a question open ("He has four steps left. He doesn't know it."). A clock or a tied score alone is background, not a hook: if you use one, the same line or the next must turn it into danger. No filler such as "fans hold their breath".
 2. A few fast lines of action.
 3. One line with delivery "slow" stops time to go inside ("Let's slow this right down.", in your own words). Then show how it works, one movement per line, with one everyday comparison that starts with "like".
 4. The climb: the THREE lines right before the impact have delivery "build". Each is a step closer. The last one breaks off, often with "…".
@@ -296,7 +313,7 @@ async function judge(list, sources) {
 - tension: does it keep climbing to the impact word, and does the twist land?
 - clarity: would a 15-year-old follow every line, hearing it once?
 - pacing: short lines, varied rhythm, something new to see in every line, no filler?
-- accuracy: is every number, medical claim, cause and "most" or "usually" in the SOURCES, without exaggeration? 10 = all of it, 9 = all of it with one harmless simplification, 8 or lower = at least one claim that is not there or is stronger than the source. The made-up scene (a nameless player, time left, a tied score) is allowed and does not count against accuracy.
+- accuracy: is every number, medical claim, cause and "most" or "usually" in the SOURCES, without exaggeration? 10 = all of it, 9 = all of it with one harmless simplification, 8 or lower = at least one claim that is not there or is stronger than the source. The made-up scene (a nameless player, time left, a tied score) is allowed and does not count against accuracy. Neither does a comparison ("like a ..."), as long as the thing it explains is in the SOURCES; name it if it is not.
 Say in "notes" what would make it better: the weakest line, and every claim you could not find.
 Reply as JSON: {"scores": [{"n": 1, "hook": 7, "tension": 7, "clarity": 8, "pacing": 7, "accuracy": 9, "notes": "short"}]}`,
     contents: [{ role: "user", text: `SOURCES\n${pack(sources)}\n\n${list.map((s, i) => `SCRIPT ${i + 1}\n${s.lines.map((l) => l.text).join("\n")}${s.recovery.length ? "\nOn screen: " + s.recovery.map((r) => r.name + ": " + r.time).join("; ") : ""}${s.figures.length ? "\nOn screen: " + s.figures.map((r) => r.name + ": " + r.value).join("; ") : ""}`).join("\n\n")}` }] });
@@ -311,7 +328,7 @@ async function bestOf(c, sources, notes) {
     const scores = await judge(list, sources); scores.forEach((r, i) => { r.round = round; r.first = list[i].lines[0].text; all.push(r); log(`scores round ${round}, script ${r.n}: ${MARKS.map((m) => m + " " + r[m]).join(", ")} | "${r.first}" | ${r.notes}`); });
     const ok = scores.map((r, i) => ({ r, s: list[i] })).filter((x) => passes(x.r)).sort((a, b) => b.r.total - a.r.total || b.r.hook - a.r.hook);
     if (ok.length) { ok[0].r.chosen = true; log("chosen: round", round + ", script", ok[0].r.n + ", total", ok[0].r.total + "/50"); return { script: ok[0].s, scores: all }; }
-    log("no script reached accuracy " + NEED.accuracy + " and hook " + NEED.hook); feedback = ["An editor turned down the first versions. Write a better one; the notes were:", ...scores.map((r) => r.notes).filter(Boolean)];
+    log("no script reached accuracy " + NEED.accuracy + " and hook " + NEED.hook); const top = [...scores].sort((a, b) => b.total - a.total)[0]; feedback = ["An editor turned down the first versions. Needed: hook " + NEED.hook + "+ and accuracy " + NEED.accuracy + "+. Write a clearly better one, with a new opening. Take out or correct everything the editor could not find in the sources. The notes were:", ...scores.map((r) => "hook " + r.hook + ", accuracy " + r.accuracy + ", opening \"" + r.first + "\": " + r.notes), "The strongest version so far, to build on:\n" + list[top.n - 1].lines.map((l) => l.text).join("\n")];
   }
   throw Object.assign(new Error("no script scored accuracy " + NEED.accuracy + "+ and hook " + NEED.hook + "+ in two rounds"), { unfit: true, scores: all });
 }
