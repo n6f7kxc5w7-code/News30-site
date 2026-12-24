@@ -21,10 +21,10 @@ const description = clean([
     scale: "Illustration: the 3D model is generic and drawn at the reported size. It is not an exact model of the real thing, and the person is not a real person.",
     crowd: "Illustration: " + (tl.subject && tl.subject.key ? tl.subject.key + ". " : "") + "The people and things shown are generic and do not show any real person or place.",
     body: "Illustration: the 3D figure and the organs are simplified and do not show any real person. General information, not medical advice.",
-    contact: "Illustration: the 3D players are generic figures that show how this kind of injury can happen. They do not show any real person, or how anyone in the news was hurt. The kits and stadium are made up. General information, not medical advice.",
-    injury: "Illustration: the 3D runner is a generic figure that shows how this kind of injury usually happens. It does not show any real person or how anyone in the news was hurt. The kit and stadium are made up. General information, not medical advice." }[tl.topic], "",
+    contact: "Illustration: the 3D players are generic figures that show how this kind of injury can happen. They do not show any real person, or how anyone in the news was hurt. The kits, stadium, score and clock are made up. General information, not medical advice.",
+    injury: "Illustration: the 3D runner is a generic figure that shows how this kind of injury can happen. It does not show any real person or how anyone in the news was hurt. The kit, stadium, score and clock are made up. General information, not medical advice." }[tl.topic], "",
   "Sources:", ...tl.sources.filter((s) => s.url && s.url !== story.article_url).map((s) => "- " + (s.title ? s.title + " " : "") + s.url), "",
-  "Animation: News30, made with Blender. Base figure: MakeHuman (CC0). Sound effects: Wyzowl, Kenney and OpenGameArt (CC0). Music: News30.", "", "#News #News30 #Shorts",
+  "Animation: News30, made with Blender. Base figure: MakeHuman (CC0). Reflections: Poly Haven (CC0). Sound effects: Wyzowl, Kenney and OpenGameArt (CC0). Music: News30.", "", "#News #News30 #Shorts",
 ].join("\n")).slice(0, 4900);
 const title = clean((DRAFT ? "[Draft] " : "") + tl.title).slice(0, 91) + " #Shorts";
 let publishAt = null;

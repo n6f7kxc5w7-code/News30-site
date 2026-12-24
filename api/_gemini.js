@@ -67,7 +67,7 @@ export function geminiConfigured() {
 /**
  * @param {object} o
  * @param {string}  [o.system]     system instruction
- * @param {Array}   o.contents     [{ role: "user"|"model", text }]
+ * @param {Array}   o.contents     [{ role: "user"|"model", text, images? }] images: base64 JPEGs
  * @param {boolean} [o.json]       ask for a JSON response
  * @param {boolean} [o.search]     ground answers with Google Search
  * @param {boolean} [o.requireSearch] with search: fail rather than answer
@@ -92,7 +92,7 @@ export async function geminiGenerate({ system, contents, json = false, search = 
   const body = {
     contents: contents.map((m) => ({
       role: m.role === "model" || m.role === "assistant" ? "model" : "user",
-      parts: [{ text: m.text }],
+      parts: [{ text: m.text }, ...(m.images || []).map((d) => ({ inlineData: { mimeType: "image/jpeg", data: d } }))],
     })),
     generationConfig: { maxOutputTokens: maxTokens },
     safetySettings: SAFETY,

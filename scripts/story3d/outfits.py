@@ -94,7 +94,7 @@ class Tailor:
         for a in ("hem", "band"): o.data.attributes.new(a, "FLOAT", "POINT").data.foreach_set("value", [1.0] * m)
         o.data.attributes.new("rest", "FLOAT_VECTOR", "POINT").data.foreach_set("vector", np.array(v).ravel()); s.objs.append(o); s.weights.append(weights(v)); return o
     def belt(s, o, lo, hi, lift=.013):
-        k = s.names.index("spine05"); s.band_mesh("belt", [[(x, y, z) for x, y in s.outline(o, lo - .012, l)] for l, z in ((-.004, lo), (lift, lo), (lift, hi), (-.012, hi))], cloth_plain("belt", srgb("#1D2326")), lambda v: [[[k, 1.0]]] * len(v))
+        k = s.names.index("spine05"); s.band_mesh("belt", [[(x, y, z) for x, y in s.outline(o, lo - .012, l)] for l, z in ((-.004, lo), (lift, lo), (lift, hi), (-.012, hi))], cloth_plain("belt", srgb("#1D2326")), lambda v: [s.D["weights"]["body"][int(np.argmin(((s.P - np.array(q)) ** 2).sum(1)))] for q in v])     # moves with the body under it
     def skirt(s, jacket, under, top, bottom, lift, mat):
         """The lower part of a jacket: hangs from the hips, not the legs."""
         a, b = s.outline(jacket, top + .01, .001), s.outline(under, .0, lift); zs = np.linspace(top + .012, bottom, 14); rings = []

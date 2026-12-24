@@ -21,9 +21,11 @@ const track = JSON.parse(await fs.readFile(path.join(framesDir, "track.json"), "
 const name = (i) => path.join(framesDir, "f" + String(i).padStart(5, "0") + ".jpg");
 if (!only) {
   const missing = [];
-  for (const s of tl.shots) if (SHOTS[s.kind].d3) for (let i = s.frame0; i < s.frame0 + s.frames; i++) await fs.access(name(i)).catch(() => missing.push(i));
+  for (const s of tl.shots) if (SHOTS[s.kind].d3) for (let i = s.frame0; i < s.frame0 + s.frames - (s.freeze || 0); i++) await fs.access(name(i)).catch(() => missing.push(i));
   if (missing.length) throw new Error(missing.length + " 3D frames are missing, first: " + missing[0]);
 }
+// A frozen moment repeats its last drawn frame; the end card blurs the last one.
+const drawn = tl.shots.filter((s) => SHOTS[s.kind].d3), sourceOf = (f) => { const s = tl.shots.find((s) => f >= s.frame0 && f < s.frame0 + s.frames) || tl.shots.at(-1), q = SHOTS[s.kind].d3 ? s : drawn.at(-1); return Math.min(SHOTS[s.kind].d3 ? f : 1e9, q.frame0 + q.frames - (q.freeze || 0) - 1); };
 const work = path.join(path.dirname(outFile), "story3d-work"); await fs.rm(work, { recursive: true, force: true }); await fs.mkdir(work, { recursive: true });
 
 const pw = await import("playwright").catch(() => import(process.env.PLAYWRIGHT_MODULE));
@@ -35,15 +37,15 @@ try {
   const data = JSON.stringify({ tl, track }).replace(/</g, "\\u003c");
   const html = (await fs.readFile(fileURLToPath(new URL("./overlay.html", import.meta.url)), "utf8")).replace("</head>", () => "<script>window.DATA=" + data + "</script></head>");
   await page.setContent(html, { waitUntil: "networkidle", timeout: 60000 });
-  const fonts = await page.evaluate(async () => { const f = ["700 40px Newsreader", "700 40px 'IBM Plex Sans'", "600 40px 'IBM Plex Mono'"]; await Promise.all(f.map((x) => document.fonts.load(x))); return f.every((x) => document.fonts.check(x)); });
+  const fonts = await page.evaluate(async () => { const f = ["700 40px Newsreader", "700 40px 'IBM Plex Sans'", "600 40px 'IBM Plex Mono'", "700 40px Inter"]; await Promise.all(f.map((x) => document.fonts.load(x))); return f.every((x) => document.fonts.check(x)); });
   if (!fonts && !process.env.STORY3D_ALLOW_FALLBACK_FONTS) throw new Error("the site fonts did not load");
   if (!(await page.evaluate(() => window.ready === true))) throw new Error("overlay failed: " + errors.join("; "));
   const cdp = await page.context().newCDPSession(page);
+  let shown = -1;
   for (const f of only || Array.from({ length: total }, (_, i) => i)) {
-    const shot = tl.shots.find((s) => f >= s.frame0 && f < s.frame0 + s.frames);
-    if (shot && SHOTS[shot.kind].d3) { const b = await fs.readFile(name(f)); await page.evaluate((s) => window.setFrame(s), "data:image/jpeg;base64," + b.toString("base64")); }
+    const src = sourceOf(f); if (src !== shown) { shown = src; const b = await fs.readFile(name(src)); await page.evaluate((s) => window.setFrame(s), "data:image/jpeg;base64," + b.toString("base64")); }
     await page.evaluate((f) => window.render(f), f);
-    const img = await cdp.send("Page.captureScreenshot", { format: "jpeg", quality: 93 });
+    const img = await cdp.send("Page.captureScreenshot", { format: "jpeg", quality: 96 });
     await fs.writeFile(path.join(work, String(f).padStart(5, "0") + ".jpg"), Buffer.from(img.data, "base64"));
   }
   if (errors.length) throw new Error("overlay errors: " + errors.join("; "));
@@ -54,8 +56,12 @@ if (only) process.exit(0);
 const audio = path.join(work, "a.m4a"); const r = await mix({ tl, voice: path.join(prep, tl.narration), speech: tl.lines.map((l) => [l.at, l.at + l.dur]), out: audio, work });
 console.log("[story3d] sound:", r.lufs, "LUFS,", r.peak, "dBTP, music", r.musicUnderVoice, "dB under the voice,", r.cues.length, "effects; music:", JSON.stringify(r.recipe));
 console.log("[story3d] cues:", r.cues.map((c) => c.t.toFixed(2) + " " + c.name).join(", "));
-await exec(ffmpeg, ["-hide_banner", "-loglevel", "error", "-y", "-framerate", String(tl.fps), "-i", path.join(work, "%05d.jpg"), "-i", audio, "-map", "0:v", "-map", "1:a", "-c:v", "libx264", "-preset", "medium", "-crf", "19", "-pix_fmt", "yuv420p", "-r", String(tl.fps), "-c:a", "copy", "-t", String(tl.seconds), "-movflags", "+faststart", outFile], { maxBuffer: 1 << 24 });
+await exec(ffmpeg, ["-hide_banner", "-loglevel", "error", "-y", "-framerate", String(tl.fps), "-i", path.join(work, "%05d.jpg"), "-i", audio, "-map", "0:v", "-map", "1:a", "-vf", "unsharp=5:5:0.45:5:5:0", "-c:v", "libx264", "-preset", "slow", "-crf", "16", "-pix_fmt", "yuv420p", "-r", String(tl.fps), "-c:a", "copy", "-t", String(tl.seconds), "-movflags", "+faststart", outFile], { maxBuffer: 1 << 24 });
 const info = await probe(outFile); const { size } = await fs.stat(outFile);
 if (!info.hasAudio || Math.abs(info.seconds - tl.seconds) > 0.5) throw new Error("bad output: " + JSON.stringify(info));
+// Six stills for the quality check (qc.mjs), and to look at afterwards.
+const L = tl.lines, S = tl.shots, cut = (s, k) => s && Math.min(s.frame0 + s.frames - 1, Math.round(s.frame0 + s.frames * k)), slow = L.findIndex((l) => l.delivery === "slow"), twist = L.findIndex((l, i) => i > tl.impact && l.delivery === "punch"), hitShot = S.find((s) => s.impact);
+const stills = { "1-hook": cut(S[0], .7), "2-slow": cut(S.find((s) => s.line === slow), .5), "3-impact": hitShot && Math.min(hitShot.frame0 + hitShot.frames - 1, Math.round(hitShot.frame0 + (hitShot.shakeat + .28) * tl.fps)), "4-inside": cut(S.find((s) => ["xray", "organ", "figures", "around", "many"].includes(s.kind) && s.line > slow && !s.wipe), .6), "5-twist": cut(S.find((s) => s.line === twist), .6), "6-end": cut(S.at(-1), .8) };
+const dir = path.join(path.dirname(outFile), "stills"); await fs.mkdir(dir, { recursive: true }); for (const [n, f] of Object.entries(stills)) if (f != null) await fs.copyFile(path.join(work, String(f).padStart(5, "0") + ".jpg"), path.join(dir, n + ".jpg"));
 await fs.rm(work, { recursive: true, force: true });
 console.log("[story3d] video:", info.seconds.toFixed(1) + "s,", (size / 1048576).toFixed(1), "MB");

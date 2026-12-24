@@ -5,7 +5,8 @@
 //           to the injury, stops, and opens up again for the ending.
 //   sfx     CC0 recordings from assets/sfx/ (see CREDITS.md there), cued
 //           from the shot plan: feet on the ground, the tear on its word.
-//   mix     music sits UNDER dB below the voice while it speaks; the
+//   mix     music sits UNDER dB (15 on slow lines, 12 while it builds up)
+//            below the voice while it speaks; the
 //           whole mix is brought to LUFS / PEAK and measured again.
 import fs from "fs/promises";
 import path from "path";
@@ -13,12 +14,14 @@ import { execFile } from "child_process";
 import { promisify } from "util";
 import { createRequire } from "module";
 import { fileURLToPath } from "url";
+import { punchAt } from "./library.mjs";
 
 const exec = promisify(execFile);
 const ffmpeg = createRequire(import.meta.url)("ffmpeg-static");
 const DIR = fileURLToPath(new URL("../../assets/sfx/", import.meta.url));
 const RATE = 44100;
 export const LUFS = -14, PEAK = -1, UNDER = 13.5, GAP_LIFT = 5;
+const LEVEL = { slow: -1.5, whisper: -1.5, build: 1.5 };      // music, dB against UNDER
 
 /* ── the pack: peak = level in dBFS, sync = seconds into the file that
       must land on the cue ── */
@@ -39,7 +42,7 @@ const RUN = 1.75, WALK = 0.92, AT = { hamstring: .875, quadriceps: .40, groin: .
 
 /** Moments the feet land, in seconds from the start of a shot. */
 export function footfalls(kind, seconds, target) {
-  const phase = kind === "sprint" ? (t) => .30 + RUN * t : ["walk", "among"].includes(kind) ? (t) => WALK * t : null; const out = [];
+  if (kind === "feet") return [+(seconds * .22).toFixed(3)]; const phase = kind === "sprint" ? (t) => .30 + RUN * t : ["walk", "among"].includes(kind) ? (t) => WALK * t : null; const out = [];
   let p = kind === "pullup" ? AT[target] ?? .875 : 0; const dt = 1 / 240, sm = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
   for (let t = 0; t < seconds; t += dt) {
     let a, b; if (phase) { a = phase(t); b = phase(t + dt); } else if (kind === "pullup") { a = p; b = p += RUN * .8 * (1 - sm((t - .35) / 1.75)) * dt; } else break;
@@ -51,14 +54,15 @@ export function footfalls(kind, seconds, target) {
 /** Shot plan → [{ t, name, gain (dB), len }] */
 export function cues(tl) {
   const F = tl.fps, S = tl.shots, out = [], add = (t, name, gain = 0, len) => t > -1.9 && t < tl.seconds && out.push({ t: +t.toFixed(3), name, gain, len });
-  const at = (s) => s.frame0 / F, dur = (s) => s.frames / F; const hitShot = S.find((s) => s.kind === "injury"); const hit = hitShot ? at(hitShot) + (hitShot.hit ?? .18) * dur(hitShot) : null;
+  const at = (s) => s.frame0 / F, dur = (s) => s.frames / F; const hitShot = S.find((s) => s.kind === "injury"); const I = tl.impact >= 0 && tl.lines[tl.impact] ? tl.impact : -1, hit = I >= 0 ? tl.lines[I].at + .01 : hitShot ? at(hitShot) + (hitShot.hit ?? .18) * dur(hitShot) : null, hush = I > 0 ? tl.lines[I - 1].at + tl.lines[I - 1].dur + .03 : hit;
   const place = tl.place || tl.look, ground = GROUND[place] || "concrete", end = S.at(-1);
-  if (GROUND[place] && !["office", "clinic", "open"].includes(place) && tl.topic !== "body") { const stop = hit ?? at(end); add(0, "crowd", 0, stop); add(stop, "crowd", -9, at(end) - stop); }
+  if (GROUND[place] && !["office", "clinic", "open"].includes(place) && tl.topic !== "body") { const stop = hit ?? at(end); // The stadium is far away while we are inside the body, and holds its breath.
+    const quiet = S.find((s) => s.set === "lab"), q = Math.min(stop, quiet ? at(quiet) : stop); add(0, "crowd", 2, q + .3); if (hush - q > 1) add(q, "crowd", -8, hush - q); add(stop + .5, "crowd", -9, at(end) - stop - .5); for (const s of S) if (s.kind === "fans") add(at(s), "crowd", 5, dur(s) + .3); }
   let step = 0;
   S.forEach((s, i) => {
     const p = S[i - 1], t = at(s), fresh = !p || p.kind !== s.kind;
-    for (const f of footfalls(s.kind, dur(s), tl.target)) add(t + f, ground, s.kind === "pullup" ? -2 : (step++ % 2) * -1.5);
-    if (s.kind === "slow" && fresh) add(t + .1, "slowdown"); else if (p && fresh && !["injury", "end", "recovery", "figures", "rise", "many"].includes(s.kind)) add(t, "whoosh");
+    for (const f of footfalls(s.kind, dur(s), tl.target)) add(t + f, ground, s.kind === "feet" ? 5 : s.kind === "pullup" ? -2 : (step++ % 2) * -1.5);
+    if (s.kind === "slow" && fresh) add(t + .1, "slowdown"); if (s.emerge) { add(t - .28, "slowdown", 2); add(t, "boom", -5); } else if (s.wipe) add(t + .15, "riser", -6); else if (s.whip) add(t + .05, "whoosh", 3); else if (p && fresh && s.kind !== "slow" && !["injury", "end", "recovery", "figures", "rise", "many"].includes(s.kind)) add(t, "whoosh");
     // The hit lands at motion.HIT; big things and big numbers build up.
     if (s.kind === "clash") { const h = t + .46 * dur(s); add(t + .1, "slowdown", -3); add(h, "riser", -4); add(h, "impact", -1); add(h + .02, "thud", 2); }
     if (s.kind === "rise" && fresh) { add(t + .15, "slowdown"); add(t + Math.min(dur(s), 3) * .7, "boom", 1); }
@@ -68,17 +72,21 @@ export function cues(tl) {
     if (s.kind === "shock" && tl.topic !== "stock" && fresh) add(t + .1, "boom", -2);
     if (["scan", "organ", "trouble", "flow"].includes(s.kind)) for (let b = t + .3; b < t + dur(s) - .3; b += s.kind === "trouble" ? .8 : 1.15) add(b, "heartbeat", s.kind === "trouble" ? -2 : -5);
     if (s.kind === "down" && fresh) for (let b = t + .3; b < t + Math.min(dur(s), 2.6); b += 1.3) add(b, "heartbeat", -7);
-    if (["slow", "xray"].includes(s.kind) && (hit === null || t < hit)) for (let b = t + .25; b < Math.min(t + dur(s), hit ? hit - .5 : 1e9); b += 1.15) add(b, "heartbeat", -3);
+    if (s.kind === "feet") add(t + .22 * dur(s), "thud", 1);
+    if (["slow", "xray"].includes(s.kind) && (hit === null || t < hit)) for (let b = t + .25; b < Math.min(t + dur(s), hit ? hush - .1 : 1e9); b += 1.15) add(b, "heartbeat", -3);
     if (s.kind === "hold" && fresh) for (let b = t + .3; b < t + Math.min(dur(s), 2.6); b += 1.3) add(b, "heartbeat", -7);
     if (s.kind === "shock" && fresh && tl.topic === "stock") { add(t + .1, "impact", -4); add(t + .1, "riser", -3); }
     if (s.kind === "cheer" && fresh) add(t + .1, "ding");
     if (s.run && s.run[0] === 0) (tl.card.rows || []).forEach((_, n, a) => { const c = S.filter((q) => q.run), k = c.filter((q) => Math.floor((q.run[0] * a.length) / q.run[1]) <= n).pop() || c[0], first = Math.floor((k.run[0] * a.length) / k.run[1]); add(at(k) + .15 + (n - first) * .45, "step" + Math.min(3, n + 1)); });
     if (s.kind === "end") { add(t, "ding"); add(t, "boom", -4); }
   });
-  if (hit !== null) { add(hit, "riser"); add(hit, "tear"); add(hit + .02, "snap"); add(hit + .03, "impact"); const pull = S.find((s) => s.kind === "pullup"); if (pull) add(at(pull) + .12, "thud"); }
+  // Every punch word gets its hit, exactly on the word.
+  tl.lines.forEach((l, i) => { if (l.delivery === "punch" && i !== I) { const t = punchAt(l, i, tl.words); add(t, "impact", -3); add(t, "boom", -3); } });
+  if (hit !== null && !hitShot) { add(hush, "riser"); add(hit, "impact", 1); add(hit, "boom", 1); }
+  if (hit !== null && hitShot) { add(hush, "riser"); add(hit, "tear"); add(hit + .02, "snap"); add(hit, "impact"); const pull = S.find((s) => s.kind === "pullup"); if (pull) add(at(pull) + .12, "thud"); }
   // The music builds to the big moment and opens up after it.
-  const peak = hit ?? (() => { const s = S.find((q) => q.kind === "rise") || S.filter((q) => q.kind === "many" && !q.full).pop() || S.find((q) => q.kind === "trouble"); return s ? at(s) + dur(s) * .8 : null; })();
-  return { list: out.sort((a, b) => a.t - b.t), hit: peak };
+  const peak = hush ?? (() => { const s = S.find((q) => q.kind === "rise") || S.filter((q) => q.kind === "many" && !q.full).pop() || S.find((q) => q.kind === "trouble"); return s ? at(s) + dur(s) * .8 : null; })();
+  return { list: out.sort((a, b) => a.t - b.t), hit: peak, rest: hit === null ? null : Math.max(hit + 1.0, peak + 1.1) };
 }
 
 /* ── music ── */
@@ -96,9 +104,9 @@ export function recipe(id) {
 }
 
 /** → { L, R } at full, unducked level */
-export function music(id, seconds, hit, endAt) {
+export function music(id, seconds, hit, endAt, back) {
   const m = recipe(id), n = Math.ceil(seconds * RATE), L = new Float32Array(n), R = new Float32Array(n), beat = 60 / m.bpm, bar = 4 * beat, noise = rng(m.seed), jitter = rng(m.seed + 1);
-  const H = hit ?? endAt * .55, rest = H + Math.max(1.1, 2 * beat);
+  const H = hit ?? endAt * .55, rest = back ?? H + Math.max(1.1, 2 * beat);
   const note = (t0, len, f, g, { harm = [1], dec = 0, att = .005, pan = 0, vib = 0 } = {}) => {
     const a = Math.max(0, Math.floor(t0 * RATE)), b = Math.min(n, Math.floor((t0 + len) * RATE)), l = g * Math.min(1, 1 - pan), r = g * Math.min(1, 1 + pan), w = 2 * Math.PI * f / RATE;
     for (let i = a; i < b; i++) { const t = (i - a) / RATE, left = len - t; let v = 0; for (let h = 0; h < harm.length; h++) if (f * (h + 1) < 9000) v += harm[h] * Math.exp(-dec * h * .55 * t) * Math.sin(w * (h + 1) * (i - a) + (vib ? vib * Math.sin(2 * Math.PI * 5.1 * t) * (h + 1) : 0)); v *= Math.min(1, t / att) * Math.min(1, left / .03) * Math.exp(-dec * t); L[i] += v * l; R[i] += v * r; }
@@ -152,12 +160,12 @@ async function sfxStem(list, seconds) {
  * speech: [[from, to]] in seconds. → m4a at out, and what was measured
  */
 export async function mix({ tl, voice, speech, out, work }) {
-  const f = (n) => path.join(work, n), { list, hit } = cues(tl), endAt = tl.shots.at(-1).frame0 / tl.fps;
-  await exec(ffmpeg, ["-y", "-v", "error", "-i", voice, "-af", "highpass=f=80,acompressor=threshold=-20dB:ratio=2.5:attack=8:release=120,aformat=channel_layouts=stereo,apad", "-ar", String(RATE), "-t", String(tl.seconds), "-c:a", "pcm_f32le", f("v0.wav")]);
+  const f = (n) => path.join(work, n), { list, hit, rest } = cues(tl), endAt = tl.shots.at(-1).frame0 / tl.fps;
+  await exec(ffmpeg, ["-y", "-v", "error", "-i", voice, "-af", "aformat=channel_layouts=stereo,apad", "-ar", String(RATE), "-t", String(tl.seconds), "-c:a", "pcm_f32le", f("v0.wav")]);
   const v = await loudness(f("v0.wav")), vg = db(-16 - v.i), V = await decode(f("v0.wav"));
-  const M = music(tl.story.id, tl.seconds, hit, endAt); await writeWav(f("m0.wav"), M); const mg = db(-16 - UNDER - (await loudness(f("m0.wav"))).i);
+  const M = music(tl.story.id, tl.seconds, hit, endAt, rest); await writeWav(f("m0.wav"), M); const mg = db(-16 - UNDER - (await loudness(f("m0.wav"))).i);
   const X = await sfxStem(list, tl.seconds), n = Math.min(V.L.length, M.L.length), L = new Float32Array(n), R = new Float32Array(n), lift = db(GAP_LIFT); let g = lift, si = 0; const duck = new Float32Array(n);
-  for (let i = 0; i < n; i++) { const t = i / RATE; while (si < speech.length - 1 && t > speech[si][1] + .12) si++; const talking = t > speech[si][0] - .18 && t < speech[si][1] + .12; g += ((talking ? 1 : lift) - g) * (talking ? 1 / (.05 * RATE) : 1 / (.22 * RATE)); duck[i] = g * mg; L[i] = V.L[i] * vg + M.L[i] * duck[i] + X.L[i]; R[i] = V.R[i] * vg + M.R[i] * duck[i] + X.R[i]; }
+  for (let i = 0; i < n; i++) { const t = i / RATE; while (si < speech.length - 1 && t > speech[si][1] + .12) si++; const talking = t > speech[si][0] - .18 && t < speech[si][1] + .12; const want = (talking ? 1 : lift) * db(LEVEL[(tl.lines[si] || {}).delivery] || 0); g += (want - g) * (talking ? 1 / (.05 * RATE) : 1 / (.22 * RATE)); duck[i] = g * mg; L[i] = V.L[i] * vg + M.L[i] * duck[i] + X.L[i]; R[i] = V.R[i] * vg + M.R[i] * duck[i] + X.R[i]; }
   await writeWav(f("mix.wav"), { L, R });
   // To the target loudness, with a true-peak limiter; measured after the
   // AAC encode, because encoding can push peaks up.

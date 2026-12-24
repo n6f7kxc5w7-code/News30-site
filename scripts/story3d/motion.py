@@ -83,7 +83,7 @@ CHEER = dict(_legs, lean=-5, side=0, chest_yaw=0, head=-16, shR=158, elR=38, shL
 OFFICE = ("walk", "screen", "shock", "slump", "cheer")
 LOOKUP = dict(_legs, lean=-7, side=0, chest_yaw=0, head=-24, shR=4, elR=14, shL=2, elL=16, saR=11, saL=11, curl=24)
 # Shots where the figure just stands (some look up at what is in front).
-STILL = ("stand", "meet", "rise", "compare", "around", "many", "above", "scan", "organ", "trouble", "flow")
+STILL = ("fans", "board", "recovery", "figures", "stand", "meet", "rise", "compare", "around", "many", "above", "scan", "organ", "trouble", "flow")
 
 def solve_head(body, a, S, warm):
     """A hand onto the side of the head, wherever the head is."""
@@ -277,26 +277,60 @@ def down_clip(body, seconds, fps, target, k0=0.0):
         F = body.fk(a); hip = min(F["upperleg01.L"][1][2], F["upperleg01.R"][1][2]); frames.append(dict(fk=F, root=np.array([0, 0, max(.125 - hip, -min(p[:, 2].min() for p in body.soles(F).values()))]), phase=0.))
     return frames
 
-def clip(body, kind, target, seconds, fps, k0=0.0, k1=1.0):
+def plant(body, a, S, dy, w):
+    """Foot IK: bend hip and knee so the ball of foot S ends up dy metres
+    along the ground from where the pose has it, at the same height."""
+    K = ("hip" + S, "knee" + S); x0 = np.array([a[k] for k in K], float); x = x0.copy(); at = lambda x: body.soles(body.fk({**a, K[0]: x[0], K[1]: x[1], "ankle" + S: a["ankle" + S] + (x[1] - x0[1]) - (x[0] - x0[0])}))[S][1][1:]
+    goal = at(x) + [dy * w, 0]
+    for _ in range(3): e = at(x) - goal; J = np.stack([(at(x + d) - at(x)) / .5 for d in np.eye(2) * .5], 1); x = np.clip(x - np.linalg.lstsq(J, e, rcond=.05)[0].clip(-9, 9), x0 - 16, x0 + 16); x[1] = max(x[1], 1)
+    return {**a, K[0]: x[0], K[1]: x[1], "ankle" + S: a["ankle" + S] + (x[1] - x0[1]) - (x[0] - x0[0])}
+
+def _stick(body, frames, y0):
+    """For the stumble, where run and limp mix: the figure moves exactly as
+    far as the foot on the ground pushes it. That is jerky, so the path is
+    smoothed and the leg takes up the difference (plant)."""
+    so = [body.soles(f["fk"]) for f in frames]; low = [min("LR", key=lambda g: q[g][:, 2].min()) for q in so]; ys = [frames[0]["root"][1]]; v = frames[1]["root"][1] - frames[0]["root"][1]
+    for f, q, g in zip(frames, so, low): f["down"] = f["down"] or q[g][:, 2].min() + f["root"][2] < .035
+    for i in range(1, len(frames)):
+        G = low[i]
+        push = -(so[i][G][1][1] - so[i - 1][G][1][1])
+        if push > .03: frames[i]["down"] = False      # that foot swings forward: it is a hop, not a step
+        if frames[i]["down"] and frames[i - 1]["down"] and low[i - 1] == G: v = push
+        else: v *= .93
+        v = min(0.02, v); ys.append(ys[-1] + v)
+    k = np.exp(-.5 * (np.arange(-4, 5) / 1.6) ** 2); ys = np.array(ys); sm = np.convolve(np.pad(ys, 4, mode="reflect", reflect_type="odd"), k / k.sum(), "valid")
+    for i, f in enumerate(frames):
+        near = min((abs(i - j) for j in range(len(frames)) if frames[j]["down"]), default=0); z = f["root"][2] + .022 * min(near, 2); f["root"] = np.array([0, sm[i], z]); G = low[i]
+        if f["down"]:
+            f["fk"] = body.fk(plant(body, f["a"], G, float(np.clip(ys[i] - sm[i], -.09, .09)), 1.)); f["root"][2] = -min(p[:, 2].min() for p in body.soles(f["fk"]).values())
+
+def clip(body, kind, target, seconds, fps, k0=0.0, k1=1.0, ramp=False):
     """Frames for one shot (one extra at each end, so motion blur has
     neighbours). kind: sprint, slow, xray, injury, pullup, hold, or one of
     OFFICE.
     k0..k1: which part of the slow phase range this shot covers, so
-    several x-ray shots in a row move on instead of repeating."""
+    several x-ray shots in a row move on instead of repeating.
+    ramp: "slow" starts at full speed and brakes into slow motion (more
+    frames of the real movement, nothing stretched)."""
     if kind in OFFICE or kind in STILL or kind == "among": return office_clip(body, kind, seconds, fps, k0, k1)
     if kind == "clash": return clash(body, seconds, fps, target)[0]
     if kind == "down": return down_clip(body, seconds, fps, target, k0)
     L = LOAD.get(target, LOAD["knee"]); body.hold = L["hold"]; sub = 8; dt = 1 / (fps * sub); n = int(round(seconds * fps)) + 2; lead = sub
     ts = (np.arange(n * sub) - lead) * dt; dur = max(seconds, .2)
     if kind == "sprint": ph = .30 + RUN * ts
-    elif kind == "slow": a, b = L["swing"]; ph = a + (b - a) * (k0 + (k1 - k0) * ts / dur)
+    elif kind == "slow":
+        a, b = L["swing"]; ph = a + (b - a) * (k0 + (k1 - k0) * ts / dur)
+        if ramp:
+            crawl = (b - a) * (k1 - k0) / dur * .8; rate = crawl + (RUN - crawl) * (1 - smoothstep(.10 * dur, .55 * dur, ts)); q = np.cumsum(rate) * dt; ph = a + (b - a) * k1 + q - q[-1]
+    elif kind == "feet":      # one foot comes down, grips, and throws up the turf
+        rate = RUN * (.16 + .84 * (1 - smoothstep(.0, .22 * dur, ts))); q = np.cumsum(rate) * dt; ph = TOE_OFF + .12 + q - q[-1]
     elif kind in ("xray", "injury"): ph = L["at"] - .05 + .06 * (k0 + (k1 - k0) * ts / dur)
     elif kind == "pullup":
         r = lambda t: RUN * .8 * (1 - smoothstep(.35, 2.1, t)); ph = L["at"] + np.cumsum([r(max(t, 0)) * dt for t in ts])
     else: ph = np.full(len(ts), .95)
     grounded = lambda F: -min(p[:, 2].min() for p in body.soles(F).values())
     zoff = grounded(body.fk(sprint(TOE_OFF))); zon = grounded(body.fk(sprint(.5)))
-    frames = []; y = 0.; prev = None; v = 5.5; warm = None
+    frames = []; y = 0.; prev = None; v = 5.5; warm = None; hold_ = None
     for i, t in enumerate(ts):
         p = ph[i]; a = sprint(p); rate = (ph[min(i + 1, len(ph) - 1)] - ph[max(i - 1, 0)]) / (2 * dt); limping = stopped = 0.
         if kind == "pullup": limping, stopped = smoothstep(.0, .6, t), smoothstep(1.2, 2.2, t)
@@ -316,7 +350,14 @@ def clip(body, kind, target, seconds, fps, k0=0.0, k1=1.0):
         else: v = SPEED * rate / RUN
         if kind == "hold": v = 0.
         y -= v * dt; prev = cur
-        if i % sub == 0: frames.append(dict(fk=F, root=np.array([0, y, z]), phase=p % 1))
+        # While a foot is down it stays where it landed.
+        if kind != "hold" and not fl and limping < .5:
+            G = "R" if p % 1 < .5 else "L"; ball = so[G][1][1]
+            if hold_ is None or hold_[0] != G or half < hold_[2] - .3: hold_ = (G, y + ball + (v * half / max(rate, .05) if kind not in ("pullup",) else 0) * 0, half)
+            if i % sub == 0: F = body.fk(plant(body, a, G, hold_[1] - (y + ball), float(smoothstep(0, .03, half) * (1 - smoothstep(TOE_OFF - .05, TOE_OFF, half)))))
+        elif fl: hold_ = None
+        if i % sub == 0: frames.append(dict(fk=F, root=np.array([0, y, z]), phase=p % 1, run=float(ph[i]), a=a, down=not fl or limping > .6))
+    if kind == "pullup": _stick(body, frames, y0=0.)
     # Soften the landings: a real leg gives a little at foot strike.
     z = np.array([f["root"][2] for f in frames]); k = np.exp(-.5 * (np.arange(-3, 4) / 1.0) ** 2)
     for f, zs in zip(frames, np.convolve(np.pad(z, 3, mode="edge"), k / k.sum(), "valid")): f["root"][2] = zs

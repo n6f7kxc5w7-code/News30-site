@@ -3,9 +3,14 @@
 // script and a story must meet. The Blender side of every shot is in
 // scene.py; the movement in motion.py; the anatomy in anatomy.py.
 
-export const FPS = 30;
-export const LAST_LINE = "The rest, in 30 seconds, on news30.live.";
-export const WORDS = { min: 100, max: 120 };
+export const FPS = 24;
+export const LAST_LINE = "The rest of the story, in 30 seconds, on news30.live.";
+export const WORDS = { min: 110, max: 140 };
+
+// How a line is said (narrate.mjs sets speed, level and pauses from this).
+export const DELIVERY = ["hook", "normal", "build", "slow", "punch", "whisper", "outro"];
+export const PAUSE = { hook: 160, normal: 90, build: 70, slow: 320, punch: 320, whisper: 260, outro: 0 };   // ms, when the script gives none
+export const BEFORE_IMPACT = 400, AFTER_IMPACT = 600;
 
 // What a video can be about. Every topic has its own shots, script style
 // (script.mjs) and rules (problems, below).
@@ -19,6 +24,9 @@ export const isInjury = (t) => t === "injury" || t === "contact";
 // Shot templates. Every script line becomes exactly one of these.
 // use: which topics have it, and what for.
 export const SHOTS = {
+  board: { d3: true, variants: 2, use: { injury: "The stadium scoreboard, with the clock and score from \"scene\". ONLY for the line about the time left or the score. At most ONE line.", contact: "The stadium scoreboard, with the clock and score from \"scene\". ONLY for the line about the time left or the score. At most ONE line." } },
+  fans: { d3: true, variants: 2, use: { injury: "The crowd at night, waving phone lights. Noise, pressure, everyone watching. At most TWO lines.", contact: "The crowd at night, waving phone lights. Noise, pressure, everyone watching. At most TWO lines." } },
+  feet: { d3: true, variants: 1, use: { injury: "Slow motion at ground level: one shoe comes down and grips, dirt flies. The step, the push-off, the turn. At most TWO lines.", contact: "Slow motion at ground level: one shoe comes down and grips, dirt flies. At most TWO lines." } },
   sprint: { d3: true, variants: 5, use: { injury: "The runner at full speed. Setting the scene, the start.", contact: "The runner at full speed. Setting the scene, before the hit." } },
   slow: { d3: true, variants: 3, use: { injury: "Slow motion of the stride just before the injury. One movement at a time." } },
   clash: { d3: true, variants: 1, use: { contact: "Slow motion: another player runs in and hits the runner. EXACTLY ONE line, the moment of contact." } },
@@ -27,9 +35,9 @@ export const SHOTS = {
   pullup: { d3: true, variants: 2, use: { injury: "The runner stumbles to a stop, hand on the leg. What it feels like. At most ONE line, right after injury." } },
   hold: { d3: true, variants: 2, use: { injury: "The runner bent over, still. The aftermath, the twist, and the line about the headline." } },
   down: { d3: true, variants: 2, use: { contact: "Sitting on the ground, holding the hurt part. What it feels like, the aftermath, the twist, and the line about the headline." } },
-  recovery: { d3: false, variants: 1, use: { injury: "Recovery-time card. ONLY for lines that state healing times.", contact: "Recovery-time card. ONLY for lines that state healing times." } },
+  recovery: { d3: true, variants: 1, use: { injury: "The leg in the lab, with recovery-time bars. ONLY for lines that state healing times.", contact: "The figure in the lab, with recovery-time bars. ONLY for lines that state healing times." } },
   walk: { d3: true, variants: 2, use: { stock: "Business suit, walking through the office. Setting the scene.", body: "Walking through the room. Setting the scene. At most ONE line." } },
-  screen: { d3: true, variants: 2, use: { stock: "Watching the big screen as the price line draws itself. What happened to the price, and why." } },
+  screen: { d3: true, variants: 4, use: { stock: "Watching the big screen as the price line draws itself. What happened to the price, and why." } },
   stand: { d3: true, variants: 3, use: { scale: "Close on the person, alone. A pause, the twist, and the line about the headline.", crowd: "The person alone, close up. The hook, a pause, the twist, and the line about the headline.", body: "The person standing in the room. The hook, a pause, the twist, and the line about the headline." } },
   meet: { d3: true, variants: 3, use: { scale: "From behind the person, looking up at the thing towering over them. The hook, standing next to it." } },
   rise: { d3: true, variants: 1, use: { scale: "The camera pulls back until the whole thing fits. How enormous it is. ONE or TWO lines." } },
@@ -45,10 +53,14 @@ export const SHOTS = {
   shock: { d3: true, variants: 2, use: { stock: "Hands on head. The moment it sinks in. ONLY when the price fell; at most TWO lines.", scale: "Hands on head. The moment the size sinks in. At most ONE line.", crowd: "Hands on head. The moment the number sinks in. At most ONE line." } },
   cheer: { d3: true, variants: 2, use: { stock: "Arms up. ONLY when the price rose; at most TWO lines.", crowd: "Arms up. ONLY for good news; at most ONE line." } },
   slump: { d3: true, variants: 2, use: { stock: "Standing still, head down. The aftermath, the twist, and the headline line when the price fell.", body: "Head down, tired. What it feels like. At most TWO lines." } },
-  figures: { d3: false, variants: 1, use: { stock: "Card with 2 or 3 key figures. ONLY for lines that state those numbers.", scale: "Card with 2 or 3 key figures. ONLY for lines that state those numbers.", crowd: "Card with 2 or 3 key figures. ONLY for lines that state those numbers.", body: "Card with 2 or 3 key figures. ONLY for lines that state those numbers." } },
+  figures: { d3: true, variants: 1, use: { stock: "In the lab, with 2 or 3 key figures. ONLY for lines that state those numbers.", scale: "In the lab, with 2 or 3 key figures. ONLY for lines that state those numbers.", crowd: "In the lab, with 2 or 3 key figures. ONLY for lines that state those numbers.", body: "In the lab, with 2 or 3 key figures. ONLY for lines that state those numbers." } },
   end: { d3: false, variants: 1, use: Object.fromEntries(TOPICS.map((t) => [t, "End card. ONLY the fixed last line."])) },
 };
 // Shots that can fill any gap of a topic.
+// These happen in the grid lab, the rest at the place of the story.
+const LAB = ["xray", "injury", "recovery", "figures", "scan", "organ", "trouble"];
+// What the one-word line in the middle shows.
+export const IMPACT = { injury: ["injury"], contact: ["injury"], stock: ["shock", "cheer"], scale: ["compare"], crowd: ["above"], body: ["trouble"] };
 const PLAIN = { injury: "hold", contact: "down", stock: "screen", scale: "stand", crowd: "stand", body: "stand" };
 
 // What the figure can stand next to (props.py), and what each is.
@@ -172,40 +184,73 @@ const JARGON = /\b(valgus|varus|multiplanar|eccentric\w*|concentric\w*|tibia\w*|
 
 const run7 = (t) => { const w = t.toLowerCase().replace(/[^a-z0-9' ]+/g, " ").split(/\s+/).filter(Boolean); return w.slice(6).map((_, i) => w.slice(i, i + 7).join(" ")); };
 
+const count_ = (t) => t.split(/\s+/).filter((w) => /\w/.test(w)).length;
+/** The one-word line everything builds up to. → its index or -1 */
+export const impactOf = (L) => L.findIndex((l, i) => i > 2 && i < L.length - 2 && l.delivery === "punch" && count_(l.text) <= 2);
+
+/** When a punch line lands: on its key word, or on its first word. */
+export function punchAt(line, i, words) { const w = words.filter((q) => q.line === i); if (!w.length) return line.at; const bare = (t) => String(t).toLowerCase().replace(/[^a-z0-9]/g, ""), k = bare(String((line.emphasis || [])[0] || "").split(/\s+/)[0]); return (w.find((q) => k && bare(q.x) === k) || w[0]).a; }
+
+/** Fills in what follows from the rules, so the model is not asked again
+ *  about things code can settle: delivery of the first and last line, the
+ *  exact pauses, key words that really are in the line. */
+export function settle(script) {
+  const L = script.lines; if (!L.length) return script;
+  L.forEach((l) => { if (!DELIVERY.includes(l.delivery)) l.delivery = "normal"; }); L[0].delivery = "hook"; L.at(-1).delivery = "outro"; const hit = impactOf(L);
+  L.forEach((l, i) => {
+    const said = l.text.toLowerCase().replace(/[^a-z0-9%$.' -]/g, ""); l.emphasis = (Array.isArray(l.emphasis) ? l.emphasis : [l.emphasis]).filter(Boolean).map((e) => String(e).trim()).filter((e) => said.includes(e.toLowerCase().replace(/[^a-z0-9%$.' -]/g, ""))).slice(0, 2);
+    const p = Number(l.pause_after_ms); l.pause_after_ms = Math.round(Math.max(40, Math.min(700, Number.isFinite(p) && p > 0 ? p : PAUSE[l.delivery]))); if (i === L.length - 1) l.pause_after_ms = 0;
+    // Shots that have to play out need a moment more than their words.
+    const least = { clash: 500, rise: 600, compare: 700, many: 420, above: 420 }[l.shot]; if (least) l.pause_after_ms = Math.max(l.pause_after_ms, least);
+    if (l.label) l.label = String(l.label).trim().slice(0, 26);
+  });
+  if (hit > 0) { L[hit - 1].pause_after_ms = BEFORE_IMPACT; L[hit].pause_after_ms = Math.max(AFTER_IMPACT, ["compare", "above"].includes(L[hit].shot) ? 900 : 0); L[hit].emphasis = [L[hit].text.replace(/[^\w' -]/g, "").trim()]; }
+  return script;
+}
+
 /** Every rule that can be checked without a model. → list of problems
- *  example: the few-shot example, whose phrases must not be reused */
-export function problems(script, topic = "injury", trend = -1, example = "") {
-  const out = []; const L = script.lines || [];
-  if (L.length < 9 || L.length > 18) out.push("Use 9 to 18 lines, one sentence each (got " + L.length + ").");
+ *  examples: the style examples, whose phrases must not be reused */
+export function problems(script, topic = "injury", trend = -1, examples = []) {
+  const out = []; const L = script.lines || [], hit = impactOf(L);
+  if (L.length < 16 || L.length > 32) out.push("Use 18 to 28 lines, one sentence each (got " + L.length + ").");
   if (!L.length) return out;
   const n = wordCount(L); if (n < WORDS.min || n > WORDS.max) out.push("The whole script must be " + WORDS.min + "-" + WORDS.max + " words including the last line (got " + n + ").");
   if (L[L.length - 1].text !== LAST_LINE) out.push('The last line must be exactly: "' + LAST_LINE + '"');
-  if (/\btoday\b|\btalking about\b|^(in this|welcome|did you know|hello|hi)\b/i.test(L[0].text)) out.push("Line 1 must be a hook: a strange or alarming claim, no intro.");
-  if (!L.slice(0, -2).some((l) => /\byou('re|r)?\b/i.test(l.text))) out.push("Write in the second person, present tense (\"You're sprinting...\").");
-  if (!L.some((l) => /\b(like|as if)\b/i.test(l.text))) out.push("Add one everyday comparison (\"It's like...\").");
+  if (/\btoday\b|\btalking about\b|^(in this|welcome|did you know|hello|hi)\b/i.test(L[0].text)) out.push("Line 1 must drop us into a moment with stakes, no intro.");
+  if (!L.some((l) => /\b(like|as if)\b/i.test(l.text))) out.push("Add one everyday comparison (\"Like ...\").");
+  if (!L.some((l, i) => i > 1 && (hit < 0 || i < hit) && l.delivery === "slow" && /\b(slow|freeze|pause|stop|rewind|zoom|look)\w*\b/i.test(l.text))) out.push('Before the impact there must be a line with delivery "slow" that stops time to look inside, like "Let\'s slow this down." or "Freeze right here."');
+  if (hit < 0) out.push('One line must be the impact: ONE word alone ("Pop.", "Snap."), delivery "punch", in the middle of the script.');
+  else {
+    if (!IMPACT[topic].includes(L[hit].shot)) out.push('The impact line ("' + L[hit].text + '") must use the shot ' + IMPACT[topic].join(" or ") + ".");
+    if (L.slice(Math.max(0, hit - 3), hit).filter((l) => l.delivery === "build").length < 3) out.push('The three lines right before the impact must climb to it, step by step, all with delivery "build".');
+    if (!L.slice(hit + 1).some((l) => l.delivery === "punch" && count_(l.text) > 2)) out.push('After the impact there must be one twist line, set up with something like "And here\'s the brutal part:", with delivery "punch".');
+    if (L.filter((l) => l.delivery === "punch").length > 3) out.push("Use delivery punch only for the impact and the twist.");
+  }
   for (const [i, l] of L.entries()) {
     if (!SHOTS[l.shot] || !SHOTS[l.shot].use[topic]) out.push("Line " + (i + 1) + ': unknown shot "' + l.shot + '".');
-    const parts = l.text.split(/(?<=[.?!])\s+/).filter(Boolean); if (i < L.length - 1 && (parts.length > 2 || (parts.length === 2 && parts.every((p) => p.split(/\s+/).length > 2)))) out.push("Line " + (i + 1) + " has several sentences; give each its own line.");
-    if (l.text.split(/\s+/).length > 20) out.push("Line " + (i + 1) + " is too long for one shot; keep it under 20 words.");
-    if (/[\u2014\u2013*#<>]/.test(l.text)) out.push("Line " + (i + 1) + ": no dashes, markdown or symbols; it is read aloud.");
+    if (i < L.length - 1 && l.text.split(/(?<=[.?!])\s+/).filter((p) => /\w/.test(p)).length > 1) out.push("Line " + (i + 1) + " has several sentences; give each its own line.");
+    if (i < L.length - 1 && count_(l.text) > 14) out.push("Line " + (i + 1) + " is too long; 4 to 12 words.");
+    if (/[\u2014\u2013*#<>\[\]()]/.test(l.text)) out.push("Line " + (i + 1) + ": no dashes, brackets, markdown or symbols; it is read aloud.");
+    if ((l.text.match(/\b[A-Z]{3,}\b/g) || []).some((w) => !/^(ACL|MCL|LCL|PCL|NFL|NBA|MLB|NHL|MLS|WNBA|NCAA|UEFA|FIFA|DNA|RNA|NASA|ESA|USA|CEO|LED|MRI|GPS|FDA|CDC|NIH)$/.test(w))) out.push("Line " + (i + 1) + ": no words in capital letters.");
   }
   for (const [i, l] of L.entries()) { const j = l.text.match(JARGON); if (j) out.push("Line " + (i + 1) + ' uses "' + j[0] + '"; say it the way you would to a 12-year-old.'); }
-  if (example) { const seen = new Set(run7(example)); for (const [i, l] of L.slice(0, -1).entries()) { const hit = !l.headline && run7(l.text).find((r) => seen.has(r)); if (hit) out.push("Line " + (i + 1) + ' copies the example ("' + hit + '"); say it your own way.'); } }
+  if (examples.length) { const seen = new Set(examples.flatMap(run7)); for (const [i, l] of L.slice(0, -1).entries()) { const hit = !l.headline && run7(l.text).find((r) => seen.has(r)); if (hit) out.push("Line " + (i + 1) + ' copies an example ("' + hit + '"); say it your own way.'); } }
   const has = (k) => L.some((l) => l.shot === k), count = (k) => L.filter((l) => l.shot === k).length, need = (k) => { if (!has(k)) out.push("At least one line must use the " + k + " shot."); }, most = (k, n) => { if (count(k) > n) out.push("Use the " + k + " shot for at most " + n + " line" + (n > 1 ? "s" : "") + "."); };
   if (isInjury(topic)) { if (count("injury") !== 1) out.push("Exactly one line must use the injury shot."); need("xray"); }
+  if (isInjury(topic)) { most("board", 1); most("fans", 2); most("feet", 2); if (!L.slice(0, 6).some((l) => ["sprint", "board", "fans", "feet"].includes(l.shot))) out.push("Start at the stadium, not in the lab."); if (script.speed && !(Number(script.speed.value) > 0 && String(script.speed.unit).length < 16)) out.push("speed needs a number and a unit, both from the sources, or leave it out."); }
   if (topic === "contact") { if (count("clash") !== 1) out.push("Exactly one line must use the clash shot."); else if (has("injury") && L.findIndex((l) => l.shot === "clash") > L.findIndex((l) => l.shot === "injury")) out.push("The clash line must come before the injury line."); need("down"); }
   if (topic === "stock") {
     need("screen"); if (L.some((l) => l.shot === (trend < 0 ? "cheer" : "shock")) || (trend > 0 && has("slump"))) out.push("The price " + (trend < 0 ? "fell: do not use cheer." : "rose: do not use shock or slump."));
   }
   if (topic === "scale") {
-    need("rise"); need("compare"); most("rise", 2); most("compare", 2); most("shock", 1); const o = script.object || {}, m = metersIn(o.say);
+    need("rise"); need("compare"); most("rise", 3); most("compare", 2); most("shock", 1); const o = script.object || {}, m = metersIn(o.say);
     if (!OBJECTS[o.kind]) out.push("object.kind must be one of: " + Object.keys(OBJECTS).join(", ") + ".");
     if (!o.name || String(o.name).length > 24) out.push("object.name must be short (under 25 characters).");
     if (!(o.meters >= SIZE.min && o.meters <= SIZE.max)) out.push("object.meters must be the real size, between " + SIZE.min + " and " + SIZE.max + ".");
     if (m === null || !(Math.abs(m - o.meters) <= .03 * o.meters)) out.push('object.say must be the same size as object.meters, with its unit, like "397 feet".');
   }
   if (topic === "crowd") {
-    need("many"); most("many", 2); most("shock", 1); most("cheer", 1); const a = script.amount || {}, v = numberIn(a.say);
+    need("many"); most("many", 3); most("shock", 1); most("cheer", 1); const a = script.amount || {}, v = numberIn(a.say);
     if (!UNITS[a.unit]) out.push("amount.unit must be people, money or distance.");
     if (!(a.value >= 20 && a.value <= 1e15)) out.push("amount.value must be the full number, at least 20.");
     if (v === null || !(Math.abs(v - a.value) <= .02 * a.value) || String(a.say).length > 26) out.push('amount.say must be the same number as amount.value, short, like "$10.8 billion" or "45,000 people".');
@@ -213,7 +258,7 @@ export function problems(script, topic = "injury", trend = -1, example = "") {
     if (a.unit === "money" && !/^\$/.test(a.say || "")) out.push("Give money in US dollars, starting with $.");
     const i = L.map((l) => l.shot === "many").indexOf(true); if (i > 0 && L.slice(0, i).some((l) => ["above", "among"].includes(l.shot))) out.push("Do not use above or among before the first many line.");
   }
-  if (topic === "body") { need("scan"); if (!has("organ") && !has("trouble")) out.push("At least one line must use the organ or trouble shot."); most("scan", 2); most("trouble", 3); most("walk", 1); }
+  if (topic === "body") { need("scan"); if (!has("organ") && !has("trouble")) out.push("At least one line must use the organ or trouble shot."); most("scan", 2); most("trouble", 4); most("walk", 1); }
   if (/\b(buy|sell|hold) (now|it|the stock|shares)\b|\byou should\b/i.test(L.map((l) => l.text).join(" "))) out.push("No advice to the viewer: no investment advice, no medical advice, no \"you should\".");
   if (!isInjury(topic)) {
     const G = script.figures || []; if (has("figures") && (G.length < 2 || G.length > 3)) out.push("Give 2 or 3 figures.");
@@ -227,34 +272,68 @@ export function problems(script, topic = "injury", trend = -1, example = "") {
 }
 
 /**
- * Shot planner: one shot per line, from the template library.
- * lines: [{text, shot, at, dur}] and words: [{x, line, a, z}], both with
- * the times whisper heard them.
- * Repeats of a template get a new camera and carry the movement on.
+ * Shot planner: one shot per line, from the template library, then
+ * everything that keeps the picture moving.
+ * lines: [{text, shot, delivery, at, dur, label}] and words: [{x, line, a, z}],
+ * both with the times whisper heard them.
+ * → { shots, overlays, check }  (check: the log of the 2.5-second rule)
  */
-export function planShots(lines, total, words = [], topic = "injury") {
-  const plain = PLAIN[topic], kinds = lines.map((l, i) => (i === lines.length - 1 ? "end" : l.shot === "end" ? plain : l.shot));
+const WINDOW = 2.5;
+export function planShots(lines, total, words = [], topic = "injury", script = {}, label = "") {
+  const plain = PLAIN[topic], f = (t) => Math.round(t * FPS), last = lines.length - 1, impact = impactOf(lines), kinds = lines.map((l, i) => (i === last ? "end" : l.shot === "end" ? plain : l.shot));
   // One hit and one injury moment only; later ones show the damage.
   const hit = kinds.indexOf("injury"); kinds.forEach((k, i) => { if (k === "injury" && i !== hit) kinds[i] = "xray"; });
-  for (const one of ["pullup", "clash"]) { const n = kinds.indexOf(one); kinds.forEach((k, i) => { if (k === one && i !== n) kinds[i] = plain; }); }
-  const over = kinds.indexOf("clash") >= 0 ? kinds.indexOf("clash") : hit; kinds.forEach((k, i) => { if (over >= 0 && i > over && ["sprint", "slow"].includes(k)) kinds[i] = plain; });
-  const XRAY = ["xray", "injury", "scan", "organ", "trouble"], grown = kinds.indexOf("many");
-  const seen = {}; const f = (t) => Math.round(t * FPS); const shots = [];
+  for (const one of ["pullup", "clash", "board"]) { const n = kinds.indexOf(one); kinds.forEach((k, i) => { if (k === one && i !== n) kinds[i] = one === "board" ? "fans" : plain; }); }
+  const over = kinds.indexOf("clash") >= 0 ? kinds.indexOf("clash") : hit; kinds.forEach((k, i) => { if (over >= 0 && i > over && ["sprint", "slow", "feet"].includes(k)) kinds[i] = plain; });
+  const grown = kinds.indexOf("many"), seen = {}, shots = [], set = (k) => (LAB.includes(k) ? "lab" : "place");
+  const variant = (k) => { const v = (seen[k] || 0) % SHOTS[k].variants; seen[k] = (seen[k] || 0) + 1; return v; };
   lines.forEach((l, i) => {
-    const kind = kinds[i]; const from = i ? f(l.at - 0.08) : 0; const to = i < lines.length - 1 ? f(lines[i + 1].at - 0.08) : f(total);
-    let a = i, b = i; while (a > 0 && kinds[a - 1] === kind) a--; while (b < kinds.length - 1 && kinds[b + 1] === kind) b++;
-    const run = b - a + 1; const s = { kind, line: i, frame0: from, frames: to - from, variant: (seen[kind] || 0) % SHOTS[kind].variants, k0: (i - a) / run, k1: (i - a + 1) / run };
+    const kind = kinds[i], from = i ? f(l.at - .06) : 0, to = i < last ? f(lines[i + 1].at - .06) : f(total); let a = i, b = i; while (a > 0 && kinds[a - 1] === kind) a--; while (b < last && kinds[b + 1] === kind) b++;
+    const run = b - a + 1, s = { kind, line: i, frame0: from, frames: to - from, variant: variant(kind), k0: (i - a) / run, k1: (i - a + 1) / run, set: set(kind) };
     // In a crowd there is only room for the camera straight ahead.
     if (topic === "crowd") { if (["stand", "shock", "cheer"].includes(kind)) s.variant = 0; if (kind === "slump") s.variant = 1; if (kind === "many" && a !== grown) s.full = true; }
-    seen[kind] = (seen[kind] || 0) + 1;
     if (kind === "xray" && hit >= 0 && i > hit) s.after = true;
-    if (XRAY.includes(kind) && kind !== "injury" && !XRAY.includes(kinds[i - 1])) s.enter = true;
     if (kind === "screen" && kinds.indexOf("screen") === i) s.draw = true; // the line draws itself once
     if (l.headline) s.headline = true;
-    // The tissue tears on the word that says so.
-    if (kind === "injury") { const w = words.find((w) => w.line === i && /^\W*(pop|snap\w*|tear\w*|tore|torn|rip\w*|ruptur\w*|break\w*|gives?|fail\w*|split\w*|slam\w*|hits?|smash\w*|bounc\w*|shak\w*|twist\w*|stretch\w*)\W*$/i.test(w.x)); s.hit = w ? Math.max(.12, Math.min(.8, (f(w.a) - from) / (to - from))) : .18; }
-    if (kind === "recovery" || kind === "figures") { s.run = [i - a, run]; }
+    if (kind === "recovery" || kind === "figures") s.run = [i - a, run];
     shots.push(s);
   });
-  return shots;
+  const dur = (s) => s.frames / FPS, at = (s) => s.frame0 / FPS, inside = (s) => s.set === "lab" && s.kind !== "figures"; let entries = 0;
+  shots.forEach((s, i) => {
+    const l = lines[s.line], p = shots[i - 1];
+    if (s.kind === "slow" && (!p || p.kind !== "slow")) s.ramp = true;              // full speed, then the brakes
+    if (l.delivery === "slow" || s.kind === "slow") s.rate = .3;                     // the whole stadium slows down with it
+    if (inside(s) && p && !inside(p)) { if (entries++ === 0 && p.set === "place" && dur(p) >= .7 && !p.headline && topic !== "scale") { p.dive = true; s.emerge = true; } else s.wipe = true; }
+    if (i === impact) {
+      s.hit = Math.max(.03, Math.min(.8, (l.at + .02 - at(s)) / dur(s))); s.shakeat = s.hit * dur(s); s.impact = true; s.dutch = 9; s.freeze = Math.max(0, s.frames - Math.ceil((s.shakeat + .30) * FPS)); if (["compare", "above"].includes(s.kind)) { s.freeze = 0; s.dutch = 0; }
+      // Time stands still in the silence before it.
+      if (p && s.kind === "injury") p.freeze = Math.max(0, Math.min(f(BEFORE_IMPACT / 1000 - .08), p.frames - 8));
+    } else if (l.delivery === "punch") { s.dutch = -7; s.shakeat = Math.max(0, punchAt(l, s.line, words) - at(s)); }
+    else if (l.delivery === "build") s.dutch = (s.line % 2 ? -1 : 1) * 3;
+    if (s.kind === "injury" && s.hit === undefined) s.hit = .12;
+    if (p && s.set === "place" && p.set === "place" && p.kind !== s.kind && ["normal", "hook"].includes(l.delivery) && !s.ramp && !p.dive && !["rise", "many", "above", "compare", "flow", "board", "end"].includes(s.kind) && i % 2 === 0) s.whip = i % 4 ? 1 : -1;
+  });
+
+  // What is written on the picture. Everything here was fact-checked.
+  const overlays = [], end = (s) => at(s) + dur(s); let named = false;
+  for (const s of shots) { const l = lines[s.line]; if (!inside(s) || s.kind === "recovery") continue; const text = l.label || (!named ? label : ""); if (!text) continue; named = true; overlays.push({ type: "label", text, from: at(s) + (s.emerge || s.wipe ? .4 : .12), to: end(s), line: s.line }); }
+  if (script.speed && script.speed.value) { const s = shots.find((q) => q.set === "place" && /\b(miles?|kilomet\w+|mph|km)\b/i.test(lines[q.line].text)) || shots.find((q) => q.kind === "sprint"); if (s) overlays.push({ type: "speed", value: Number(script.speed.value), unit: script.speed.unit, from: at(s) + .1, to: end(s) }); }
+  if (impact > 0) { const b = Math.max(0, impact - 3), h = shots.find((s) => s.line === impact); overlays.push({ type: "tension", from: lines[b].at, to: at(h) + (h.shakeat || 0) }); }
+  const slow = lines.findIndex((l) => l.delivery === "slow"); if (slow > 0) overlays.push({ type: "slowmo", from: lines[slow].at, to: Math.min(total, lines[slow].at + 1.5) });
+
+  // At least one change in every 2.5 seconds: a cut, something new on
+  // screen, or an effect. The drifting camera does not count. Where it is
+  // missing, the shot is cut in two and gets a cutaway or a new angle.
+  const changes = () => [...new Set([...shots.flatMap((s) => [at(s), ...(s.shakeat !== undefined ? [at(s) + s.shakeat] : []), ...(s.ramp ? [at(s) + dur(s) * .4] : []), ...(s.wipe ? [at(s) + .5] : []), ...(s.freeze ? [end(s) - s.freeze / FPS] : []), ...(s.dive ? [end(s) - .3] : []), ...(s.run ? [at(s) + .3] : [])]), ...overlays.flatMap((o) => [o.from]), total].map((t) => +t.toFixed(2)))].sort((a, b) => a - b);
+  const fixes = [], cutaways = ["fans", "feet", "board"].filter((k) => SHOTS[k].use[topic]);
+  for (let guard = 0; guard < 12; guard++) {
+    const c = changes(), g = c.findIndex((t, i) => i && t - c[i - 1] > WINDOW + .01); if (g < 0) break; const mid = (c[g] + c[g - 1]) / 2, k = shots.findIndex((s) => mid >= at(s) && mid < end(s)), s = shots[k];
+    if (s.kind === "end") { overlays.push({ type: "sweep", from: mid, to: mid + .6 }); fixes.push(mid.toFixed(1) + "s: light sweep on the end card"); continue; }
+    const w = words.filter((w) => w.line === s.line).map((w) => w.a).filter((a) => a > at(s) + .7 && a < end(s) - .7).sort((x, y) => Math.abs(x - mid) - Math.abs(y - mid))[0] ?? mid, cut = f(w - .04), rest = s.frame0 + s.frames - cut;
+    const away = s.set === "place" && !s.headline && (impact < 0 || s.line < impact) && cutaways.find((q) => !shots.some((o) => o.kind === q)); const kind = away || s.kind, q = { ...s, kind, frame0: cut, frames: rest, variant: away ? variant(away) : (s.variant + 1) % SHOTS[s.kind].variants, set: set(kind), insert: true };
+    for (const x of ["enter", "emerge", "wipe", "ramp", "whip", "shakeat", "hit", "impact", "draw"]) delete q[x]; if (!away && SHOTS[s.kind].variants < 2) q.closer = true; const m = s.k0 + (s.k1 - s.k0) * (cut - s.frame0) / s.frames; q.k0 = m; s.k1 = m; s.frames = cut - s.frame0; delete s.dive; delete s.freeze; shots.splice(k + 1, 0, q); fixes.push((cut / FPS).toFixed(1) + "s: " + (away ? "cutaway to " + away : (q.closer ? "cut closer on " : "new angle on ") + s.kind));
+  }
+  // After a split, never the same camera twice in a row.
+  shots.forEach((s, i) => { const p = shots[i - 1], n = shots[i + 1], v = SHOTS[s.kind].variants; if (!p || p.kind !== s.kind || p.variant !== s.variant || v < 2) return; for (let k = 1; k < v; k++) { const c = (s.variant + k) % v; if (c !== p.variant && !(n && n.kind === s.kind && n.variant === c && v > 2)) { s.variant = c; break; } } });
+  const c = changes(), gaps = c.slice(1).map((t, i) => t - c[i]); return { shots, overlays, impact, check: { window: WINDOW, changes: c.length, longest: +Math.max(...gaps).toFixed(2), average: +(total / c.length).toFixed(2), added: fixes, ok: Math.max(...gaps) <= WINDOW + .01 } };
 }

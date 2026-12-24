@@ -1,0 +1,13 @@
+# Assets used in the 3D videos
+
+Everything here may be used, changed and shared freely (CC0 1.0, public domain).
+
+| File | What | From |
+| --- | --- | --- |
+| `hdri/night.exr`, `hdri/studio.exr` | 512 px room light, only for reflections | [Poly Haven](https://polyhaven.com/hdris) (CC0), as packed in the npm package `@pmndrs/assets` 1.7.0 (CC0) |
+| `sfx/` | Sound effects | See [`sfx/CREDITS.md`](sfx/CREDITS.md) (all CC0) |
+| `../scripts/story3d/assets/mannequin.json.gz` | Base body of the Runner | MakeHuman (CC0), reshaped by us |
+
+Made by us in code, with no outside files: the Runner's hair and outfits, the
+stadiums, crowd, floodlights, flags and scoreboard, grass and dirt, the grid
+lab, the anatomy, the props and the music. No real clubs, logos or sponsors.

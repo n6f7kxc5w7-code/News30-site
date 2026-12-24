@@ -5,13 +5,16 @@
 #
 #   slot      finds the next free publish time: 12:05 and 19:05 Oslo time,
 #             at least 12 hours ahead (slots.mjs)
-#   prepare   picks the story that fits a 3D template best, writes and
-#             fact-checks the script with Gemini (at most $2 a video),
-#             checks the Fish credit, records the voice, finds the time of
-#             every word (faster-whisper), plans one shot per line
+#   prepare   picks the story that fits a 3D template best, writes three
+#             scripts with Gemini, scores them, fact-checks the best (at most
+#             $2 a video), checks the Fish credit, records the voice line by
+#             line, finds the time of every word (faster-whisper), plans the
+#             shots, and draws one small test frame per shot, which Gemini
+#             looks at before the long render starts (qc.mjs)
 #   render    Blender (the bpy Python module, headless, Cycles on CPU),
-#             split over 12 runners that each draw every 12th 3D frame
-#   assemble  captions, cards, music and sound effects, encode, upload
+#             split over 15 runners that each draw every 15th 3D frame
+#   assemble  captions, panels, music and sound effects, encode; Gemini
+#             looks at six stills (artifact "stills"); then the upload
 #   fallback  no story fits: a showcase Short (quiz, article, weekly top 5)
 #             takes the publish time instead
 #
@@ -30,7 +33,7 @@
 # a day on a broken step.
 #
 # By hand (Run workflow): makes a private draft without a publish date,
-# unless "publish" is on. To read a script before spending 35 minutes on the
+# unless "publish" is on. To read a script before spending half an hour on the
 # render, start a run with script_only, then a second one with script_from =
 # the id of the first. To redo only the last step, pass frames_from.
 
@@ -70,6 +73,11 @@ on:
         type: string
         default: ""
 
+      voice_speed:
+        description: "Multiplies the speaking speed of every line (1.0 = as designed)"
+        type: string
+        default: "1.0"
+
 permissions:
   contents: read
   actions: read
@@ -82,6 +90,7 @@ env:
   STORY_ID: ${{ inputs.story_id || '' }}
   SCRIPT_ONLY: ${{ inputs.script_only || 'false' }}
   SCRIPT_FROM: ${{ inputs.script_from || '' }}
+  VOICE_SPEED: ${{ inputs.voice_speed || '1.0' }}
 
 concurrency: { group: story3d, cancel-in-progress: false }
 
@@ -117,7 +126,7 @@ jobs:
     needs: slot
     if: needs.slot.outputs.go == 'true' && needs.slot.outputs.mode == 'story'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 50
     outputs:
       source: ${{ steps.plan.outputs.source }}
       render: ${{ steps.plan.outputs.only != 'true' && steps.make.outputs.found == 'true' }}
@@ -155,7 +164,17 @@ jobs:
           STORY_VOICE_ID: ${{ vars.STORY_VOICE_ID }}
           FISH_VOICE_ID: ${{ secrets.FISH_VOICE_ID }} # only if STORY_VOICE_ID is empty
         run: node scripts/story3d/prepare.mjs prep $([ -n "$SCRIPT_FROM" ] && echo --script approved)
-      - if: steps.make.outputs.found == 'true'
+      - name: Install Blender (bpy)
+        if: steps.make.outputs.found == 'true' && steps.plan.outputs.only != 'true'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libgl1 libegl1 libxkbcommon0 libsm6 libice6 libxi6 libxxf86vm1 libxfixes3 libxrender1 >/dev/null
+          pip install -q bpy==5.3.1 numpy
+      - name: Test frames, looked at by Gemini
+        if: steps.make.outputs.found == 'true' && steps.plan.outputs.only != 'true'
+        env: { GEMINI_API_KEY: "${{ secrets.GEMINI_API_KEY }}" }
+        run: node scripts/story3d/qc.mjs shots prep
+      - if: ${{ !cancelled() && steps.make.outputs.found == 'true' }}
         uses: actions/upload-artifact@v4
         with: { name: prep, path: prep, retention-days: 7, if-no-files-found: error }
 
@@ -166,7 +185,7 @@ jobs:
     timeout-minutes: 60
     strategy:
       matrix:
-        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -178,7 +197,7 @@ jobs:
           pip install -q bpy==5.3.1 numpy
       - uses: actions/download-artifact@v4
         with: { name: prep, path: prep }
-      - run: python scripts/story3d/render.py prep/timeline.json frames ${{ matrix.part }} 12
+      - run: python scripts/story3d/render.py prep/timeline.json frames ${{ matrix.part }} 15
       - uses: actions/upload-artifact@v4
         with: { name: "frames-${{ matrix.part }}", path: frames, retention-days: 7, if-no-files-found: error }
 
@@ -202,7 +221,14 @@ jobs:
       - run: node scripts/story3d/assemble.mjs prep frames story3d.mp4
       - uses: actions/upload-artifact@v4
         with: { name: story3d-video, path: story3d.mp4, retention-days: 14, if-no-files-found: error }
+      - name: Quality check (6 stills, Gemini)
+        env: { GEMINI_API_KEY: "${{ secrets.GEMINI_API_KEY }}" }
+        run: node scripts/story3d/qc.mjs final prep stills
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with: { name: stills, path: stills, retention-days: 14, if-no-files-found: ignore }
       - name: Contact sheet in the log (base64 JPEG, for review without a download)
+        if: ${{ !cancelled() && hashFiles('story3d.mp4') != '' }}
         run: |
           FF=$(node -p "require('ffmpeg-static')")
           "$FF" -loglevel error -i story3d.mp4 -vf "fps=1,scale=200:-1,tile=11x5" -frames:v 1 -q:v 6 sheet.jpg

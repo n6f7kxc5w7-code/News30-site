@@ -17,7 +17,7 @@ import runner
 HERE = os.path.dirname(os.path.abspath(__file__))
 from bl import *
 from bl import XR, XRAY_VALUES, PULSE_VALUES, TEAR_VALUES
-import outfits, places, organs, props, shots
+import outfits, places, organs, props, shots, sets
 
 def shoe_obj(name, pts, sole, mat):
     """A plain slip-on: hull of the foot, thickened, rounded, flat-soled."""
@@ -37,10 +37,36 @@ def shoe_obj(name, pts, sole, mat):
     o.data.materials.append(mat); o.data.update(); return o
 
 smooth01 = lambda x: float(M.smoothstep(0, 1, x))
-def figure(sc, D, frames, look, start=0, rival=False):
+def secondary(objs, clothes, hair, D, frames, fps, start):
+    """What follows the movement a moment later: hair bounces, cloth
+    flutters at its edges, the chest breathes. As shape keys."""
+    N = len(frames); hd = np.array([f["fk"]["head"][1] + f["root"] for f in frames]); cut = np.concatenate([[True], np.abs(np.diff(hd[:, 1])) > .6]); vel = np.gradient(hd, axis=0) * fps; acc = np.clip(np.gradient(vel, axis=0) * fps, -60, 60)
+    def spring(a, k=190., c=11.):
+        x = v = 0.; out = []
+        for i in range(N):
+            if cut[i]: x = v = 0.
+            for _ in range(8): v += (-k * x - c * v - (0 if cut[i] else a[i])) / (fps * 8); x += v / (fps * 8)
+            out.append(x)
+        return np.clip(np.array(out) / .06, -1, 1)
+    def key(o, name, off, val):
+        if not o.data.shape_keys: o.shape_key_add(name="Basis")
+        k = o.shape_key_add(name=name); base = np.empty(len(o.data.vertices) * 3, np.float32); o.data.vertices.foreach_get("co", base); k.data.foreach_set("co", (base.reshape(-1, 3) + off).astype(np.float32).ravel()); k.slider_min, k.slider_max = -1, 1
+        for i in range(N): k.value = float(val[i]); k.keyframe_insert("value", frame=start + i)
+    co = lambda o: np.array([v.co for v in o.data.vertices]); nor = lambda o: np.array([v.normal for v in o.data.vertices])
+    if hair:
+        c, r = np.array(D["head"][0]), np.array(D["head"][1]); p = co(hair); w = np.clip((np.linalg.norm((p - c) / r, axis=1) - 1.02) / .30, 0, 1)[:, None] ** 1.3; key(hair, "bounce", w * [0, .004, .030], spring(acc[:, 2])); key(hair, "sway", w * [0, .032, .004], spring(acc[:, 1]))
+    t = np.arange(N) / fps; run = np.clip(np.abs(vel[:, 1]) / 6, .12, 1); chest = lambda p: np.exp(-((p[:, 2] - .40) / .13) ** 2 - (p[:, 0] / .17) ** 2) * (np.abs(p[:, 0]) < .21)
+    for o in clothes:
+        p, n = co(o), nor(o); q = o.data.attributes.get("hem"); 
+        if q is None or len(p) < 200: continue
+        hem = np.empty(len(p), np.float32); q.data.foreach_get("value", hem); loose = np.exp(-np.clip(hem, 0, 1) / .085)[:, None] * (o.name.split(".")[0] not in ("socks", "under")); up_ = lambda x: .5 + .5 * x      # only ever outwards, so nothing shows through
+        key(o, "flutA", n * loose * .015 * up_(np.sin(p[:, 2:3] * 34 + p[:, 0:1] * 21)), run * up_(np.sin(2 * np.pi * 3.1 * t))); key(o, "flutB", n * loose * .015 * up_(np.cos(p[:, 2:3] * 27 - p[:, 0:1] * 25)), run * up_(np.sin(2 * np.pi * 4.3 * t + 1)))
+    for o in [objs[0], *clothes]: p = co(o); w = chest(p); (w.max() > .2) and key(o, "breath", nor(o) * w[:, None] * .009, .5 - .5 * np.cos(2 * np.pi * .62 * t))
+
+def figure(sc, D, frames, look, start=0, rival=False, fps=24):
     """The mannequin, dressed and animated. rival: the other player in a
     collision: same body, no hair, other plain colours. → its objects"""
-    N = len(frames); grey = body_material("grey", runner.GREY, .42); clothes, cloth_w, bare, shoes = outfits.dress(D, look, rival)
+    N = len(frames); grey = body_material("grey", runner.GREY, .34, premium=True); clothes, cloth_w, bare, shoes = outfits.dress(D, look, rival)
     objs = [mesh_obj("body", D["body"]["v"], bare, [grey])]
     (hx, hy, hz), (rx_, ry_, rz_) = D["head"]; hv, hf = [], []
     for i in range(33):          # a plain egg: narrower at the chin, no face
@@ -90,11 +116,12 @@ def figure(sc, D, frames, look, start=0, rival=False):
         for i in range(N):
             pb.location = loc[i]; pb.rotation_quaternion = quat[i]
             pb.keyframe_insert("location", frame=start + i); pb.keyframe_insert("rotation_quaternion", frame=start + i)
+    secondary(objs, clothes, next((o for o in objs if o.name.startswith("hair")), None), D, frames, fps, start)
     return objs
 
 def build(tl, only=None):
     """only: indexes of the shots to bake (default: all 3D shots)."""
-    bpy.ops.wm.read_factory_settings(use_empty=True); XRAY_VALUES.clear(); PULSE_VALUES.clear(); TEAR_VALUES.clear()
+    bpy.ops.wm.read_factory_settings(use_empty=True); XRAY_VALUES.clear(); PULSE_VALUES.clear(); TEAR_VALUES.clear(); sets.CLOCKS.clear()
     sc = bpy.context.scene; fps = tl["fps"]; target = tl.get("target") or ("knee" if tl.get("contact") else None)
     D = json.load(gzip.open(os.path.join(HERE, "assets/mannequin.json.gz"))); B = M.Body(D["bones"], D["sole"])
     # Every shot is its own block of Blender frames with a spare frame at
@@ -102,7 +129,7 @@ def build(tl, only=None):
     frames, blocks = [], []
     for i, sh in enumerate(tl["shots"]):
         if sh["kind"] not in KINDS or (only is not None and i not in only): continue
-        c = M.clip(B, sh["kind"], "knee" if target == "acl" else target or "knee", sh["frames"] / fps, fps, sh.get("k0", 0), sh.get("k1", 1)); blocks.append((sh, len(frames), len(c))); frames += c
+        c = M.clip(B, sh["kind"], "knee" if target == "acl" else target or "knee", sh["frames"] / fps, fps, sh.get("k0", 0), sh.get("k1", 1), sh.get("ramp", False)); blocks.append((sh, len(frames), len(c))); frames += c
     N = len(frames)
 
     look = tl.get("look", "athletics"); inside = target in organs.FOCUS; kinds = {sh["kind"] for sh, _, _ in blocks}; ticks = []; N = len(frames)
@@ -110,9 +137,9 @@ def build(tl, only=None):
     # (render.py runs them after setting the frame).
     span = {}; [span.setdefault(sh["kind"], []).append((b0, b0 + n)) for sh, b0, n in blocks]
     def only_in(objs, *ks): ticks.append(lambda f: [setattr(o, "hide_render", not any(a <= f < b for k in ks for a, b in span.get(k, []))) for o in objs])
-    me = figure(sc, D, frames, look)
+    me = figure(sc, D, frames, look, fps=fps)
     for sh, b0, n in blocks:
-        if sh["kind"] == "clash": only_in(figure(sc, D, M.clash(B, sh["frames"] / fps, fps, target or "knee")[1], look, b0, True), "clash")
+        if sh["kind"] == "clash": only_in(figure(sc, D, M.clash(B, sh["frames"] / fps, fps, target or "knee")[1], look, b0, True, fps), "clash")
 
     # ── inside the body: an organ, or the leg (below) ──
     def follow(bone, name):
@@ -128,7 +155,7 @@ def build(tl, only=None):
         parts_, lit = organs.build(D, target)
         for bone, obs in parts_.items():
             e = follow(bone, "in_" + bone); [setattr(o, "parent", e) for o in obs]
-        only_in([o for obs in parts_.values() for o in obs], "xray", "injury", "scan", "organ", "trouble")
+        only_in([o for obs in parts_.values() for o in obs], "xray", "injury", "recovery", "scan", "organ", "trouble")
     # ── inside the thigh: stylised muscles and bones, right leg ──
     def thigh_empty(bone, name):
         e = bpy.data.objects.new(name, None); sc.collection.objects.link(e); e.rotation_mode = "QUATERNION"; al = B.al[{"upperleg01.R": "thighR", "upperleg01.L": "thighL", "lowerleg01.R": "shankR", "lowerleg01.L": "shankL"}[bone]]
@@ -152,7 +179,7 @@ def build(tl, only=None):
             v, f, uv = tube([(0, 0, .012), (0, 0, -.02), (0, -.004, -L * .25), (0, -.006, -L * .5), (0, 0, -L * .8), (0, 0, -L * .94), (0, 0, -L * .99)], [.018, .022, .0135, .0125, .015, .029, .024]); mesh_obj("femur" + tag, v, f, [bone]).parent = e
         for e in (eS, eSL):
             v, f, uv = tube([(0, 0, -.012), (0, 0, -.03), (0, -.004, -Ls * .25), (0, 0, -Ls * .6), (0, 0, -Ls * .92), (0, 0, -Ls * .99)], [.026, .028, .0125, .0105, .013, .018]); mesh_obj("tibia", v, f, [bone]).parent = e
-        only_in(list(set(bpy.data.objects) - leg0), "xray", "injury")
+        only_in(list(set(bpy.data.objects) - leg0), "xray", "injury", "recovery")
 
     # ── place ──
     place = tl.get("place") or look; before = set(bpy.data.objects); AMB, POWER = places.build(place, tl.get("trend", -1)); C = {}; sub = tl.get("subject") or {}; props.KEEP.clear(); props.KEEP.update(o.name for o in bpy.data.objects)
@@ -180,9 +207,49 @@ def build(tl, only=None):
                 for fc in curves(o):
                     for kp in fc.keyframe_points: kp.interpolation = "LINEAR"
             only = [o for o in bpy.data.objects if o not in old]; old |= set(only); ticks.append(lambda f, O=only, a=b0, b=b0 + n: [setattr(o, "hide_render", not a <= f < b) for o in O])
+    # ── the two sets: the place, and the grid lab for x-rays and data ──
+    setof = lambda sh: sh.get("set") or ("lab" if sh["kind"] in LAB else "place"); shot_at = {}
+    for sh, b0, n in blocks:
+        for F_ in range(b0, b0 + n): shot_at[F_] = (sh, b0)
+    now = lambda f: (lambda sh, b0: sh["frame0"] / fps + (f - b0 - 1) / fps * sh.get("rate", 1))(*shot_at[f]) if f in shot_at else 0.
+    if places.STAND:
+        g = tl.get("scene") or {}; objs_, tk, C["night"] = sets.night(**places.STAND, sport=look, clock_text=g.get("clock") or ("89:30" if look == "soccer" else "1:30"), score=[str(x) for x in (g.get("score") or [21, 21])], period=g.get("period") or ("" if look == "soccer" else "4TH"), indoor=look == "basketball", shown=next((sh["frame0"] / fps for sh in tl["shots"] if sh["kind"] == "board"), 0.)); ticks += [lambda f, k=k: setof(shot_at[f][0]) == "place" and k(f, now(f)) for k in tk]
+        if places.TURF and look != "baseball" and any(setof(sh) == "place" for sh, _, _ in blocks): sets.turf(lines=places.TURF.get("lines")) if look != "athletics" else None
+        # Grass, dirt and sweat fly in the same slow motion as the figure.
+        soft_ = {"football": ((.030, .085, .018), (.055, .13, .028), (.075, .040, .018)), "soccer": ((.030, .085, .018), (.055, .13, .028), (.075, .040, .018)), "baseball": ((.24, .11, .05), (.17, .072, .032)), "athletics": ((.20, .05, .025),)}.get(look)
+        for sh, b0, n in blocks:
+            if sh["kind"] not in ("sprint", "slow", "feet", "pullup", "clash"): continue
+            fr = frames[b0:b0 + n]; hits, sweat = [], []; ph = [f.get("run") for f in fr]; tau = np.arange(n) / fps * (.28 if sh["kind"] == "clash" else 1)
+            if ph[0] is not None: tau = np.array(ph) / M.RUN if sh["kind"] != "pullup" else np.arange(n) / fps
+            for i in range(1, n):
+                if ph[0] is not None and soft_:
+                    for at_, up in ((0., (0, -.6, 1.3)), (.15, (0, 3.0, 2.5))):        # it lands; it pushes off
+                        for G, o_ in (("R", 0.), ("L", .5)):
+                            if math.floor(ph[i] - at_ - o_) > math.floor(ph[i - 1] - at_ - o_): q = B.soles(fr[i]["fk"])[G][1] + fr[i]["root"]; hits.append((tau[i], (q[0], q[1], .02), up, 70 if at_ else 34, (.75, .9, .9)))
+                if int(tau[i] / .07) > int(tau[i - 1] / .07) and sh["kind"] != "clash": h = fr[i]["fk"]["head"][1] + fr[i]["root"]; sweat.append((tau[i], h + [0, -.05, .04], (0, -3.6, .7), 3, (.55, .6, .5)))
+            if sh["kind"] == "clash": i = int(M.HIT * n); h = fr[i]["fk"]["head"][1] + fr[i]["root"]; sweat.append((tau[i], h, (0, -1, 1.2), 46, (1.6, 1.6, 1.3))); soft_ and hits.append((tau[i], (0, h[1], .03), (0, 0, 2.2), 150, (1.4, 1.4, 1.2)))
+            for bursts, cols, size, streak in ((hits, soft_, .0062, .013), (sweat, ((.72, .80, .82),), .0034, .010)):
+                ob, mv = sets.debris(bursts, cols, size=size, streak=streak) if bursts else ([], None)
+                if ob: ticks.append(lambda f, o=ob[0], mv=mv, b0=b0, n=n, tau=tau: (setattr(o, "hide_render", not b0 <= f < b0 + n), mv(tau[f - b0]) if b0 <= f < b0 + n else None))
+    world_ = [o for o in bpy.data.objects if o not in before and not o.name.startswith("debris")]
+    lab_ = []
+    if any(setof(sh) == "lab" for sh, _, _ in blocks): lab_, tk = sets.lab(); ticks += [lambda f, k=k: setof(shot_at[f][0]) == "lab" and k(f, now(f)) for k in tk]
+    here = {}
+    def swap(f):
+        """Only one set is there at a time; hidden things cost nothing."""
+        s_ = setof(shot_at[f][0])
+        if here.get("set") == s_: return
+        here["set"] = sc["set"] = s_
+        for o in lab_: o.hide_render = s_ != "lab"
+        for o in world_:
+            if s_ == "lab": o.hide_render, o["was"] = True, o.hide_render if "was" not in o else o["was"]
+            elif "was" in o: o.hide_render = bool(o["was"])
+    ticks.insert(0, swap); ticks.append(lambda f: [setattr(v, "default_value", now(f)) for v in sets.CLOCKS])
     w = bpy.data.worlds.new("w"); sc.world = w; w.use_nodes = True; wn = nodes(w)
-    bg = add(wn, "ShaderNodeBackground", {0: (.90, .97, 1, 1), 1: AMB}); sky = add(wn, "ShaderNodeBackground", {0: (*PETROL, 1), 1: .8}) if place != "open" else places.night_sky(wn)
-    add(wn, "ShaderNodeOutputWorld", {0: add(wn, "ShaderNodeMixShader", {0: add(wn, "ShaderNodeLightPath").outputs["Is Camera Ray"], 1: bg.outputs[0], 2: sky.outputs[0]}).outputs[0]})
+    bg = add(wn, "ShaderNodeBackground", {0: (.90, .97, 1, 1), 1: AMB}); sky = add(wn, "ShaderNodeBackground", {0: (*PETROL, 1), 1: .8}) if place in ("office", "clinic") else places.night_sky(wn, 0. if place == "open" else 1.)
+    # Shiny things reflect a real room at night (CC0, assets/CREDITS.md).
+    im = bpy.data.images.load(os.path.join(HERE, "../../assets/hdri", "studio.exr" if place in ("office", "clinic") else "night.exr"), check_existing=True); env = add(wn, "ShaderNodeTexEnvironment"); env.image = im; refl = add(wn, "ShaderNodeBackground", {0: env.outputs[0], 1: .55 if place in ("office", "clinic") else 1.1}); lp = add(wn, "ShaderNodeLightPath").outputs
+    add(wn, "ShaderNodeOutputWorld", {0: add(wn, "ShaderNodeMixShader", {0: lp["Is Camera Ray"], 1: add(wn, "ShaderNodeMixShader", {0: lp["Is Glossy Ray"], 1: bg.outputs[0], 2: refl.outputs[0]}).outputs[0], 2: sky.outputs[0]}).outputs[0]})
 
     # ── lights and camera follow the figure ──
     rig = bpy.data.objects.new("follow", None); sc.collection.objects.link(rig)
@@ -190,7 +257,7 @@ def build(tl, only=None):
         l = bpy.data.lights.new(nm, "AREA"); l.size = size; l.energy = power; l.color = col; o = bpy.data.objects.new(nm, l); o.location = loc
         o.rotation_euler = (Vector((0, 0, .9)) - Vector(loc)).to_track_quat("-Z", "Y").to_euler(); sc.collection.objects.link(o); o.parent = rig; return l
     low = .68 if place in ("office", "clinic") else 1   # under the ceiling
-    LIGHTS = {area("key", (-2.6, -2.4, 4.2 * low), 1.6, 1, (1, .95, .88)): 330, area("rim", (2.4 * low, 3.0 * low, 3.4 * low * 1.2), 1.2, 1, (.86, .93, 1) if place in ("office", "clinic") else (1, .78, .48)): 180 if place in ("office", "clinic") else 330, area("fill", (3.2, -2.6, 2.2), 2.5, 1, (.80, .93, 1)): 130}
+    LIGHTS = {area("key", (-2.6, -2.4, 4.2 * low), 1.6, 1, (1, .95, .88)): 270, area("rim", (2.4 * low, 3.0 * low, 3.4 * low * 1.2), 1.2, 1, (.86, .93, 1) if place in ("office", "clinic") else (1, .78, .48)): 220 if place in ("office", "clinic") else 640, area("fill", (3.2, -2.6, 2.2), 2.5, 1, (.80, .93, 1)): 130}
     cam_d = bpy.data.cameras.new("cam"); cam = bpy.data.objects.new("cam", cam_d); sc.collection.objects.link(cam); sc.camera = cam; cam_d.sensor_fit = "VERTICAL"; cam_d.sensor_height = 36; cam_d.clip_end = 6000; cam_d.clip_start = .02
     cam.rotation_mode = "QUATERNION"; cam_d.dof.use_dof = True; cam_d.dof.aperture_fstop = 4.0; S = M.smoothstep; track = {}; jobs = []
     if inside: fb, spot, az0, near_, _ = organs.FOCUS[target]; al = np.eye(3); off = np.array(spot) - D["bones"][fb]["head"]
@@ -204,7 +271,8 @@ def build(tl, only=None):
             t = (i - 1) / fps; u = min(1, max(0, t * fps / max(1, sh["frames"] - 1))); hip = np.array([0, ysm[i], .92]); mid = at(fb, al, off, f); lens = 50
             def orbit(c, az, r, dz): a = math.radians(az); r *= anatomy.CLOSER.get(target, near_ if inside else 1) if kind in ("xray", "injury") and c is mid else 1; p_ = c + np.array([-math.cos(a) * r, math.sin(a) * r, dz]); p_[2] = max(p_[2], .13); return p_
             chest = at("spine02", np.eye(3), chest0, f)
-            new = shots.camera(kind, var, sh.get("k0", 0) + (sh.get("k1", 1) - sh.get("k0", 0)) * u if kind == "rise" else u, dict(C, low=target != "concussion", hip=hip, mid=mid, chest=chest, az=az0, close=near_, orbit=orbit, grow=C["grown"](b0 + i) if "grown" in C else 1.))
+            foot = B.soles(fr[-2]['fk'])['R' if fr[-2].get('phase', 0) < .5 else 'L'][1] + fr[-2]['root'] if kind == 'feet' else hip
+            new = shots.camera(kind, var, sh.get("k0", 0) + (sh.get("k1", 1) - sh.get("k0", 0)) * u if kind == "rise" else u, dict(C, foot=foot, low=target != "concussion", hip=hip, mid=mid, chest=chest, az=az0, close=near_, orbit=orbit, grow=C["grown"](b0 + i) if "grown" in C else 1.))
             if new: pos, aim, lens = new
             elif kind == "flow": pos, aim, lens = organs.AT + [.25 * math.sin(2 * u), 3.0 - 1.6 * u, .15 * math.cos(2.4 * u)], organs.AT + [.35, -9., .1], 30
             elif kind == "sprint":
@@ -214,29 +282,34 @@ def build(tl, only=None):
                 c = mid * .55 + (hip + [0, 0, -.15]) * .45
                 pos, aim = [(orbit(c, az0 - 38 + 30 * u, 2.7 - .55 * u, .02), c), (orbit(c, -52 + 14 * u, 2.7 - .3 * u, -.25), c), (orbit(c, 112 - 28 * u, 2.5 - .3 * u, -.10), c)][var % 3]
             elif kind == "xray":
+                if target == "concussion": var = var % 3
                 knee = at("lowerleg01.R", B.al["shankR"], (0, 0, 0), f)
                 pos, aim = [(orbit(mid, az0 - 24 + 30 * u, 1.75 - .22 * u, -.06), mid), (orbit(mid, az0 + 30 - 22 * u, 1.38 - .14 * u, .12), mid), (orbit(mid, az0 - 10 + 16 * u, 1.06 - .16 * u, .03), mid), (orbit(knee, az0 - 14 + 26 * u, 2.7 - .2 * u, .05), knee + [0, 0, .05])][var % 4]
             elif kind == "injury": pos, aim = orbit(mid, az0 - 4 + 14 * u, 1.22 - .22 * S(0, .5, u), .02), mid
             elif kind == "pullup":
                 yend = ysm[-1]; follow = hip[1] * .55 + yend * .45; pos, aim, lens = [(np.array([-3.15 + .35 * u, follow + 1.35 - .15 * u, 1.0]), np.array([0, hip[1] - .12, .82 - .06 * u]), 46 + 4 * u), (np.array([-2.2, follow - 3.0 + .3 * u, .75]), np.array([0, hip[1] - .1, .84]), 46)][var % 2]
             elif kind == "walk": pos, aim, lens = [(np.array([-1.15, -1.9 + .2 * u, .55]), hip + [0, 0, .20 + .05 * u], 34), (hip + [-2.75, -.35 + .5 * u, .15], hip + [0, -.15, .08], 34)][var % 2]
-            elif kind == "screen": pos, aim, lens = [(hip + [-.95 + .25 * u, 2.45 - .75 * u, .66], np.array([.10, -3.6, 1.62]), 30 + 4 * u), (hip + [1.05 - .2 * u, 2.3 - .7 * u, .70], np.array([-.05, -3.6, 1.62]), 31)][var % 2]
+            elif kind == "screen": pos, aim, lens = [(hip + [-.95 + .25 * u, 2.45 - .75 * u, .66], np.array([.10, -3.6, 1.62]), 30 + 4 * u), (hip + [1.05 - .2 * u, 2.3 - .7 * u, .70], np.array([-.05, -3.6, 1.62]), 31),
+                                                             (np.array([1.5 - 1.5 * u, -1.75, 1.75 - .15 * u]), np.array([.55 - 1.35 * u, -3.6, 1.72 - .28 * u]), 34),      # along the falling (or rising) line
+                                                             (hip + [.62 - .5 * u, -1.35, .52], hip + [0, 0, .60], 44)][var % 4]                                               # the face, lit by it
             elif kind in ("shock", "cheer"): pos, aim, lens = [(hip + [-.75 + .1 * u, -2.35 + .55 * u, .34], hip + [0, 0, .42 + .06 * u], 34), (hip + [-2.1 + .2 * u, .95, .42], hip + [0, -.1, .30], 34)][var % 2]
             elif kind == "slump": pos, aim, lens = [(hip + [-2.35 + .2 * u, 1.35 + .1 * u, .55], hip + [0, -.55, .16], 30), (hip + [-1.2, -2.25 + .3 * u, .10], hip + [0, 0, .26], 34)][var % 2]
             else: pos, aim, lens = [(hip + [-2.5 + .3 * u, 1.75 - .2 * u, .12], hip + [0, -.16, -.08], 47), (hip + [-1.7 + .2 * u, -2.9 + .3 * u, .0], hip + [0, -.12, -.08], 47)][var % 2]
             if sh.get("headline"): pos, aim, lens = (np.array([-1.5 + .1 * u, -2.75 + .15 * u, .62]), np.array([0, -.2, 1.02]), 40) if kind == "down" else (hip + [-.62 + .06 * u, -2.95 + .15 * u, .20], hip + [0, 0, .42], 32) if tl.get("topic") in ("crowd", "scale") else (hip + [-1.2 + .1 * u, -2.75 + .15 * u, .20], hip + [0, 0, .42], 30) if place in ("office", "clinic") else (hip + [-1.9 + .2 * u, -3.5 + .3 * u, .25], hip + [0, -.12, .26], 46)  # room for the headline card above the head
-            F_ = b0 + i; cam.location = pos; q = (Vector(aim) - Vector(pos)).to_track_quat("-Z", "Y")
+            pos, aim, lens, roll = shots.alive(sh, t, sh["frames"] / fps, pos, aim, lens, mid)
+            F_ = b0 + i; cam.location = pos; q = (Vector(aim) - Vector(pos)).to_track_quat("-Z", "Y") @ Matrix.Rotation(math.radians(roll), 3, "Z").to_quaternion()
             if prevq and prevq.dot(q) < 0: q = -q
             prevq = q; cam.rotation_quaternion = q; cam_d.lens = lens; far_ = float(np.linalg.norm(np.array(aim) - pos)); cam_d.dof.focus_distance = far_; cam_d.dof.aperture_fstop = 4.0 if far_ < 6 and kind != "flow" else 40.; rig.location = (0, ysm[i], 0)
-            if 1 <= i <= sh["frames"]:
+            if 1 <= i <= sh["frames"] - sh.get("freeze", 0):
                 c = q.conjugated() @ (Vector(mid) - Vector(pos)); z_ = lens / 36 / max(1e-6, -c.z); g = sh["frame0"] + i - 1; jobs.append((g, F_))
                 track[g] = [round(.5 + c.x * z_ * tl["height"] / tl["width"], 4), round(.5 - c.y * z_, 4)]   # where the label points
                 if C.get("marks") is not None:      # size comparison: names of the things
                     def spot_(p3): w_ = q.conjugated() @ (Vector(p3) - Vector(pos)); k_ = lens / 36 / max(1e-6, -w_.z); return [round(.5 + w_.x * k_ * tl["height"] / tl["width"], 4), round(.5 - w_.y * k_, 4)] if w_.z < -.01 else None
                     track[g].append([[nm, spot_(p3)] for nm, p3 in [("", C["tip"]), ("You", (0, ysm[i], 1.92)), *C["marks"]]])
-            x = 0. if kind not in ("xray", "injury", "scan", "organ", "trouble") else S(-.05, .40, t) if sh.get("enter") else 1.
+            x = 0. if kind not in ("xray", "injury", "recovery", "scan", "organ", "trouble") else .27 + .73 * S(.02, .55, t) if sh.get("wipe") else 1.
             tear = pulse = 0.
-            if kind == "injury": h = sh.get("hit", .18); tear = S(h, min(1, h + .5), u); pulse = min(1, max(0, (u - h + .04) / .06)) * (.62 + .38 * math.cos(2 * math.pi * 1.6 * t))  # hit: when the word is said
+            if kind == "injury": h = sh.get("hit", .18); tear = S(0, .24, t - h * sh["frames"] / fps); pulse = min(1, max(0, (u - h + .04) / .06)) * (.62 + .38 * math.cos(2 * math.pi * 1.6 * t))  # hit: when the word is said
+            elif kind == "recovery": tear = 1 - u; pulse = .35 + .2 * math.cos(2 * math.pi * .8 * t)
             elif kind == "xray" and sh.get("after"): tear = 1.; pulse = .45 + .25 * math.cos(2 * math.pi * .9 * t)
             elif kind in ("scan", "organ"): pulse = x * (.26 + .26 * math.cos(2 * math.pi * 1.1 * t))
             elif kind == "trouble": pulse = min(1, max(0, (t - .15) / .3)) * (.68 + .32 * math.cos(2 * math.pi * 1.7 * t))
@@ -247,9 +320,15 @@ def build(tl, only=None):
             for lst, val in ((XRAY_VALUES, x), (PULSE_VALUES, pulse), (TEAR_VALUES, tear)):
                 for s_ in lst: s_.default_value = val; s_.keyframe_insert("default_value", frame=F_)
             for s_ in places.CHART_VALUES: s_.default_value = min(1, .12 + 1.0 * u) if sh.get("draw") else 1.; s_.keyframe_insert("default_value", frame=F_)
-            for l, e in LIGHTS.items(): l.energy = e * POWER * (1 - .70 * x); l.keyframe_insert("energy", frame=F_)
-            bg.inputs[1].default_value = AMB * (1 - .45 * x); bg.inputs[1].keyframe_insert("default_value", frame=F_)
+            for l, e in LIGHTS.items(): l.energy = e * (POWER if setof(sh) == "place" else .62) * (1 - .70 * x); l.keyframe_insert("energy", frame=F_)
+            bg.inputs[1].default_value = (AMB if setof(sh) == "place" else .26) * (1 - .45 * x); bg.inputs[1].keyframe_insert("default_value", frame=F_)
             for o, path in ((cam, "location"), (cam, "rotation_quaternion"), (cam_d, "lens"), (cam_d.dof, "focus_distance"), (cam_d.dof, "aperture_fstop"), (rig, "location")): o.keyframe_insert(path, frame=F_)
+    # Things that glow are only seen, not used as lamps: the area lights do
+    # that. Saves about half the time. Rooms are lit by their ceiling panels.
+    for m in bpy.data.materials:
+        if places.STAND or m.name.split(".")[0] in ("labfloor", "labwall", "beamA", "beamC", "dust") or m.name.startswith("panel") and place not in ("office", "clinic"): m.cycles.emission_sampling = "NONE"
+    for m in (o for o in bpy.data.materials if any(k in o.name for k in ("grey", "hair", "healthy", "injured", "tendon", "bone"))): m.cycles.emission_sampling = "NONE"
+    sc.cycles.use_light_tree = not places.STAND
     return sc, track, jobs, lambda f: [t(f) for t in ticks]
 
 def curves(o):
@@ -258,4 +337,5 @@ def curves(o):
     if hasattr(a, "fcurves"): return list(a.fcurves)
     return [fc for l in a.layers for st in l.strips for bag in st.channelbags for fc in bag.fcurves]
 
-KINDS = ("sprint", "slow", "xray", "injury", "pullup", "hold", "clash", "down", "among") + M.OFFICE + M.STILL
+LAB = ("xray", "injury", "scan", "organ", "trouble", "recovery", "figures")
+KINDS = ("feet", "sprint", "slow", "xray", "injury", "pullup", "hold", "clash", "down", "among") + M.OFFICE + M.STILL

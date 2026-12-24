@@ -19,6 +19,18 @@ def fit(h, frac=.50): return h / (2 * TAN * frac)      # distance at which h fil
 
 def camera(kind, var, u, c):
     hip, e = c["hip"], S(0, 1, u)
+    if kind == "fans":      # along the stands, over the heads and phone lights
+        n = c.get("night"); 
+        if not n: return hip + V(-2.2, 2.6, .4), hip + V(0, -9, 3.2), 40
+        q, m = n["side"], -1 if var % 2 else 1; q = q * [m, 1, 1]; y = hip[1] - 9 + 5 * u; return V(q[0] * .66, y + 5, 2.4 + .8 * u), V(q[0] + m * -n["depth"] * .40, y - 7 + 3 * u, q[2] + n["top"] * .30), 62
+    if kind == "board":     # the scoreboard, pushing in
+        n = c.get("night"); 
+        if not n: return hip + V(-1.4, 2.8, -.2), hip + V(0, -8, 3.2), 40
+        b, d = n["board"], 56 * n["k"]; m = .62 if var % 2 else 1; return b + V(d * (.30 if var % 2 else -.34) * (1 - .3 * u), d * (.95 - .16 * u) * m, -min(b[2] - 2, .36 * d) * m), b + V(0, 0, -3.4 * n["k"] * m), 50
+    if kind == "feet":      # at ground level, beside the foot that lands
+        q = c["foot"]; return V(q[0] - 1.05 + .18 * u, q[1] - 1.15 + .35 * u, .16 + .05 * u), V(q[0], q[1] + .02, .17), 46
+    if kind == "recovery": return hip + V(-1.75 + .9 * u, 2.7 - .15 * u, -.10), hip + V(0, 0, .02), 40      # from behind, where most of it is
+    if kind == "figures": return hip + V(1.3 - 1.2 * u, -3.4 + .25 * u, .30), hip + V(0, 0, .10), 38
     if kind == "clash": a = math.radians(-24 + 20 * u); r = 7.4 - 3.9 * S(0, .62, u); y = -.12 + (1.0 * min(.6, hip[1]) if u > .46 else 0) * S(.46, .8, u); return V((-1 if c["low"] else 1) * r * math.cos(a), y + r * math.sin(a), .80 + .08 * u), V(0, y, .86 - .10 * u), 50
     if kind == "down": return ((V(-2.35 + .25 * u, -1.75 + .1 * u, .78), V(0, -.22, .36), 46), (V(-1.1, -2.5 + .2 * u, .42), V(0, -.2, .42), 46))[var % 2]
     if kind == "stand": return ((hip + V(-1.0 + .1 * u, -2.85 + .45 * u, .16), hip + V(0, 0, .20), 40), (hip + V(-2.6, -.95 + .5 * u, .10), hip + V(0, -.05, .16), 42), (hip + V(1.15, -2.2 + .1 * u, -.25 + .1 * u), hip + V(0, 0, .28), 38))[var % 3]
@@ -49,3 +61,26 @@ def camera(kind, var, u, c):
         if long: a = math.radians(62 - 24 * u); r = max(W, 3) * .5 + L * .72; m = -1 if var % 2 else 1; return V(-m * r * math.cos(a), cy + r * math.sin(a), H * .6 + L * .13), V(0, cy + L * .06, H * .30 - L * .03), 44
         a = math.radians(30 + 40 * u); r = max(W, H * .30) + H * .22; z = H * (.50 + .42 * e) if var % 2 == 0 else H * .10; return V(-r * math.cos(a), cy + r * math.sin(a), z), V(0, cy, H * (.62 + .16 * e) if var % 2 == 0 else H * .42), 38
     return None
+
+
+BIG = ("rise", "many", "above", "compare", "around", "flow")       # already moving a lot
+def alive(sh, t, dur, pos, aim, lens, mid):
+    """No camera is ever still: every shot drifts, circles and breathes, and
+    some whip in, tilt, shake or dive. → position, aim, lens, roll (degrees)
+
+    sh: closer: the same view, cut in; whip (-1/1) turns in fast from the side; dutch: degrees of tilt;
+    hit: 0-1, when the blow lands; dive: ends by flying at the body part;
+    emerge: starts right at it and pulls back; punch: seconds of a snap zoom."""
+    pos, aim = np.array(pos, float), np.array(aim, float); big = sh["kind"] in BIG; u = min(1, max(0, t / max(dur, .01))); n = sh.get("line", 0); sgn = 1 if n % 2 else -1; z = n * 1.7; roll = float(sh.get("dutch", 0)); d = float(np.linalg.norm(aim - pos))
+    def spin(v, a): c, s = math.cos(a), math.sin(a); return V(c * v[0] - s * v[1], s * v[0] + c * v[1], v[2])
+    pos = aim + spin(pos - aim, math.radians(sgn * (2.5 if big else 7) * (u - .5))) * (1 if big else 1.03 - .07 * u)
+    k = d * (.0022 if big else .0075 if sh["kind"] in ("sprint", "feet", "pullup") else .0045); aim = aim + V(math.sin(2.3 * t + z) + .5 * math.sin(5.1 * t + 2 * z), 0, math.sin(2.9 * t + 1.3 * z) + .5 * math.sin(6.3 * t)) * k; roll += (.25 if big else .6) * math.sin(1.7 * t + z)
+    if sh.get("whip"): aim = pos + spin(aim - pos, math.radians(26 * sh["whip"]) * (1 - min(1, t / .24)) ** 3)
+    if sh.get("shakeat") is not None and t >= sh["shakeat"]: q = t - sh["shakeat"]; e = math.exp(-6.5 * q); aim = aim + V(math.sin(47 * q), 0, math.sin(39 * q + 1)) * d * .028 * e; roll += 3.2 * e * math.sin(33 * q + .6); pos = pos + (aim - pos) * .12 * (1 - math.exp(-14 * q))
+    # Through the skin: fly at the spot, and come out of it on the other side.
+    way = lambda: (pos - mid) / max(1e-6, np.linalg.norm(pos - mid))
+    if sh.get("dive"): q = max(0., (t - (dur - .36)) / .36) ** 2.4; pos = pos + (mid + way() * .20 - pos) * q; aim = aim + (mid - aim) * min(1, q * 2.5)
+    if sh.get("emerge"): q = (1 - min(1, t / .42)) ** 2.6; pos = pos + (mid + way() * .22 - pos) * q; aim = aim + (mid - aim) * min(1, q * 2)
+    if sh.get('closer'): lens = lens * 1.32      # a cut to the same view, nearer
+    if pos[2] < .10 and sh["kind"] != "flow": pos[2] = .10      # the blood vessel is below the floor
+    return pos, aim, lens, roll

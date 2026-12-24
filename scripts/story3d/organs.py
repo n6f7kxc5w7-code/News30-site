@@ -24,7 +24,7 @@ FLOW = ("virus", "bacteria", "fat", "sugar", "medicine", "cells")     # what the
 
 def _part(name, color, strength, hot):
     """X-ray only. hot: pulses towards coral."""
-    m = bpy.data.materials.new(name); nt = nodes(m); x = value(nt, XR); XRAY_VALUES.append(x)
+    m = bpy.data.materials.new(name); nt = nodes(m); x, _ = xmask(nt)
     facing = add(nt, "ShaderNodeLayerWeight", {"Blend": .42}).outputs["Facing"]; pos = add(nt, "ShaderNodeTexCoord").outputs["Object"]
     n = add(nt, "ShaderNodeTexNoise", {"Vector": pos, "Scale": 38, "Detail": 2}).outputs[0]
     s = math_(nt, "MULTIPLY", math_(nt, "ADD", .50, math_(nt, "MULTIPLY", facing, .80)), math_(nt, "ADD", .80, math_(nt, "MULTIPLY", n, .4))); col = (*color, 1)
@@ -35,7 +35,7 @@ def _part(name, color, strength, hot):
 
 def _shell(name, color):
     """X-ray only: just the outline shows, so what is inside stays visible."""
-    m = bpy.data.materials.new(name); nt = nodes(m); x = value(nt, XR); XRAY_VALUES.append(x); f = add(nt, "ShaderNodeLayerWeight", {"Blend": .30}).outputs["Facing"]
+    m = bpy.data.materials.new(name); nt = nodes(m); x, _ = xmask(nt); f = add(nt, "ShaderNodeLayerWeight", {"Blend": .30}).outputs["Facing"]
     g = add(nt, "ShaderNodeAddShader", {0: add(nt, "ShaderNodeBsdfTransparent").outputs[0], 1: add(nt, "ShaderNodeEmission", {"Color": (*color, 1), "Strength": math_(nt, "MULTIPLY", math_(nt, "MULTIPLY", math_(nt, "POWER", f, 2.6), .42), x)}).outputs[0]}); add(nt, "ShaderNodeOutputMaterial", {"Surface": g.outputs[0]}); return m
 
 def blob(name, c, r, mat, shape=None, seg=40):
