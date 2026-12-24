@@ -197,6 +197,8 @@ export function punchAt(line, i, words) { const w = words.filter((q) => q.line =
 export function settle(script) {
   const L = script.lines; if (!L.length) return script;
   L.forEach((l) => { if (!DELIVERY.includes(l.delivery)) l.delivery = "normal"; }); L[0].delivery = "hook"; L.at(-1).delivery = "outro"; const hit = impactOf(L);
+  // The first thing on screen is always the character, never the crowd or the board alone.
+  if (["fans", "board", "feet"].includes(L[0].shot)) L[0].shot = "sprint";
   L.forEach((l, i) => {
     const said = l.text.toLowerCase().replace(/[^a-z0-9%$.' -]/g, ""); l.emphasis = (Array.isArray(l.emphasis) ? l.emphasis : [l.emphasis]).filter(Boolean).map((e) => String(e).trim()).filter((e) => said.includes(e.toLowerCase().replace(/[^a-z0-9%$.' -]/g, ""))).slice(0, 2);
     const p = Number(l.pause_after_ms); l.pause_after_ms = Math.round(Math.max(40, Math.min(700, Number.isFinite(p) && p > 0 ? p : PAUSE[l.delivery]))); if (i === L.length - 1) l.pause_after_ms = 0;

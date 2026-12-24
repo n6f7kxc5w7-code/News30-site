@@ -218,7 +218,7 @@ const shotsFor = (topic) => Object.entries(SHOTS).filter(([, v]) => v.use[topic]
 const ABOUT = {
   injury: () => ({ what: "This one follows a made-up player into the moment a body part gives way, and goes inside the leg to see it happen",
     who: `- The character is "he" ("she" if the story is about women's sport): a nameless, made-up player in a made-up match. Never the person in the news.
-- scene: the match clock and score on our scoreboard are fiction, and the ONLY things you may invent. Say at most the time left and that the score is tied, and put the same in "scene".`,
+- scene: the match clock and score on our scoreboard are fiction, and the ONLY things you may invent. Say at most the time left and that the score is tied, and put the same in "scene". Line 1 shows the runner himself (shot "sprint").`,
     order: "board, fans or feet, sprint, sprint, slow (time slows down), xray, xray, xray, slow, xray, xray, injury (the one word), xray, pullup, hold, recovery, recovery, hold (the twist), hold (headline), end",
     impact: `"Pop.", "Snap." or "Tear."`,
     shape: `"scene": {"clock": "1:30", "score": [21, 21], "period": "4TH"}, "speed": {"value": 19, "unit": "mph"} (only if a source gives a sprint speed AND a line says it; otherwise leave it out), "recovery": [{"name": "Mild strain", "time": "up to 3 weeks", "weeks": 3}],`,
@@ -260,7 +260,7 @@ STRUCTURE
 5. The impact: ONE word alone on its own line, delivery "punch": ${a.impact}.
 6. What it does and what it feels like, in short lines.
 7. The twist, set up in your own words ("And here's the brutal part:"), delivery "punch": the fact people repeat to a friend.
-8. The second-to-last line ties back to the headline and, if you can, echoes line 1. It has headline: true.
+8. The second-to-last line ties back to the headline and echoes an image or word from line 1 ("One step. That is the injury behind this headline."). Never the flat "X is behind the headline". It has headline: true.
 9. The last line is exactly: "${LAST_LINE}"
 STYLE
 - Present tense. 18 to 28 lines, ${WORDS.min}-${WORDS.max} words in total, last line included. One sentence per line, 4 to 12 words, some of only two or three. Every line is one shot, so every line shows something new.
@@ -349,7 +349,7 @@ HOW STRICT
 - Every claim in the sentence must be covered. If the quote proves only half of it, the item is unsupported: fix it by dropping the other half.
 - Simple arithmetic from a number in the sources (doubling, dividing by a well-known size or population, unit conversion, rounding) is "supported" if it is correct: quote the number it starts from and show the sum in "why". Check the sum yourself.
 - The scene is made up: a nameless player ("he", "she") or an ordinary person ("you"), the time left, a tied score, the crowd, being tired. That is "no_claim". But what happens inside the body, and anything about players or people in general, must be in the sources.
-- The line about the headline must not say or suggest that this made-up scene is what happened to the person in the news.
+- The line about the headline must not say or suggest that this made-up scene is what happened to the person in the news. Echoing the opening's wording is fine as long as it only names the kind of injury or event; a correction keeps that echo.
 - A one-word sound like "Pop." or "Snap." is "no_claim" if a source says the injury can pop, snap or tear.
 - The title and the hook may be dramatic but must be true. A title needs no quote of its own words, only a source for what it claims.
 - A fix keeps the script's voice: short, spoken, present tense, under 12 words, no medical jargon, no copied textbook sentences.
