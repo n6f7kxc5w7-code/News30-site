@@ -97,7 +97,7 @@ def figure(sc, D, frames, look, start=0, rival=False, fps=24):
         for i, lst in enumerate(wl):
             for j, w in lst: gs[j].add([i], w, "REPLACE")
         md = o.modifiers.new("rig", "ARMATURE"); md.object = arm; md.use_deform_preserve_volume = True
-        if o is not objs[0] and o not in clothes: continue
+        if o is not objs[0] and o not in clothes or o.get("hard"): continue
         cs = o.modifiers.new("soft", "CORRECTIVE_SMOOTH"); cs.factor = .5; cs.iterations = 5; cs.use_only_smooth = True
         ss = o.modifiers.new("sub", "SUBSURF"); ss.levels = ss.render_levels = 1
     rest = {n: ad.bones[n].matrix_local.copy() for n in D["bones"]}
@@ -143,6 +143,7 @@ def build(tl, only=None):
     span = {}; [span.setdefault(sh["kind"], []).append((b0, b0 + n)) for sh, b0, n in blocks]
     def only_in(objs, *ks): ticks.append(lambda f: [setattr(o, "hide_render", not any(a <= f < b for k in ks for a, b in span.get(k, []))) for o in objs])
     me = figure(sc, D, frames, look, fps=fps)
+    if lib: lib_objs += stage.carry(lib, frames)
     if any(k in span for k in acts.ALONE): ticks.append(lambda f: [setattr(o, "hide_render", any(a <= f < b for k in acts.ALONE for a, b in span.get(k, []))) for o in me])
     for sh, b0, n in blocks:
         if sh["kind"] == "clash": only_in(figure(sc, D, M.clash(B, sh["frames"] / fps, fps, target or "knee")[1], look, b0, True, fps), "clash")

@@ -243,9 +243,11 @@ def prop(name, group, size=None):
     """@prop("laptop", "tech"): fills a Mold; stands on z = 0, front to -Y."""
     def reg(f): PROPS[name] = dict(make=f, group=group); return f
     return reg
+TAKEN = {"stadium", "track", "office", "city", "clinic", "grid lab", "bloodstream", "football", "soccer", "basketball", "baseball", "athletics", "open"}     # the older places keep their names
 def place(name, group, outfit="casual", move="stand", also=(), indoor=False, title=None):
     """@place("tennis court", "sports"): fills a Kit. outfit and move: what
     the Runner wears and does there by default; also: other moves that suit."""
+    if name in TAKEN: raise ValueError(name + " is the name of an older place (blocks.mjs)")
     def reg(f): SETS[name] = dict(make=f, group=group, outfit=outfit, move=move, also=list(also), indoor=indoor, title=title or name[0].upper() + name[1:]); return f
     return reg
 

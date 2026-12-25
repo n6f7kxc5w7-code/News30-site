@@ -12,7 +12,8 @@ from bl import *
 import runner
 
 TEAL, DEEP, WHITE, NAVY = srgb("#2C7A84"), srgb("#17454D"), srgb("#E9E4D8"), srgb("#1B2536")
-LOOKS = ("football", "soccer", "basketball", "baseball", "athletics", "office", "casual", "crew")
+LOOKS = ("football", "soccer", "basketball", "baseball", "athletics", "office", "casual", "crew",
+         "doctor", "scientist", "astronaut", "builder", "pilot", "judge", "chef", "student", "boxer", "swimmer", "winter", "racer")     # the last twelve: outfits_work.py
 SHOES = {"football": srgb("#1D2326"), "soccer": srgb("#E9E4D8"), "basketball": srgb("#E9E4D8"), "baseball": srgb("#1D2326"), "athletics": srgb("#E9E4D8"), "office": srgb("#16110E"), "casual": srgb("#E9E4D8"), "crew": srgb("#23201C")}
 RIVAL = (srgb("#8C4A35"), srgb("#4A241C"), srgb("#D8C9A8"))     # the other player: plain rust and sand
 
@@ -113,7 +114,7 @@ def dress(D, look, rival=False):
 def _dress(D, look):
     """→ (garment objects, their weights, body faces still visible, shoe material)"""
     T = Tailor(D); L = look; x, y, z = T.P.T; ang = np.abs(np.degrees(np.arctan2(y - T.h("upperleg01.L")[1], np.maximum(np.abs(x) - .085, -.2))))   # 0 = outer side of the leg
-    shoe = body_material("shoes", SHOES[L], .35 if L == "office" else .5); C = lambda a, b, u: np.clip((u - a) / (b - a), 0, 1)
+    shoe = body_material("shoes", shoe_colour(L), .35 if L in ("office", "pilot", "judge") else .5); C = lambda a, b, u: np.clip((u - a) / (b - a), 0, 1)
     pads = lambda k: (lambda P: np.stack([np.sign(x) * k * .55 * G, 0 * x, k * G], 1))
     sh = T.h("upperarm01.L"); G = np.exp(-((np.abs(x) - sh[0] * .95) / .070) ** 2 - ((z - sh[2] - .02) / .085) ** 2) * C(.065, .125, np.abs(x))
     low = T.hipz - T.kneez; sockline = lambda top: np.where(T.arm > .3, -1, top - z)
@@ -148,8 +149,12 @@ def _dress(D, look):
         tr = T.garment("trousers", T.bottom(.10, T.anklez - .02), .017 + .010 * C(T.kneez, T.anklez, z), cloth("trousers", [(-1, NAVY)]), soften=18)
         cuff = T.ua + T.fa; T.garment("shirt", np.where(T.arm > .5, np.minimum(cuff + .005 - T.along, T.along - cuff + .07), -1), .009, cloth("shirt", [(-1, WHITE)]), soften=2)
         jm = cloth("jacket", [(-1, NAVY)], .75, extra=suit_front); j = T.garment("jacket", T.top(cuff - .012, .02, .0), .021 + .010 * C(.05, .2, T.along) * (T.arm > .3), jm, soften=14, shape=pads(.014)); T.skirt(j, tr, .040, -.115, .006, jm); T.collar(.066, cloth_plain("collar", WHITE), .612, h=.036)
-    else: raise ValueError("unknown outfit " + L)
+    else: import outfits_work; outfits_work.dress(T, L)
     return T.objs, T.weights, T.body_faces(), shoe
+
+def shoe_colour(L):
+    if L in SHOES: return SHOES[L]
+    import outfits_work, runner; h = outfits_work.WORK[L]; return srgb(h) if h else runner.GREY     # a swimmer is barefoot
 
 def cloth_plain(name, col): return body_material(name, col, .75)
 

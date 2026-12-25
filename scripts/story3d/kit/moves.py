@@ -145,7 +145,7 @@ def f(t, o): a, b = sin(t / 9), sin(t / 4.5); return dict(lean=8 + 5 * a, head=-
 def f(t, o):
     c = t / 1.5; arm = lambda p: (180 + 175 * math.sin(2 * math.pi * p) if False else 90 + 88 * math.cos(2 * math.pi * p)); k = sin(t / .5); return dict(lean=0, head=-24, chest_yaw=14 * sin(c), hipR=6 + 12 * k, kneeR=10 - 6 * k, ankleR=-38, hipL=6 - 12 * k, kneeL=10 + 6 * k, ankleL=-38, shR=arm(c), elR=30 + 40 * max(0, sin(c)), saR=10, shL=arm(c + .5), elL=30 + 40 * max(0, -sin(c)), saL=10, curl=12), dict(air=True, z=o.get("z", -.12), turn=(84, 0, 0), go=1.6)
 @move("ski", 1.8)
-def f(t, o): w = sin(t / 1.8); return dict(lean=34, side=8 * w, head=-24, hipR=62 + 8 * w, kneeR=72 + 8 * w, ankleR=10, hipL=62 - 8 * w, kneeL=72 - 8 * w, ankleL=10, abdR=2, abdL=2, shR=34, elR=70, saR=18, shL=34, elL=70, saL=18, curl=80), dict(turn=(0, 13 * w, 0), go=11.)
+def f(t, o): w = sin(t / 1.8); return dict(lean=36, side=9 * w, head=-26, chest_yaw=6 * w, abdR=0, abdL=0, shR=34, elR=70, saR=18, shL=34, elL=70, saL=18, curl=80), dict(hip=.60 + .05 * w * w, feet={"L": (.02, .083), "R": (.02, .083)}, go=4.)
 # ── the crowd ──
 @move("cheer", 1.2)
 def f(t, o): w = sin(t / .6); c = max(0, -w); return dict(lean=-4 + 2 * w, head=-14, shR=156 + 9 * w, elR=36 - 12 * w, shL=150 + 9 * w, elL=46 - 12 * w, saR=20, saL=22, kneeR=5 + 18 * c, kneeL=3 + 18 * c, hipR=3 + 9 * c, hipL=-2 + 9 * c, ankleR=2 + 9 * c, ankleL=5 + 9 * c, curl=74), {}
@@ -177,6 +177,7 @@ def pose(B, name, t, **o):
     r, how = MOVES[name]["f"](t, o); a = {**BASE, **r}; F = B.fk(a); hip = min(F["upperleg01.L"][1][2], F["upperleg01.R"][1][2]); warm = o.get("warm")
     if "seat" in how:
         z = how["seat"] + .09 - hip; fy = -.40 if how["seat"] > .3 else -.46; _legs(B, a, F, z, how.get("feet") or {"L": (fy, .083), "R": (fy, .083)}); F = B.fk(a)
+    elif "hip" in how: z = how["hip"] - hip; _legs(B, a, F, z, how["feet"]); F = B.fk(a)      # knees bent, feet on the ground
     elif "lie" in how or how.get("air"): z = 0.
     else: z = -min(p[:, 2].min() for p in B.soles(F).values()) + how.get("z", 0)
     for S, g in (how.get("hands") or {}).items():

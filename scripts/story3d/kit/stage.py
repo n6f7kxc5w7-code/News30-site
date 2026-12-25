@@ -29,7 +29,7 @@ def world(sc, k):
 
 # ── in a video (scene.py): the same set, with the shots of a timeline ──
 LIB = None
-STAR = lambda st: {q: v for q, v in st.items() if q not in ("at", "face", "move", "hold", "hand", "near", "follow", "ball") and v is not None}
+STAR = lambda st: {q: v for q, v in st.items() if q not in ("at", "face", "move", "hold", "hand", "ride", "near", "follow", "ball") and v is not None}
 def ready(name, night):
     global LIB
     core.reset(); people.reset(); LIB = k = Kit(name, night); k.spec["make"](k); return k
@@ -52,7 +52,7 @@ def build(name, night=False, look=None, move=None, seconds=3., fps=12, runner=Tr
     import scene; sc = bpy.context.scene; k = Kit(name, night); k.spec["make"](k); st = k.star; move = move or st.get("move") or k.spec["move"]; look = look or k.spec["outfit"]
     k.frames = moves.clip(people.BODY, move, seconds, fps, at=st["at"], face=st["face"], **STAR(st)); k.fps = fps
     k.runner = scene.figure(sc, people.D, k.frames, look, start=0, fps=fps) if runner else []
-    if st.get("hold"): carry(k, st["hold"], st.get("hand", "R"))
+    k.runner = list(k.runner) + (carry(k, k.frames) if runner else [])
     at = k.where(0.); [setattr(m.cycles, "emission_sampling", "NONE") for m in bpy.data.materials if any(q in m.name for q in ("grey", "hair", "k_"))]
     # Two lamps that model the Runner wherever the set's own light comes from.
     p = k.key["power"]; f = math.radians(st["face"]) * .5; side = lambda x, y, z: at + V(x * math.cos(f) - y * math.sin(f), x * math.sin(f) + y * math.cos(f), z)
@@ -61,14 +61,20 @@ def build(name, night=False, look=None, move=None, seconds=3., fps=12, runner=Tr
         for l in k.lights[n0:]: l.parent = rig
         for i, f_ in enumerate(k.frames): rig.location = (f_["root"][0] - at[0], f_["root"][1] - at[1], 0); rig.keyframe_insert("location", frame=i)
     world(sc, k); cd = bpy.data.cameras.new("cam"); cam = bpy.data.objects.new("cam", cd); sc.collection.objects.link(cam); sc.camera = cam; cd.sensor_fit = "VERTICAL"; cd.sensor_height = 36; cd.clip_start = .03; cd.clip_end = 6000; return k, sc, cam
-def carry(k, name, S="R"):
-    """Something in the Runner's hand; its handle at z = 0, pointing up."""
-    o = k.link("held", k.mesh(name)); o.rotation_mode = "QUATERNION"; b = people.BODY.b; prev = None
-    for i, f in enumerate(k.frames):
+def carry(k, frames, start=0):
+    """What the set gives the Runner: star["hold"] in his hand (its handle at
+    z = 0, pointing up), star["ride"] under his feet."""
+    st = k.star; b = people.BODY.b; out = []
+    if st.get("ride"):
+        o = k.link("ride", k.mesh(st["ride"])); out.append(o)
+        for i, f in enumerate(frames): R = f["fk"]["root"][0]; o.location = (f["root"][0], f["root"][1], st["at"][2]); o.rotation_euler = (0, 0, math.radians(st["face"])); o.keyframe_insert("location", frame=start + i); o.keyframe_insert("rotation_euler", frame=start + i)
+    if not st.get("hold"): return out
+    S = st.get("hand", "R"); o = k.link("held", k.mesh(st["hold"])); o.rotation_mode = "QUATERNION"; prev = None; out.append(o)
+    for i, f in enumerate(frames):
         W, p = f["fk"]["wrist." + S]; hd = W @ (b["finger3-1." + S]["h"] - b["wrist." + S]["h"]); ax = W @ b["fingeraxis" + S]; z = -ax / np.linalg.norm(ax); y = hd - z * (hd @ z); y /= np.linalg.norm(y); R = np.stack([np.cross(y, z), y, z], 1); q = Matrix(R.tolist()).to_quaternion()
         if prev and prev.dot(q) < 0: q = -q
-        prev = q; o.location = p + f["root"] + hd * 1.15; o.rotation_quaternion = q; o.keyframe_insert("location", frame=i); o.keyframe_insert("rotation_quaternion", frame=i)
-    k.runner.append(o)
+        prev = q; o.location = p + f["root"] + hd * 1.15; o.rotation_quaternion = q; o.keyframe_insert("location", frame=start + i); o.keyframe_insert("rotation_quaternion", frame=start + i)
+    return out
 def where(k, u):
     """Where the Runner is on the ground (he may be running)."""
     f = k.frames[int(round(u * (len(k.frames) - 1)))]["root"]; return V(f[0], f[1], k.star["at"][2])
@@ -105,7 +111,7 @@ def check(k, sc, cam):
     for c in range(len(k.cams)):
         for u in (0, .5, 1):
             pos, to = aim(k, cam, c, u); d = Vector(to) - Vector(pos); h, loc, _, _, ob, _ = sc.ray_cast(dg, Vector(pos), d.normalized(), distance=max(.1, d.length * .8))
-            if h and ob not in hide and (loc - Vector(pos)).length < min(1.2, d.length * .5): bad.append("camera %d (%s) looks into %s at %.0f%%" % (c + 1, k.cams[c][0], ob.name, u * 100))
+            if h and ob not in hide and not ob.name.startswith(("beam", "puff", "swarm")) and (loc - Vector(pos)).length < min(1.2, d.length * .5): bad.append("camera %d (%s) looks into %s at %.0f%%" % (c + 1, k.cams[c][0], ob.name, u * 100))
     return bad
 
 def shoot(k, sc, cam, c, u, frame, path, w, h, samples):

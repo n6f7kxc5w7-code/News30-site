@@ -1,5 +1,60 @@
 {
  "sets": {
+  "trading floor": {
+   "group": "money",
+   "indoor": true,
+   "outfit": "office",
+   "moves": [
+    "shocked",
+    "point",
+    "argue",
+    "phone",
+    "celebrate",
+    "look up"
+   ],
+   "cameras": [
+    "towards him",
+    "around him",
+    "over the floor"
+   ],
+   "life": [
+    "traders",
+    "people",
+    "people walking",
+    "moving screens",
+    "running ticker",
+    "falling paper",
+    "floating dust"
+   ]
+  },
+  "open-plan office": {
+   "group": "city",
+   "indoor": true,
+   "outfit": "office",
+   "moves": [
+    "talk",
+    "point",
+    "type",
+    "phone",
+    "argue",
+    "shocked",
+    "celebrate"
+   ],
+   "cameras": [
+    "towards him",
+    "around him",
+    "past the desks"
+   ],
+   "life": [
+    "birds",
+    "people at work",
+    "people",
+    "people walking",
+    "moving screens",
+    "coffee steam",
+    "floating dust"
+   ]
+  },
   "football stadium": {
    "group": "sports",
    "indoor": false,
@@ -194,18 +249,136 @@
     "camera flashes",
     "floating dust"
    ]
+  },
+  "boxing ring": {
+   "group": "sports",
+   "indoor": true,
+   "outfit": "boxer",
+   "moves": [
+    "box",
+    "celebrate",
+    "stand",
+    "sweat",
+    "fall"
+   ],
+   "cameras": [
+    "low, through the ropes",
+    "around the fight",
+    "from the seats"
+   ],
+   "life": [
+    "people",
+    "ringside crowd",
+    "cheering crowd",
+    "moving spotlights",
+    "moving screens",
+    "phone lights",
+    "sweat drops",
+    "floating dust"
+   ]
+  },
+  "race track": {
+   "group": "sports",
+   "indoor": false,
+   "outfit": "racer",
+   "moves": [
+    "celebrate",
+    "stand",
+    "wave",
+    "talk",
+    "run"
+   ],
+   "cameras": [
+    "pit lane, low",
+    "around him",
+    "over the pit wall"
+   ],
+   "life": [
+    "drifting clouds",
+    "racing cars",
+    "people",
+    "waving flags",
+    "cheering crowd",
+    "moving screens",
+    "birds",
+    "tyre smoke",
+    "floating dust"
+   ]
+  },
+  "swimming pool": {
+   "group": "sports",
+   "indoor": true,
+   "outfit": "swimmer",
+   "moves": [
+    "stand",
+    "sweat",
+    "wave",
+    "celebrate",
+    "shiver",
+    "jump"
+   ],
+   "cameras": [
+    "from the edge",
+    "around him",
+    "over the lanes"
+   ],
+   "life": [
+    "rippling water",
+    "people",
+    "splashes",
+    "swimmers",
+    "cheering crowd",
+    "people walking",
+    "moving screens",
+    "waving flags",
+    "steam over the water"
+   ]
+  },
+  "ski slope": {
+   "group": "sports",
+   "indoor": false,
+   "outfit": "winter",
+   "moves": [
+    "ski",
+    "celebrate",
+    "wave",
+    "shiver",
+    "stand",
+    "fall"
+   ],
+   "cameras": [
+    "low on the snow",
+    "around him",
+    "up the slope"
+   ],
+   "life": [
+    "drifting clouds",
+    "people",
+    "skiers",
+    "chairlift",
+    "chimney smoke",
+    "cheering crowd",
+    "waving flags",
+    "snow gun",
+    "falling snow"
+   ]
   }
  },
  "props": {
   "block": "building",
+  "chalet": "building",
   "door": "building",
+  "glass wall": "building",
+  "lift pylon": "building",
   "rope post": "building",
+  "window wall": "building",
   "bottle": "food",
   "cup": "food",
   "bed": "furniture",
   "cabinet": "furniture",
   "chair": "furniture",
   "desk": "furniture",
+  "divider": "furniture",
   "folding chair": "furniture",
   "lamp": "furniture",
   "locker": "furniture",
@@ -215,9 +388,11 @@
   "sofa": "furniture",
   "stool": "furniture",
   "table": "furniture",
+  "trading desk": "furniture",
   "microphone": "media",
   "photographer light": "media",
   "tv camera": "media",
+  "ticker": "money",
   "bush": "nature",
   "grass tuft": "nature",
   "palm tree": "nature",
@@ -225,16 +400,24 @@
   "plant": "nature",
   "rocks": "nature",
   "tree": "nature",
+  "coffee machine": "office",
+  "desk phone": "office",
+  "folders": "office",
   "lectern": "office",
   "papers": "office",
+  "printer": "office",
+  "sticky notes": "office",
+  "water cooler": "office",
   "whiteboard": "office",
   "ad board": "sport",
   "basketball": "sport",
   "boots": "sport",
   "bottle rack": "sport",
+  "boxing ring": "sport",
   "cooler": "sport",
   "dugout": "sport",
   "dumbbells": "sport",
+  "flag line": "sport",
   "floodlight": "sport",
   "football": "sport",
   "goal posts": "sport",
@@ -242,16 +425,26 @@
   "hoop": "sport",
   "hurdle": "sport",
   "javelin": "sport",
+  "kickboard": "sport",
   "kit bag": "sport",
+  "lifeguard chair": "sport",
+  "round bell": "sport",
   "scoreboard": "sport",
   "seat row": "sport",
+  "ski poles": "sport",
+  "skis": "sport",
+  "slalom gate": "sport",
+  "snow gun": "sport",
   "soccer ball": "sport",
   "soccer goal": "sport",
+  "start gantry": "sport",
   "starting block": "sport",
+  "starting platform": "sport",
   "tennis ball": "sport",
   "tennis net": "sport",
   "tennis racket": "sport",
   "trophy": "sport",
+  "tyre stack": "sport",
   "umpire chair": "sport",
   "barrier": "street",
   "bench": "street",
@@ -267,6 +460,8 @@
   "ambulance": "vehicle",
   "bus": "vehicle",
   "car": "vehicle",
+  "chairlift chair": "vehicle",
+  "race car": "vehicle",
   "small car": "vehicle",
   "suv": "vehicle",
   "taxi": "vehicle",
@@ -277,7 +472,9 @@
   "wall clock": "wall",
   "barrel": "work",
   "box": "work",
-  "crate": "work"
+  "crate": "work",
+  "jack": "work",
+  "tool trolley": "work"
  },
  "outfits": [
   "football",
@@ -287,7 +484,19 @@
   "athletics",
   "office",
   "casual",
-  "crew"
+  "crew",
+  "doctor",
+  "scientist",
+  "astronaut",
+  "builder",
+  "pilot",
+  "judge",
+  "chef",
+  "student",
+  "boxer",
+  "swimmer",
+  "winter",
+  "racer"
  ],
  "moves": [
   "argue",

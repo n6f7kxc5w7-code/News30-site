@@ -10,6 +10,7 @@ teams or buildings. Real size, metres.
 | `core.py` | Toolbox: shared materials (`M("wood")`, `"glow:amber:4"`), screens, `Mold` (one mesh per prop), `Kit` (a set: put things in it, make them move, light it, film it) |
 | `props_*.py` | `@prop("laptop", "tech")` |
 | `sets_*.py` | `@place("press room", "sports", outfit, move)` |
+| `../outfits_work.py` | The Runner's work clothes: doctor, scientist, astronaut, builder, pilot, judge, chef, student, boxer, swimmer, winter, racer. `python -m kit.wardrobe out doctor` takes their picture |
 | `people.py` | Low-poly background people: 31 kinds, varied skin, hair, clothes and height. They share the Runner's skeleton |
 | `moves.py` | `@move("wave", 1.2)`: movements for both the Runner and the people |
 | `stage.py` | Lights, dresses, checks and films one set |

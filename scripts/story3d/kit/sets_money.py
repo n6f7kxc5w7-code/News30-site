@@ -1,0 +1,35 @@
+"""Work and money: trading floor, office."""
+from .core import *
+
+def city_view(k, y, x=(-30, 30), n=14, z=-40, lo=36, hi=75):
+    """What is outside a high window."""
+    for i in range(n): xx = x[0] + (x[1] - x[0]) * (i + .5) / n; k.put("block", (xx + k.rng.uniform(-1, 1), y + k.rng.uniform(0, 26), z), air=True, ok=True, w=float(round(k.rng.uniform(5, 8))), h=float(round(k.rng.uniform(lo, hi) / 3) * 3), kind=int(k.rng.integers(4)), night=k.night)
+
+@place("trading floor", "money", "office", "shocked", ("point", "argue", "phone", "celebrate", "look up"), indoor=True)
+def f(k):
+    k.indoor(.24, haze=(9, 60, .4, "#17303A")); k.room(24, 30, 6.2, "petrolwall", "greycarpet", "darkconcrete", y0=-8); k.star.update(at=(0, 0, 0))
+    for r, y in enumerate((3.4, 6.6, 9.8, 13.0)):
+        for i, x in enumerate((-8.4, -6.4, -4.4, 4.4, 6.4, 8.4) if r < 1 else (-9.2, -7.2, -5.2, -2.6, -.6, 1.4, 4.4, 6.4, 8.4)): k.put("trading desk", (x, y, 0), 0, seed=(i * 3 + r) % 7); k.put("office chair", (x, y - .85, 0), 180 + 8 * (i % 3 - 1), ok=True)
+    pts = [(x, y - .82, 0, 180) for r, y in enumerate((3.4, 6.6, 9.8, 13.0)) for i, x in enumerate((-8.4, -6.4, -4.4, 4.4, 6.4, 8.4) if r < 1 else (-9.2, -7.2, -5.2, -2.6, -.6, 1.4, 4.4, 6.4, 8.4)) if (i * 7 + r * 3) % 5 != 0]; k.crowd(pts, ("type", "sit talk", "type", "sit cheer"), ("office", "suit", "dress", "office"), 14, 180, 6, 0, "traders", seat=.49)
+    [k.person(m, p, f_, st, fine=True) for m, p, f_, st in (("argue", (-2.3, 1.7, 0), 70, "suit"), ("phone", (2.6, 1.5, 0), -25, "office"), ("point", (-3.6, .5, 0), 130, "dress"), ("shocked", (3.7, 4.6, 0), 200, "suit"), ("wave", (-.9, 5.0, 0), 160, "office"))]
+    k.walkers([(2.9, 16, 0), (2.9, 7.6, 0), (3.1, 2.8, 0), (2.4, -3.5, 0), (1.9, -7, 0)], 3, ("suit", "office", "dress"), fine=True); k.walkers([(-11, 15.2, 0), (11, 15.2, 0)], 5, ("office", "suit", "dress", "casual"))
+    [k.screen((x, 21.8, z), 5.2, 2.0, q, 0, 2.2, i) for i, (x, z, q) in enumerate(((-8.4, 4.4, "line"), (-2.8, 4.4, "bars"), (2.8, 4.4, "map"), (8.4, 4.4, "line"), (-8.4, 2.1, "rows"), (-2.8, 2.1, "line"), (2.8, 2.1, "rows"), (8.4, 2.1, "bars")))]; k.put("ticker", (0, 11.4, 4.75), air=True, w=16., h=.62); k.put("ticker", (0, 1.9, 5.2), air=True, w=9., h=.42); k.live("running ticker"); k.build("hangers", lambda b: [b.rod((x, y, z), (x, y, 6.2), .02, "steel") for x, y, z in ((-7.6, 11.45, 5), (0, 11.45, 5), (7.6, 11.45, 5), (-4.2, 1.95, 5.4), (4.2, 1.95, 5.4))])
+    [k.put("wall clock", (-11.93, 4 + 2.2 * i, 4.4), 90, air=True) for i in range(4)]; [k.spin(k.put("clock hand", (-11.88 + .004 * j, 4 + 2.2 * i, 4.4), 90, air=True, l=l, m=m), sp, 0) for i in range(4) for j, (l, m, sp) in enumerate(((.10, "black", 1), (.14, "black", 6)))]; k.panels((-8, 0, 8), (-3, 2.4, 7.4, 12.4, 17), 6.2, (2.4, .22), 130); k.build("beams", lambda b: [b.box((0, y, 6.05), (24, .3, .3), "iron") for y in (0, 5, 10, 15, 20)] + [b.tube([(x, -8, 5.7), (x, 21.8, 5.7)], .22, "steel", 12) for x in (-10.4, 10.4)])
+    k.fall(34, (-3.4, -1.6, 0), (3.4, 4.5, 4.4), "paper", .055, .55, (.12, 0), "falling paper", "flake", .5, (.75, 1, 1)); k.dust(110, (-5, -4, .3), (5, 8, 5)); [k.put(*a, **o) for a, o in ((("folders", (-6.05, 3.2, .76), 12), dict(ok=True)), (("cup", (6.95, 3.12, .76)), dict(ok=True)), (("bin", (-3.2, 2.6, 0)), {}), (("bin", (2.9, 4.4, 0)), {}), (("plant", (-11.2, -1.5, 0)), dict(h=1.8)), (("plant", (11.2, -1.0, 0)), dict(h=1.8, seed=2)))]; k.area((0, 19, 4), (0, 6, 1), 9, 240, (.6, .9, 1), 3)
+    k.push("towards him", (.85, -4.3, 1.2), (.45, -3.1, 1.3), (0, 0, 1.25), (0, 0, 1.3), 32); k.orbit("around him", (0, 0, 1.3), (-40, 28), (3.3, 2.9), (1.5, 1.2), 32); k.push("over the floor", (-3.4, -6.2, 4.4), (-2.2, -4.8, 3.6), (.2, 5, 1.4), (.1, 5.4, 1.6), 29)
+
+@place("open-plan office", "city", "office", "talk", ("point", "type", "phone", "argue", "shocked", "celebrate"), indoor=True)
+def f(k):
+    k.indoor(.44); w, d, h = 13., 15., 3.2; k.room(w, d, h, "wall", "greycarpet", "plaster", y0=-5, back=False); k.put("window wall", (0, 10, 0), w=13., h=3.2, n=7); city_view(k, 34, (-60, 60), 22); k.star.update(at=(0, 0, 0)); k.birds(6, (4, 40, 3), 16, speed=6)
+    for y in (3.3, 6.4):
+        for i, x in enumerate((-4.6, -2.6, 2.6, 4.6)):
+            k.put("desk", (x, y, 0), 180, top="palewood"); k.put("office chair", (x, y + .82, 0), 10 * (i % 3 - 1), m=("teal", "dark")[i % 2], ok=True); k.put("monitor", (x - .1, y - .12, .74), 180, ok=True, kind=("rows", "bars", "code", "line")[(i + int(y)) % 4], seed=i); k.put("keyboard", (x - .1, y + .16, .74), 180, ok=True); k.put(("cup", "papers", "plant", "folders")[i], (x + .52, y + .05, .74), 20 * i, ok=True, **(dict(h=.34) if i == 2 else {}))
+    k.crowd([(x, y + .80, 0, 0) for y in (3.3, 6.4) for i, x in enumerate((-4.6, -2.6, 2.6, 4.6)) if (x, y) != (2.6, 6.4)], ("type", "type", "sit talk"), ("office", "casual", "dress", "suit"), 8, 0, 5, 0, "people at work", seat=.49)
+    [k.put("divider", (x, 4.62, 0), w=3.6) for x in (-3.6, 3.6)]; [k.person(m, p, f_, st, fine=True) for m, p, f_, st in (("listen", (1.35, 1.25, 0), -40, "dress"), ("hold", (-1.5, 1.6, 0), 40, "office"))]; k.walkers([(5.9, 8.6, 0), (.5, 8.6, 0), (.35, 5.0, 0), (.5, 2.2, 0), (1.0, 5.0, 0), (.9, 8.2, 0), (-5.6, 8.7, 0)], 3, ("office", "suit", "casual"), fine=True)
+    k.put("whiteboard", (-6.1, 1.2, 0), 78); k.put("sticky notes", (-6.44, 4.6, 1.6), 90, air=True); k.put("printer", (6.05, 1.9, 0), -90); k.put("water cooler", (6.15, .6, 0), -90); k.put("shelf", (6.25, 4.6, 0), -90, w=1.6, seed=4); k.put("plant", (-5.9, -.9, 0), h=1.7); k.put("plant", (5.9, 9.1, 0), h=2.0, seed=3); k.put("plant", (-5.9, 9.2, 0), h=1.5, seed=1); k.put("bin", (3.75, 2.6, 0)); k.screen((-6.42, 7.3, 1.85), 1.9, 1.07, "bars", 90, 1.6)
+    k.put("round table", (3.1, -.6, 0), r=.42, h=1.02); k.put("coffee machine", (3.1, -.5, 1.02), ok=True); k.put("cup", (2.86, -.78, 1.02), ok=True, m="coral"); k.put("laptop", (3.3, -.82, 1.02), -20, ok=True, kind="line"); k.puffs((2.86, -.78, 1.14), 5, .34, .018, 3, .10, lean=(.1, 0), what="coffee steam", spread=.01)
+    k.panels((-3.4, 0, 3.4), (-2.2, 1.4, 5.0, 8.0), h, (1.2, .3), 62); k.build("duct", lambda b: b.tube([(-6.4, 2.6, 2.95), (6.4, 2.6, 2.95)], .16, "steel", 14)); k.dust(130, (-4, -3, .3), (4, 6, 3)); k.build("blinds", lambda b: [b.box((x, 9.86, z), (1.7, .03, .012), "cream") for x in (-5.57, -1.86, 5.57) for z in np.arange(2.0, 3.1, .055)])
+    if not k.night: k.area((0, 9.6, 2.0), (0, 0, .6), 10, 420, (.86, .95, 1), 2.2); k.sun(35, 40, 3.4, (1, .93, .84))
+    k.push("towards him", (.9, -3.9, 1.35), (.5, -2.8, 1.3), (0, 0, 1.2), (0, 0, 1.25), 32); k.orbit("around him", (0, 0, 1.2), (40, -30), (3.0, 2.7), (1.25, 1.5), 31); k.push("past the desks", (-2.9, -4.0, 2.4), (-2.1, -3.1, 2.1), (.3, 2.2, 1.0), (.3, 2.4, 1.05), 29)
+@prop("divider", "furniture")
+def f(b, w=3.6, h=1.25, m="deep"): b.box((0, 0, h / 2 + .06), (w, .05, h - .12), m, .012); b.box((0, 0, h), (w, .06, .025), "steel"); [b.box((x, 0, .03), (.05, .40, .06), "steel", .01) for x in (-w / 2 + .1, w / 2 - .1)]
