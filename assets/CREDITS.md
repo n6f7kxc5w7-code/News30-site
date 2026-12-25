@@ -11,3 +11,9 @@ Everything here may be used, changed and shared freely (CC0 1.0, public domain).
 Made by us in code, with no outside files: the Runner's hair and outfits, the
 stadiums, crowd, floodlights, flags and scoreboard, grass and dirt, the grid
 lab, the anatomy, the props and the music. No real clubs, logos or sponsors.
+
+The asset library in `scripts/story3d/kit/` (sets, props, background people,
+movements, outfits, screens) is also made by us in code: no downloaded models,
+textures or motion data. It only uses the two room lights and the base body
+from the table above.
+

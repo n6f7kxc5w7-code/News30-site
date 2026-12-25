@@ -1,0 +1,43 @@
+# The 3D asset library
+
+Sets, props, people, outfits and movements for the "Story behind the headline"
+videos, so a new template only has to name what it needs. Everything is
+modelled in code from simple shapes: no downloads, no real people, brands,
+teams or buildings. Real size, metres.
+
+| File | What |
+| --- | --- |
+| `core.py` | Toolbox: shared materials (`M("wood")`, `"glow:amber:4"`), screens, `Mold` (one mesh per prop), `Kit` (a set: put things in it, make them move, light it, film it) |
+| `props_*.py` | `@prop("laptop", "tech")` |
+| `sets_*.py` | `@place("press room", "sports", outfit, move)` |
+| `people.py` | Low-poly background people: 31 kinds, varied skin, hair, clothes and height. They share the Runner's skeleton |
+| `moves.py` | `@move("wave", 1.2)`: movements for both the Runner and the people |
+| `stage.py` | Lights, dresses, checks and films one set |
+| `catalog.json` | All names, written by `python -m kit.catalog`. `blocks.mjs` and `registry.mjs` read it, so a typo in a template stops at once |
+
+## Use it in a template
+
+```json
+"environments": ["press room", "grid lab"], "place": "press room", "light": "day",
+"outfit": "office", "moves": ["talk", "point"], "shots": { "scene": "what this shot is for" }
+```
+
+`scene` films the set with its three cameras in turn, while the Runner does the
+next movement. In a library set, use `scene` (and any shot in the grid lab); the
+older place shots expect the older places. The Runner's look never changes.
+
+## Look at a set
+
+    pip install bpy==5.3.1 numpy
+    cd scripts/story3d
+    python -m kit.stage "press room" out still     # day and night
+    python -m kit.stage "press room" out clip      # 3 s, one per camera
+    python -m kit.stage "press room" out check     # no picture
+
+## Every set must
+
+- have a foreground, a middle and a background, by day and by night
+- have at least 5 moving details and exactly 3 camera moves
+- pass `check`: nothing floating or sunk, no props inside each other, no camera
+  or Runner inside something
+- show no readable word, number, logo or real product

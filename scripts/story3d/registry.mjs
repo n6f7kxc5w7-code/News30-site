@@ -10,7 +10,7 @@
 //                 draft made from a real story has passed the quality check
 import fs from "fs";
 import { fileURLToPath } from "url";
-import { BLOCKS, ENVIRONMENTS, OVERLAYS, TRANSITIONS } from "./blocks.mjs";
+import { BLOCKS, CATALOG, ENVIRONMENTS, OVERLAYS, TRANSITIONS } from "./blocks.mjs";
 
 const DIR = fileURLToPath(new URL("./templates/", import.meta.url));
 const SOUNDS = ["tear", "snap", "impact", "thud", "boom", "heartbeat", "whoosh", "slowdown", "riser", "ding", "step1", "step2", "step3"];
@@ -21,6 +21,9 @@ function check(t, file) {
   for (const k of ["id", "name", "group", "status", "fits", "environments", "shots", "plain", "overlays", "sfx", "script", "limits", "card", "research", "sources", "youtube"]) if (t[k] === undefined) bad.push("missing " + k);
   if (t.id + ".json" !== file) bad.push("id is " + t.id); if (!["live", "test"].includes(t.status)) bad.push("status must be live or test"); if (bad.length) throw new Error("template " + file + ": " + bad.join(", "));
   known(t.environments, ENVIRONMENTS, "environment"); known(t.overlays, OVERLAYS, "overlay"); known(t.transitions, TRANSITIONS, "transition"); known(t.pick, PICKS, "pick"); known(Object.keys(t.shots), BLOCKS, "shot"); known(t.sfx.map((s) => s.play), SOUNDS, "sound");
+  // The asset library: props, movements and outfits by name; its sets are filmed with "scene".
+  known(t.props, CATALOG.props, "prop"); known(t.moves, CATALOG.moves, "movement"); if (t.light && !["day", "night"].includes(t.light)) bad.push("light must be day or night");
+  if (typeof t.place === "string" && t.place in CATALOG.sets) { known([t.outfit].filter((x) => typeof x === "string"), CATALOG.outfits, "outfit"); for (const k of Object.keys(t.shots)) if (k !== "scene" && BLOCKS[k].set === "place") bad.push(k + " can't be filmed in " + t.place + ", only scene"); } else if (t.shots.scene) bad.push("scene needs a place from the asset library");
   const own = { ...t.shots, end: 1 }, L = t.limits; known([t.plain, ...(t.cutaways || []), ...(t.onlyBefore || []), ...t.sfx.map((s) => s.shot), ...t.script.impact.shots, ...(L.need || []), ...(L.any || []), ...(L.open || []), ...Object.keys(L.most || {}), ...Object.keys(L.exactly || {}), ...(L.before || []).flat()], own, "shot in this template");
   for (const [k, names] of Object.entries(t.camera || {})) known(names, (BLOCKS[k] || { cameras: [] }).cameras, "camera for " + k);
   for (const k of Object.keys(t.shots)) if (BLOCKS[k].once && BLOCKS[k].else && !own[BLOCKS[k].else]) bad.push(k + " needs " + BLOCKS[k].else);

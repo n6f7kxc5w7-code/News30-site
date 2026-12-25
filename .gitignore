@@ -15,3 +15,5 @@ token.json
 # tooling
 .vercel
 .DS_Store
+
+__pycache__/

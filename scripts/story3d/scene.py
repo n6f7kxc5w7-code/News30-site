@@ -123,13 +123,18 @@ def build(tl, only=None):
     """only: indexes of the shots to bake (default: all 3D shots)."""
     bpy.ops.wm.read_factory_settings(use_empty=True); XRAY_VALUES.clear(); PULSE_VALUES.clear(); TEAR_VALUES.clear(); sets.CLOCKS.clear()
     sc = bpy.context.scene; fps = tl["fps"]; target = tl.get("target") or ("knee" if tl.get("contact") else None)
+    # A set of the asset library (kit/) is built first: it says where the
+    # Runner stands in it. Its shots are of the kind "scene".
+    lib = None; old_ = set(bpy.data.objects)
+    if (tl.get("place") or "") and tl["place"] not in places.MOOD: from kit import stage; lib = stage.ready(tl["place"], tl.get("light", "night") == "night")
+    lib_objs = [o for o in bpy.data.objects if o not in old_]
     D = json.load(gzip.open(os.path.join(HERE, "assets/mannequin.json.gz"))); B = M.Body(D["bones"], D["sole"])
     # Every shot is its own block of Blender frames with a spare frame at
     # each end, so motion blur never reaches across a cut.
     frames, blocks = [], []
     for i, sh in enumerate(tl["shots"]):
         if sh["kind"] not in KINDS or (only is not None and i not in only): continue
-        c = acts.clip(B, sh["kind"], sh, tl, fps) or M.clip(B, sh["kind"], "knee" if target == "acl" else target or "knee", sh["frames"] / fps, fps, sh.get("k0", 0), sh.get("k1", 1), sh.get("ramp", False)); blocks.append((sh, len(frames), len(c))); frames += c
+        c = lib and sh["kind"] == "scene" and lib.act(B, sh, fps) or acts.clip(B, sh["kind"], sh, tl, fps) or M.clip(B, sh["kind"], "knee" if target == "acl" else target or "knee", sh["frames"] / fps, fps, sh.get("k0", 0), sh.get("k1", 1), sh.get("ramp", False)); blocks.append((sh, len(frames), len(c))); frames += c
     N = len(frames)
 
     look = tl.get("look", "athletics"); inside = target in organs.FOCUS; kinds = {sh["kind"] for sh, _, _ in blocks}; ticks = []; N = len(frames)
@@ -184,7 +189,7 @@ def build(tl, only=None):
         only_in(list(set(bpy.data.objects) - leg0), "xray", "injury", "recovery", "organ", "trouble", *acts.XRAY)
 
     # ── place ──
-    place = tl.get("place") or look; before = set(bpy.data.objects); AMB, POWER = places.build(place, tl.get("trend", -1)); C = {}; sub = tl.get("subject") or {}; props.KEEP.clear(); props.KEEP.update(o.name for o in bpy.data.objects)
+    place = tl.get("place") or look; before = set(bpy.data.objects); AMB, POWER = places.build(place, tl.get("trend", -1)) if not lib else lib.mood(); C = {}; sub = tl.get("subject") or {}; props.KEEP.clear(); props.KEEP.update(o.name for o in bpy.data.objects)
     facts, tk, extra = acts.build(tl, D, B, frames, blocks, fps); ticks += tk
     if "object" in sub: C = props.scale_scene(sub["object"], sub["size"]); only_in(C["refs"], "compare")
     if "each" in sub and "count" in sub and "volume" not in sub:
@@ -236,7 +241,8 @@ def build(tl, only=None):
             for bursts, cols, size, streak in ((hits, soft_, .0062, .013), (sweat, ((.72, .80, .82),), .0034, .010)):
                 ob, mv = sets.debris(bursts, cols, size=size, streak=streak) if bursts else ([], None)
                 if ob: ticks.append(lambda f, o=ob[0], mv=mv, b0=b0, n=n, tau=tau: (setattr(o, "hide_render", not b0 <= f < b0 + n), mv(tau[f - b0]) if b0 <= f < b0 + n else None))
-    extra_ = set(extra); world_ = [o for o in bpy.data.objects if o not in before and o not in extra_ and not o.name.startswith("debris")]
+    extra_ = set(extra); world_ = [o for o in bpy.data.objects if o not in before and o not in extra_ and not o.name.startswith("debris")] + lib_objs
+    if lib: ticks.append(lambda f: setof(shot_at[f][0]) == "place" and lib.tick(now(f)))
     lab_ = []
     if any(setof(sh) == "lab" for sh, _, _ in blocks): lab_, tk = sets.lab(); lab_ += extra; ticks += [lambda f, k=k: setof(shot_at[f][0]) == "lab" and k(f, now(f)) for k in tk]
     here = {}
@@ -255,6 +261,7 @@ def build(tl, only=None):
     # Shiny things reflect a real room at night (CC0, assets/CREDITS.md).
     im = bpy.data.images.load(os.path.join(HERE, "../../assets/hdri", "studio.exr" if place in ("office", "clinic") else "night.exr"), check_existing=True); env = add(wn, "ShaderNodeTexEnvironment"); env.image = im; refl = add(wn, "ShaderNodeBackground", {0: env.outputs[0], 1: .55 if place in ("office", "clinic") else 1.1}); lp = add(wn, "ShaderNodeLightPath").outputs
     add(wn, "ShaderNodeOutputWorld", {0: add(wn, "ShaderNodeMixShader", {0: lp["Is Camera Ray"], 1: add(wn, "ShaderNodeMixShader", {0: lp["Is Glossy Ray"], 1: bg.outputs[0], 2: refl.outputs[0]}).outputs[0], 2: sky.outputs[0]}).outputs[0]})
+    if lib: bg = stage.world(sc, lib)
 
     # ── lights and camera follow the figure ──
     rig = bpy.data.objects.new("follow", None); sc.collection.objects.link(rig)
@@ -280,6 +287,7 @@ def build(tl, only=None):
             look_ = dict(C, foot=foot, low=target != "concussion", hip=hip, mid=mid, chest=chest, az=az0, close=near_, orbit=orbit, grow=C["grown"](b0 + i) if "grown" in C else 1., fresh=not sh.get("k0", 0))
             new = acts.camera(kind, var, u, look_, b0 + i) or shots.camera(kind, var, sh.get("k0", 0) + (sh.get("k1", 1) - sh.get("k0", 0)) * u if kind == "rise" else u, look_)
             if new: pos, aim, lens = new
+            elif kind == "scene": pos, aim, lens = lib.view(var, u, f["root"], fr[1]["root"])
             elif kind == "flow": pos, aim, lens = organs.AT + [.25 * math.sin(2 * u), 3.0 - 1.6 * u, .15 * math.cos(2.4 * u)], organs.AT + [.35, -9., .1], 30
             elif kind == "sprint":
                 pos, aim, lens = [(hip + [1.25 - .35 * u, -3.9 + 1.0 * u, -.50 + .1 * u], hip + [0, 0, .20 - .08 * u], 45), (hip + [-3.9, -.75 + .6 * u, .05], hip + [0, -.1, .06], 50),
@@ -305,7 +313,7 @@ def build(tl, only=None):
             pos, aim, lens, roll = shots.alive(sh, t, sh["frames"] / fps, pos, aim, lens, mid)
             F_ = b0 + i; cam.location = pos; q = (Vector(aim) - Vector(pos)).to_track_quat("-Z", "Y") @ Matrix.Rotation(math.radians(roll), 3, "Z").to_quaternion()
             if prevq and prevq.dot(q) < 0: q = -q
-            prevq = q; cam.rotation_quaternion = q; cam_d.lens = lens; far_ = float(np.linalg.norm(np.array(aim) - pos)); cam_d.dof.focus_distance = far_; cam_d.dof.aperture_fstop = 4.0 if far_ < 6 and kind != "flow" else 40.; rig.location = tuple(C["ball"][F_][0] - [0, 0, .9]) if kind == "flight" and F_ in C.get("ball", {}) else (0, ysm[i], 0)
+            prevq = q; cam.rotation_quaternion = q; cam_d.lens = lens; far_ = float(np.linalg.norm(np.array(aim) - pos)); cam_d.dof.focus_distance = far_; cam_d.dof.aperture_fstop = 4.0 if far_ < 6 and kind != "flow" else 40.; rig.location = tuple(C["ball"][F_][0] - [0, 0, .9]) if kind == "flight" and F_ in C.get("ball", {}) else (0, ysm[i], 0) if not lib else (f["root"][0], f["root"][1], lib.star["at"][2])
             if 1 <= i <= sh["frames"] - sh.get("freeze", 0):
                 c = q.conjugated() @ (Vector(mid) - Vector(pos)); z_ = lens / 36 / max(1e-6, -c.z); g = sh["frame0"] + i - 1; jobs.append((g, F_))
                 track[g] = [round(.5 + c.x * z_ * tl["height"] / tl["width"], 4), round(.5 - c.y * z_, 4)]   # where the label points
@@ -348,4 +356,4 @@ def curves(o):
     return [fc for l in a.layers for st in l.strips for bag in st.channelbags for fc in bag.fcurves]
 
 LAB = ("xray", "injury", "scan", "organ", "trouble", "recovery", "figures")
-KINDS = acts.KINDS + ("feet", "sprint", "slow", "xray", "injury", "pullup", "hold", "clash", "down", "among") + M.OFFICE + M.STILL
+KINDS = acts.KINDS + ("scene", "feet", "sprint", "slow", "xray", "injury", "pullup", "hold", "clash", "down", "among") + M.OFFICE + M.STILL

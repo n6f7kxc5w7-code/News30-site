@@ -4,12 +4,19 @@
 // How each one looks is in Python (places, sets, shots, acts, organs …),
 // overlay.html and sound.mjs.
 
+import fs from "fs";
+
+// The asset library (kit/): sets, props, outfits, movements and people, all
+// by name. Written by `python -m kit.catalog`; see kit/README.md.
+export const CATALOG = JSON.parse(fs.readFileSync(new URL("./kit/catalog.json", import.meta.url), "utf8"));
+
 // Where it can happen. Two sets per video: a place, and the grid lab.
 export const ENVIRONMENTS = {
   stadium: "a stadium at night for the sport of the story: crowd, floodlights, scoreboard, turf",
   track: "an athletics track at night", office: "a modern office with a big screen that shows a price line",
   city: "an open square at night with a city skyline: room for something huge or for thousands of people",
   clinic: "a calm, bright room", "grid lab": "the dark petrol room with the amber grid, for x-rays, close-ups and data", bloodstream: "inside a blood vessel",
+  ...Object.fromEntries(Object.entries(CATALOG.sets).map(([k, v]) => [k, "library set (" + v.group + "): " + v.life.join(", ")])),
 };
 // What the place is called in places.py. "stadium" becomes the sport.
 export const PLACE = { stadium: "", track: "athletics", office: "", city: "open", clinic: "clinic" };
@@ -50,6 +57,8 @@ export const BLOCKS = {
   cash: place(["pull back", "along the pile"], { least: 420, busy: true }), rain: place(["front", "looking up"]), versus: lab(["pull back over the rows"], { least: 700, busy: true, steady: true, bare: true }),
   // the ball in the lab
   spin: lab(["slow orbit", "tight"], { label: true, bare: true }),
+  // any set of the asset library: its three cameras, a movement from kit/moves.py
+  scene: place(["camera 1", "camera 2", "camera 3"]),
   // data
   recovery: lab(["behind"], { least: 380, card: true, label: false }), figures: lab(["front"], { least: 380, card: true, bare: true }),
   end: { d3: false, set: "place", cameras: ["still"], busy: true },

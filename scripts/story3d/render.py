@@ -38,6 +38,9 @@ def glare(kind, src, **kw):
     return n
 ghost = glare("Ghosts", mx.outputs[2], Threshold=14., Strength=.05); bloom = glare("Bloom", ghost.outputs[0], Threshold=1.1, Strength=.5, Size=.55); lens = add(g, "CompositorNodeLensdist"); lens.inputs["Dispersion"].default_value = .006; g.links.new(bloom.outputs[0], lens.inputs["Image"]); g.links.new(lens.outputs[0], add(g, "NodeGroupOutput").inputs[0])
 HAZE = {"lab": (2.5, 13, .55, srgb("#1B3A42"), .55, 0.), "place": ((8, 170, .50, srgb("#3F5F66"), .55, .06) if tl.get("place", "") not in ("open", "office", "clinic") and tl.get("look") != "office" else (30, 1800, .30, srgb("#35525A"), .35, 0.))}
+if tl.get("place") and tl["place"] not in scene.places.MOOD:      # a set of the asset library brings its own haze
+    from kit import stage; a_, d_, k_, c_ = stage.LIB.haze; HAZE["place"] = (a_, d_, k_, srgb(c_), .40, 0.)
+    vl.use_pass_z = True; near = add(g, "ShaderNodeMath", {0: rl.outputs["Depth"], 1: 5900.}, operation="LESS_THAN"); g.links.new(add(g, "ShaderNodeMath", {0: far.outputs[0], 1: near.outputs[0]}, operation="MULTIPLY").outputs[0], mx.inputs[0])
 def mood(s):
     a, d, k, col, b, gh = HAZE[s]; ms.start, ms.depth = a, d; far.inputs[1].default_value = k; mx.inputs[7].default_value = (*col, 1); bloom.inputs["Strength"].default_value = b; ghost.inputs["Strength"].default_value = gh; ghost.mute = gh == 0
 

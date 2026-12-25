@@ -323,6 +323,7 @@ export function planShots(lines, total, words = [], topic = "injury", script = {
     if (data_.includes("amount") && !data_.includes("versus")) { if (["stand", "shock", "cheer"].includes(kind)) s.variant = 0; if (kind === "slump") s.variant = 1; if (kind === "many" && a !== grown) s.full = true; }
     if (kind === "xray" && hit >= 0 && i > hit) s.after = true;
     if (kind === "screen" && kinds.indexOf("screen") === i) s.draw = true; // the line draws itself once
+    if (kind === "scene") s.move = l.move || (M.moves || [])[(seen.scene - 1) % (M.moves || [0]).length] || undefined;   // kit/moves.py
     if (l.headline) s.headline = true;
     if (kind === "recovery" || kind === "figures") s.run = [i - a, run];
     // Two or three words are too short for a shot of their own next to the same shot.
