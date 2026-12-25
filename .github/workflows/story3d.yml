@@ -237,7 +237,7 @@ jobs:
     if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.prepare.outputs.ready == 'true' && (needs.render.result == 'success' || needs.prepare.outputs.render == 'false') }}
     runs-on: ubuntu-latest
     timeout-minutes: 240
-    concurrency: { group: "${{ needs.prepare.outputs.upload == 'true' && 'youtube-upload' || github.run_id }}", cancel-in-progress: false }
+    concurrency: { group: "${{ needs.prepare.outputs.upload == 'true' && 'youtube-upload' || format('assemble-{0}', github.run_id) }}", cancel-in-progress: false }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
