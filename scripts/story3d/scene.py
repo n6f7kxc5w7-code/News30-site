@@ -220,8 +220,9 @@ def build(tl, only=None, place=None):
         only_in(list(set(bpy.data.objects) - leg0), "xray", "injury", "recovery", "organ", "trouble", *acts.XRAY)
 
     # ── place ──
-    place = here_ or look; before = set(bpy.data.objects); AMB, POWER = places.build(place, tl.get("trend", -1)) if not lib else lib.mood(); C = {}; sub = tl.get("subject") or {}; props.KEEP.clear(); props.KEEP.update(o.name for o in bpy.data.objects)
-    facts, tk, extra = acts.build(tl, D, B, frames, blocks, fps); ticks += tk
+    place = here_ or look; before = set(bpy.data.objects); AMB, POWER = places.build(place, tl.get("trend", -1)) if not lib else lib.mood(); C = {}; sub = tl.get("subject") or {}; sub = {} if lib and here_ != "open ground" and {"object", "count", "volume", "ball"} & set(sub) else sub;      # the huge thing stands in one place only
+    props.KEEP.clear(); props.KEEP.update(o.name for o in bpy.data.objects)
+    facts, tk, extra = acts.build({**tl, "subject": sub}, D, B, frames, blocks, fps); ticks += tk
     def pad(H, y):      # the same rocket as on the launch pad, at its real size
         g_ = H / 44; lib.put("rocket", (0, y, .012 * H), 0, g_, air=True, ok=True, h=44.); lib.put("launch tower", (9.6 * g_, y + g_, 0), 0, g_, air=True, ok=True, h=48., reach=5.6); lib.build("pad", lambda b: b.box((0, y, .006 * H), (.30 * H, .20 * H, .012 * H), "darkconcrete", .1))
         for s in (-1, 1): lib.area((s * .30 * H, y - .45 * H if s > 0 else y + .4 * H, 2), (0, y, H * .5), H * .1, 3.6 * H * H if lib.night else .5 * H * H, (1, .96, .88), spot=70)

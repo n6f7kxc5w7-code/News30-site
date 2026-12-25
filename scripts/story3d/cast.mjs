@@ -26,6 +26,8 @@ const SUIT = ["orbit", "moon", "mars", "deep space", "ocean floor"];
 // Where he sits or floats: only that set's own movements.
 const STUCK = ["courtroom", "inside a blood vessel", "cell level"];
 
+// He has a seat there, with things around it.
+const SEATED = ["locker room"];
 // Movements that look wrong without the thing in his hand or in front of him.
 const PROPS = ["phone", "photo", "type", "carry", "hammer", "gavel", "write", "read", "eat", "drink", "drive", "pour", "sit", "sit talk", "sleep", "vote", "point down", "examine", "operate", "serve food", "shake hands"];
 
@@ -57,7 +59,8 @@ export function castOf(t, story, got = {}) {
 
 /** What a people shot does in a set: a movement that belongs there. */
 export function moveFor(place, was, n, line = {}) {
-  const M = CATALOG.sets[place].moves, stuck = STUCK.includes(place); if (stuck) return M[(was === "stand" ? n + 1 : n) % M.length];      // sitting, floating, on skis
+  if (line.headline && place === "courtroom") return "sit talk"; const M = CATALOG.sets[place].moves, stuck = STUCK.includes(place); if (stuck) return M[(was === "stand" ? n + 1 : n) % M.length];      // sitting, floating, on skis
+  if (SEATED.includes(place)) return line.headline ? "sit talk" : "sit";
   const want = PEOPLE[was]; if (want) { const w = want[n % want.length]; if (w !== "walk" || M.includes("walk")) return w; }
   if (line.headline) return "talk"; if (line.delivery === "slow") return "look up";
   const calm = M.filter((m) => !["walk", "run", "jog", "shocked", "celebrate", "limp", "fall", "jump", "kick", "throw", "wave", "serve", "shoot", "box", ...PROPS].includes(m)); if (!calm.includes("stand")) calm.push("stand"); return calm[n % calm.length];
