@@ -879,6 +879,184 @@
     "waving flags",
     "floating dust"
    ]
+  },
+  "factory line": {
+   "group": "money",
+   "indoor": true,
+   "outfit": "builder",
+   "moves": [
+    "point",
+    "examine",
+    "walk",
+    "look up",
+    "operate",
+    "stand",
+    "carry"
+   ],
+   "cameras": [
+    "along the line",
+    "around, past the robots",
+    "over the factory"
+   ],
+   "life": [
+    "cars on the line",
+    "working robots",
+    "welding sparks",
+    "parts on the belt",
+    "people",
+    "hanging parts",
+    "moving screens",
+    "people walking",
+    "driving robot",
+    "steam",
+    "floating dust"
+   ]
+  },
+  "warehouse": {
+   "group": "money",
+   "indoor": true,
+   "outfit": "crew",
+   "moves": [
+    "carry",
+    "point",
+    "write",
+    "walk",
+    "look up",
+    "phone",
+    "push",
+    "stand"
+   ],
+   "cameras": [
+    "up the aisle",
+    "around him between the racks",
+    "high above the aisle"
+   ],
+   "life": [
+    "forklift and robot",
+    "a pallet going up",
+    "parcels on the belt",
+    "stock drone",
+    "people",
+    "people walking",
+    "moving screens",
+    "warning lights",
+    "floating dust"
+   ]
+  },
+  "oil rig": {
+   "group": "money",
+   "indoor": false,
+   "outfit": "builder",
+   "moves": [
+    "point",
+    "walk",
+    "look up",
+    "operate",
+    "carry",
+    "wave",
+    "stand"
+   ],
+   "cameras": [
+    "up to the engineer",
+    "around, over the sea",
+    "over the deck"
+   ],
+   "life": [
+    "drifting clouds",
+    "moving drill",
+    "turning pump",
+    "burning flare",
+    "smoke",
+    "a passing ship",
+    "a helicopter",
+    "waving flags",
+    "people",
+    "people walking",
+    "steam",
+    "birds",
+    "sea spray"
+   ]
+  },
+  "summit table": {
+   "group": "world",
+   "indoor": true,
+   "outfit": "office",
+   "moves": [
+    "talk",
+    "point",
+    "argue",
+    "stand",
+    "listen",
+    "shake hands"
+   ],
+   "cameras": [
+    "towards the speaker",
+    "around him at the table",
+    "over the round table"
+   ],
+   "life": [
+    "people",
+    "waving flags",
+    "moving screens",
+    "turning globe",
+    "people walking",
+    "camera flashes",
+    "floating dust"
+   ]
+  },
+  "polling station": {
+   "group": "world",
+   "indoor": true,
+   "outfit": "casual",
+   "moves": [
+    "vote",
+    "walk",
+    "stand",
+    "point",
+    "listen",
+    "wave"
+   ],
+   "cameras": [
+    "up to the ballot box",
+    "around him as he votes",
+    "over the hall"
+   ],
+   "life": [
+    "people",
+    "people in line",
+    "people walking",
+    "swinging banners",
+    "clock hands",
+    "moving screens",
+    "floating dust"
+   ]
+  },
+  "flat map table": {
+   "group": "world",
+   "indoor": true,
+   "outfit": "office",
+   "moves": [
+    "point",
+    "argue",
+    "look up",
+    "talk",
+    "examine",
+    "stand"
+   ],
+   "cameras": [
+    "across the map",
+    "around the table",
+    "down onto the map"
+   ],
+   "life": [
+    "lights on the routes",
+    "moving ships",
+    "flying planes",
+    "people",
+    "moving screens",
+    "people walking",
+    "floating dust"
+   ]
   }
  },
  "props": {
@@ -889,10 +1067,16 @@
   "glass wall": "building",
   "house front": "building",
   "lift pylon": "building",
+  "roller door": "building",
   "rope post": "building",
   "window wall": "building",
   "container": "cargo",
   "pallet load": "cargo",
+  "derrick": "energy",
+  "flare flame": "energy",
+  "oil platform": "energy",
+  "pipework": "energy",
+  "tank": "energy",
   "apple": "food",
   "banana": "food",
   "bottle": "food",
@@ -929,6 +1113,7 @@
   "witness stand": "furniture",
   "microphone": "media",
   "photographer light": "media",
+  "table mic": "media",
   "tv camera": "media",
   "anaesthesia machine": "medical",
   "bedside table": "medical",
@@ -967,12 +1152,21 @@
   "folders": "office",
   "gavel": "office",
   "lectern": "office",
+  "model plane": "office",
+  "model ship": "office",
+  "name plate": "office",
   "papers": "office",
+  "pin": "office",
   "printer": "office",
   "scales": "office",
   "sticky notes": "office",
   "water cooler": "office",
   "whiteboard": "office",
+  "arm base": "robot",
+  "arm lower": "robot",
+  "arm upper": "robot",
+  "carrier robot": "robot",
+  "gripper": "robot",
   "checkout": "shop",
   "cleaning robot": "shop",
   "fridge wall": "shop",
@@ -1079,18 +1273,26 @@
   "train": "vehicle",
   "truck": "vehicle",
   "van": "vehicle",
+  "ballot": "voting",
+  "ballot box": "voting",
+  "voting booth": "voting",
   "clock hand": "wall",
   "picture": "wall",
   "wall clock": "wall",
   "barrel": "work",
   "box": "work",
   "bricks": "work",
+  "conveyor": "work",
   "crane jib": "work",
   "crane trolley": "work",
   "crate": "work",
+  "gas bottles": "work",
+  "gear": "work",
   "jack": "work",
+  "ladder": "work",
   "mixer drum": "work",
   "mixer frame": "work",
+  "pallet rack": "work",
   "pipes stack": "work",
   "port crane": "work",
   "scaffold": "work",

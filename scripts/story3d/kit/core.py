@@ -106,10 +106,12 @@ def _mesh(nt, col="#A9B2B3", step=.05, wide=.16):
     """Netting and wire fences: mostly air."""
     q = xyz(nt, _coord(nt)); n_ = xyz(nt, add(nt, "ShaderNodeNewGeometry").outputs["Normal"]); u = math_(nt, "ADD", mul(nt, q[0], math_(nt, "SQRT", math_(nt, "ABSOLUTE", n_[1]))), mul(nt, q[1], math_(nt, "ABSOLUTE", n_[0]))); w = math_(nt, "ADD", q[2], mul(nt, q[1], math_(nt, "ABSOLUTE", n_[2])))
     k = math_(nt, "MAXIMUM", *(math_(nt, "LESS_THAN", math_(nt, "FRACT", math_(nt, "DIVIDE", x, step)), wide) for x in (u, w))); b = lit(nt, srgb(col), .6); out = next(n for n in nt.nodes if n.type == "OUTPUT_MATERIAL"); nt.links.new(add(nt, "ShaderNodeMixShader", {0: k, 1: add(nt, "ShaderNodeBsdfTransparent").outputs[0], 2: b.outputs[0]}).outputs[0], out.inputs[0])
+NIGHT = [False]
 def _puff(nt, col="#C9D2D2", power=.24):
-    """Smoke and steam: a ball that fades to nothing at its edge."""
-    lw = math_(nt, "SUBTRACT", 1, add(nt, "ShaderNodeLayerWeight", {"Blend": .5}).outputs["Facing"]); n = _noise(nt, _coord(nt), 1.6, 3); k = mul(nt, math_(nt, "POWER", lw, 3.), stretch(nt, n, .25, .7), power)
-    mx = add(nt, "ShaderNodeMixShader", {0: k, 1: add(nt, "ShaderNodeBsdfTransparent").outputs[0], 2: add(nt, "ShaderNodeBsdfDiffuse", {0: (*srgb(col), 1)}).outputs[0]}); add(nt, "ShaderNodeOutputMaterial", {"Surface": mx.outputs[0]})
+    """Smoke and steam: a ball that fades to nothing at its edge. It shades
+    itself (light from above) instead of being lit: that way it has no grain."""
+    lw = math_(nt, "SUBTRACT", 1, add(nt, "ShaderNodeLayerWeight", {"Blend": .5}).outputs["Facing"]); n = _noise(nt, _coord(nt), 1.6, 3); k = mul(nt, math_(nt, "POWER", lw, 2.6), stretch(nt, n, .2, .7), power); up = stretch(nt, xyz(nt, add(nt, "ShaderNodeNewGeometry").outputs["Normal"])[2], -1, 1)
+    mx = add(nt, "ShaderNodeMixShader", {0: k, 1: add(nt, "ShaderNodeBsdfTransparent").outputs[0], 2: add(nt, "ShaderNodeEmission", {0: (*srgb(col), 1), 1: mul(nt, math_(nt, "ADD", .62, mul(nt, up, .5)), .30 if NIGHT[0] else 1.)}).outputs[0]}); add(nt, "ShaderNodeOutputMaterial", {"Surface": mx.outputs[0]})
 def _varied(cols, rough=.6, metal=0.):
     """One colour per copy, by chance."""
     def f(nt):
@@ -256,7 +258,7 @@ def place(name, group, outfit="casual", move="stand", also=(), indoor=False, tit
 
 class Kit:
     def __init__(s, name, night=False, seed=1):
-        s.name, s.night, s.spec = name, night, SETS.get(name, {}); s.rng = np.random.default_rng(abs(hash(name)) % 1 + sum(map(ord, name)) + seed); s.ticks, s.living, s.cams, s.meshes, s.placed, s.lights = [], [], [], {}, [], []; s.star = dict(at=(0, 0, 0), face=0, seat=None); s.key = dict(power=1., warm=False); s.haze = None; s.sky_ = None; s.warn = []
+        NIGHT[0] = night; s.name, s.night, s.spec = name, night, SETS.get(name, {}); s.rng = np.random.default_rng(abs(hash(name)) % 1 + sum(map(ord, name)) + seed); s.ticks, s.living, s.cams, s.meshes, s.placed, s.lights = [], [], [], {}, [], []; s.star = dict(at=(0, 0, 0), face=0, seat=None); s.key = dict(power=1., warm=False); s.haze = None; s.sky_ = None; s.warn = []
     # ── things ──
     def mesh(s, name, **o):
         k = (name, tuple(sorted(o.items())))
@@ -393,9 +395,9 @@ class Kit:
         return s.build("hills", f)
     def terrain(s, m, h, size=120., n=150, cy=0., flat=(3.6, 9.), name="ground"):
         """Uneven ground: h(x, y) → height for whole arrays. Flat around the
-        Runner, finest there. → a function: the height at one spot."""
-        q = np.linspace(-1, 1, n); g = size * np.sinh(3.4 * q) / math.sinh(3.4); x, y = np.meshgrid(g, g + cy, indexing="ij")
-        def H(x, y): d = np.clip((np.hypot(x, y - cy) - flat[0]) / (flat[1] - flat[0]), 0, 1); return h(x, y) * d * d * (3 - 2 * d)
+        Runner, finest there; cy moves the far edge back. → a function: the height at one spot."""
+        q = np.linspace(-1, 1, n); g = np.sinh(3.4 * q) / math.sinh(3.4); x, y = np.meshgrid(size * g, np.where(g < 0, size - cy, size + cy) * g, indexing="ij")
+        def H(x, y): d = np.clip((np.hypot(x, y) - flat[0]) / (flat[1] - flat[0]), 0, 1); return h(x, y) * d * d * (3 - 2 * d)
         i = np.arange((n - 1) * n).reshape(n - 1, n)[:, :-1].ravel(); o = raw_mesh(name, np.stack([x, y, H(x, y)], -1).reshape(-1, 3), np.stack([i, i + n, i + n + 1, i + 1], 1), [M(m) if isinstance(m, str) else m]); bpy.context.scene.collection.objects.get(o.name) or bpy.context.scene.collection.objects.link(o); o.data.polygons.foreach_set("use_smooth", [True] * len(i)); s.placed.append((o, True, True)); return lambda a, b: float(H(np.float64(a), np.float64(b)))
     def rows(s, name, xs, ys, z=0, rz=0, jitter=0., turn=0., **o): return [s.put(name, (x + s.rng.uniform(-jitter, jitter), y + s.rng.uniform(-jitter, jitter), z), rz + s.rng.uniform(-turn, turn), **o) for y in ys for x in xs]
     # ── camera ──
