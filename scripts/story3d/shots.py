@@ -64,6 +64,14 @@ def camera(kind, var, u, c):
 
 
 BIG = ("flight", "cash", "versus", "daze", "rise", "many", "above", "compare", "around", "flow")       # already moving a lot
+def framed(pos, aim, lens, who, whole):
+    """Turns the camera just enough that he stays in the picture: who is where
+    he stands (x, y), whole whether his feet must be seen too."""
+    pos, aim = np.array(pos, float), np.array(aim, float); f = aim - pos; d = float(np.linalg.norm(f)); yaw, pitch = math.atan2(f[1], f[0]), math.asin(f[2] / d); g = np.array([who[0], who[1], 0.]) - pos; flat = math.hypot(g[0], g[1])
+    side = math.atan(18 / lens * .5625 * .66); off = (math.atan2(g[1], g[0]) - yaw + math.pi) % (2 * math.pi) - math.pi
+    if side < abs(off) < 1.2: yaw += off - math.copysign(side, off)
+    if whole and flat > 5: low = math.atan(18 / lens * .84); down = pitch - math.atan2(g[2], flat); pitch -= max(0, down - low)
+    return pos, pos + d * V(math.cos(pitch) * math.cos(yaw), math.cos(pitch) * math.sin(yaw), math.sin(pitch))
 def alive(sh, t, dur, pos, aim, lens, mid):
     """No camera is ever still: every shot drifts, circles and breathes, and
     some whip in, tilt, shake or dive. → position, aim, lens, roll (degrees)

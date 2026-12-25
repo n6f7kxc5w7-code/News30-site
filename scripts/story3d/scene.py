@@ -353,6 +353,7 @@ def build(tl, only=None, place=None):
                 # Room for the headline card: his head in the middle of the picture, nothing cut off.
                 if sh.get("headline"): st_ = np.array([ys0[i][0], ys0[i][1], hd[2]]); pos, aim, lens = lib.view(0, .3 + .5 * u, f["root"], fr[1]["root"]); d_ = np.array(pos) - st_; d_[2] *= .5; r_ = float(np.linalg.norm(d_)); pos = st_ + d_ * max(1., 3.1 / r_) + [0, 0, .05]; aim = st_ + [0, 0, .06]; lens = min(lens, 34)
             pos, aim, lens, roll = shots.alive(sh, t, sh["frames"] / fps, pos, aim, lens, mid)
+            if lib and kind in ("scene", "meet") and not (sh.get("whip") and t < .4): pos, aim = shots.framed(pos, aim, lens, f["root"], kind == "scene" and var % 3 == 2)
             F_ = b0 + i; cam.location = pos; q = (Vector(aim) - Vector(pos)).to_track_quat("-Z", "Y") @ Matrix.Rotation(math.radians(roll), 3, "Z").to_quaternion()
             if prevq and prevq.dot(q) < 0: q = -q
             prevq = q; cam.rotation_quaternion = q; cam_d.lens = lens; far_ = float(np.linalg.norm(np.array(aim) - pos)); cam_d.dof.focus_distance = far_; cam_d.dof.aperture_fstop = 4.0 if far_ < 6 and kind != "flow" else 40.; rig.location = tuple(C["ball"][F_][0] - [0, 0, .9]) if kind == "flight" and F_ in C.get("ball", {}) else (0, ysm[i], 0) if not lib else (f["root"][0], f["root"][1], lib.star["at"][2])
