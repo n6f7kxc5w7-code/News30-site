@@ -119,21 +119,48 @@ def figure(sc, D, frames, look, start=0, rival=False, fps=24):
     secondary(objs, clothes, next((o for o in objs if o.name.startswith("hair")), None), D, frames, fps, start)
     return objs
 
-def build(tl, only=None):
-    """only: indexes of the shots to bake (default: all 3D shots)."""
-    bpy.ops.wm.read_factory_settings(use_empty=True); XRAY_VALUES.clear(); PULSE_VALUES.clear(); TEAR_VALUES.clear(); sets.CLOCKS.clear()
+def place_of(tl, sh): return sh.get("place") or tl.get("place") or ""
+def drop_at(tl):
+    """The frame of the impact word, when the price moves."""
+    return next((s["frame0"] for s in tl["shots"] if s.get("impact")), tl["shots"][-1]["frame0"] // 2)
+def price(tl, f):
+    """How much of the line on the price board is drawn (kit/stage.py board):
+    calm until the impact word, then the move, then a slow tail."""
+    d = drop_at(tl); a = next((s["frame0"] for s in tl["shots"] if s.get("place") == "trading floor"), 0)
+    return float(np.interp(f, [a, d, d + 8, d + 14, tl["shots"][-1]["frame0"]], [.14, .535, .62, .65, 1.]))
+def room(tl):
+    """What the open ground must keep free: the thing at its real size, or
+    the crowd (kit/sets_open.py)."""
+    sub = tl.get("subject") or {}
+    if "object" in sub:
+        W, L, H = props.OBJECTS[sub["object"]](sub["size"]); bpy.context.view_layer.update(); long = sub["object"] in props.LONG
+        q = np.array([o.matrix_world @ Vector(c) for o in bpy.data.objects if o.type == "MESH" for c in o.bound_box]); lo, hi = q.min(0), q.max(0); bpy.ops.wm.read_factory_settings(use_empty=True)
+        if long: side = W / 2 + max(2.6, L * .035) + 1.3; return dict(x0=-side - 3.5, x1=W / 2 + 2., front=L + 6., back=4., tall=H, kind=sub["object"], foot=(0, -3.2 - L / 2, W))
+        if sub["object"] == "rocket": return dict(x0=-.10 * H - 2.5, x1=.27 * H + 2, front=.16 * H + .1 * H + 3, back=4., tall=H, kind="rocket", foot=(0, -max(6, H * .16), H * .084))
+        return dict(x0=min(-4., float(lo[0]) - 2), x1=max(4., float(hi[0]) + 2), front=-float(lo[1]) + 3, back=4., tall=H, kind=sub["object"], foot=(0, float(lo[1] + min(hi[1], 0)) / 2, W))
+    if "count" in sub and "volume" not in sub and "each" in sub:
+        n = sub["count"]
+        if sub["unit"] == "distance": return dict(x0=-22., x1=22., front=n * 1.32 + 6, back=4., tall=3.)
+        q = props.spots(n, .92, 1.25) if sub["unit"] == "people" else props.spots(math.ceil(n / (4 * max(3, min(9, round((n / 9) ** .42))))), 2.15, 2.2); return dict(x0=float(q[:, 0].min()) - 1.6, x1=float(q[:, 0].max()) + 1.6, front=-float(q[:, 1].min()) + 2, back=float(q[:, 1].max()) + 2, tall=4.)
+    return {}
+def build(tl, only=None, place=None):
+    """only: indexes of the shots to bake (default: all 3D shots). place: only
+    the shots filmed there (render.py goes from one place to the next)."""
+    here_ = place if place is not None else tl.get("place") or ""; bpy.ops.wm.read_factory_settings(use_empty=True); free = room(tl) if here_ == "open ground" else {}
+    bpy.ops.wm.read_factory_settings(use_empty=True); XRAY_VALUES.clear(); PULSE_VALUES.clear(); TEAR_VALUES.clear(); sets.CLOCKS.clear(); places.CHART_VALUES.clear(); places.TURF.clear(); places.STAND.clear()
     sc = bpy.context.scene; fps = tl["fps"]; target = tl.get("target") or ("knee" if tl.get("contact") else None)
     # A set of the asset library (kit/) is built first: it says where the
     # Runner stands in it. Its shots are of the kind "scene".
     lib = None; old_ = set(bpy.data.objects)
-    if (tl.get("place") or "") and tl["place"] not in places.MOOD: from kit import stage; lib = stage.ready(tl["place"], tl.get("light", "night") == "night")
+    place = here_
+    if here_ and here_ not in places.MOOD: from kit import core, stage; core.CLOCKS.clear(); lib = stage.ready(here_, tl.get("light", "night") == "night", free, (tl.get("trend") or None) if tl.get("topic") == "stock" and here_ == "trading floor" else None)
     lib_objs = [o for o in bpy.data.objects if o not in old_]
     D = json.load(gzip.open(os.path.join(HERE, "assets/mannequin.json.gz"))); B = M.Body(D["bones"], D["sole"])
     # Every shot is its own block of Blender frames with a spare frame at
     # each end, so motion blur never reaches across a cut.
     frames, blocks = [], []
     for i, sh in enumerate(tl["shots"]):
-        if sh["kind"] not in KINDS or (only is not None and i not in only): continue
+        if sh["kind"] not in KINDS or (only is not None and i not in only) or place_of(tl, sh) != here_: continue
         c = lib and sh["kind"] == "scene" and lib.act(B, sh, fps) or acts.clip(B, sh["kind"], sh, tl, fps) or M.clip(B, sh["kind"], "knee" if target == "acl" else target or "knee", sh["frames"] / fps, fps, sh.get("k0", 0), sh.get("k1", 1), sh.get("ramp", False)); blocks.append((sh, len(frames), len(c))); frames += c
     N = len(frames)
 
@@ -143,7 +170,10 @@ def build(tl, only=None):
     span = {}; [span.setdefault(sh["kind"], []).append((b0, b0 + n)) for sh, b0, n in blocks]
     def only_in(objs, *ks): ticks.append(lambda f: [setattr(o, "hide_render", not any(a <= f < b for k in ks for a, b in span.get(k, []))) for o in objs])
     me = figure(sc, D, frames, look, fps=fps)
-    if lib: lib_objs += stage.carry(lib, frames)
+    if lib:
+        held = stage.carry(lib, frames); lib_objs += held
+        # What he holds belongs to one movement only: nobody shakes hands with a tray.
+        if lib.star.get("hold"): ticks.append(lambda f: shot_at[f][0]["kind"] == "scene" and shot_at[f][0].get("move") != (lib.star.get("move") or lib.spec["move"]) and [setattr(o, "hide_render", True) for o in held])
     if any(k in span for k in acts.ALONE): ticks.append(lambda f: [setattr(o, "hide_render", any(a <= f < b for k in acts.ALONE for a, b in span.get(k, []))) for o in me])
     for sh, b0, n in blocks:
         if sh["kind"] == "clash": only_in(figure(sc, D, M.clash(B, sh["frames"] / fps, fps, target or "knee")[1], look, b0, True, fps), "clash")
@@ -190,8 +220,12 @@ def build(tl, only=None):
         only_in(list(set(bpy.data.objects) - leg0), "xray", "injury", "recovery", "organ", "trouble", *acts.XRAY)
 
     # ── place ──
-    place = tl.get("place") or look; before = set(bpy.data.objects); AMB, POWER = places.build(place, tl.get("trend", -1)) if not lib else lib.mood(); C = {}; sub = tl.get("subject") or {}; props.KEEP.clear(); props.KEEP.update(o.name for o in bpy.data.objects)
+    place = here_ or look; before = set(bpy.data.objects); AMB, POWER = places.build(place, tl.get("trend", -1)) if not lib else lib.mood(); C = {}; sub = tl.get("subject") or {}; props.KEEP.clear(); props.KEEP.update(o.name for o in bpy.data.objects)
     facts, tk, extra = acts.build(tl, D, B, frames, blocks, fps); ticks += tk
+    def pad(H, y):      # the same rocket as on the launch pad, at its real size
+        g_ = H / 44; lib.put("rocket", (0, y, .012 * H), 0, g_, air=True, ok=True, h=44.); lib.put("launch tower", (9.6 * g_, y + g_, 0), 0, g_, air=True, ok=True, h=48., reach=5.6); lib.build("pad", lambda b: b.box((0, y, .006 * H), (.30 * H, .20 * H, .012 * H), "darkconcrete", .1))
+        for s in (-1, 1): lib.area((s * .30 * H, y - .45 * H if s > 0 else y + .4 * H, 2), (0, y, H * .5), H * .1, 3.6 * H * H if lib.night else .5 * H * H, (1, .96, .88), spot=70)
+    props.PLACE_ROCKET = pad if lib else None
     if "object" in sub: C = props.scale_scene(sub["object"], sub["size"]); only_in(C["refs"], "compare")
     if "each" in sub and "count" in sub and "volume" not in sub:
         rings, C["crowd"], C["tall"] = props.crowd(D, B, sub["unit"], sub["count"]); first = next((k for k, q in enumerate(tl["shots"]) if q["kind"] == "many"), None)
@@ -279,7 +313,7 @@ def build(tl, only=None):
     for sh, b0, n in blocks:
         fr = frames[b0:b0 + n]; ys = np.array([f["root"][1] for f in fr]); k = np.exp(-.5 * (np.arange(-9, 10) / 4) ** 2); k /= k.sum()
         ysm = np.convolve(np.interp(np.arange(-9, n + 9), np.arange(n), ys) + np.concatenate([(np.arange(-9, 0)) * (ys[1] - ys[0]), np.zeros(n), np.arange(1, 10) * (ys[-1] - ys[-2])]), k, "valid")
-        kind, var = sh["kind"], sh.get("variant", 0); prevq = None; at = lambda bone, al_, o, f: f["fk"][bone][1] + f["root"] + (f["fk"][bone][0] @ al_.T) @ np.array(o)
+        ys0 = [(float(a), float(b)) for a, b in zip(*(np.convolve(np.pad([f["root"][j] for f in fr], 9, mode="edge"), k, "valid") for j in (0, 1)))]; kind, var = sh["kind"], sh.get("variant", 0); prevq = None; at = lambda bone, al_, o, f: f["fk"][bone][1] + f["root"] + (f["fk"][bone][0] @ al_.T) @ np.array(o)
         for i, f in enumerate(fr):
             t = (i - 1) / fps; u = min(1, max(0, t * fps / max(1, sh["frames"] - 1))); hip = np.array([0, ysm[i], .92]); mid = C["spin"] if kind == "spin" and "spin" in C else at(fb, al, off, f); lens = 50
             def orbit(c, az, r, dz): a = math.radians(az); r *= anatomy.CLOSER.get(target, near_ if inside else 1) if kind in ("xray", "injury") and c is mid else 1; p_ = c + np.array([-math.cos(a) * r, math.sin(a) * r, dz]); p_[2] = max(p_[2], .13); return p_
@@ -311,6 +345,11 @@ def build(tl, only=None):
             elif kind == "slump": pos, aim, lens = [(hip + [-2.35 + .2 * u, 1.35 + .1 * u, .55], hip + [0, -.55, .16], 30), (hip + [-1.2, -2.25 + .3 * u, .10], hip + [0, 0, .26], 34)][var % 2]
             else: pos, aim, lens = [(hip + [-2.5 + .3 * u, 1.75 - .2 * u, .12], hip + [0, -.16, -.08], 47), (hip + [-1.7 + .2 * u, -2.9 + .3 * u, .0], hip + [0, -.12, -.08], 47)][var % 2]
             if sh.get("headline"): pos, aim, lens = (np.array([-1.5 + .1 * u, -2.75 + .15 * u, .62]), np.array([0, -.2, 1.02]), 40) if kind == "down" else (hip + [-.62 + .06 * u, -2.95 + .15 * u, .20], hip + [0, 0, .42], 32) if tl.get("topic") in ("crowd", "scale") else (hip + [-1.2 + .1 * u, -2.75 + .15 * u, .20], hip + [0, 0, .42], 30) if place in ("office", "clinic") else (hip + [-1.9 + .2 * u, -3.5 + .3 * u, .25], hip + [0, -.12, .26], 46)  # room for the headline card above the head
+            if lib and kind == "scene":
+                hd = f["fk"]["head"][1] + f["root"]
+                if sh.get("was") == "organ" and hasattr(lib, "focus"): mid = np.array(lib.focus, float)
+                # Room for the headline card: his head in the middle of the picture, nothing cut off.
+                if sh.get("headline"): st_ = np.array([ys0[i][0], ys0[i][1], hd[2]]); pos, aim, lens = lib.view(0, .3 + .5 * u, f["root"], fr[1]["root"]); d_ = np.array(pos) - st_; d_[2] *= .5; r_ = float(np.linalg.norm(d_)); pos = st_ + d_ * max(1., 3.1 / r_) + [0, 0, .05]; aim = st_ + [0, 0, .06]; lens = min(lens, 34)
             pos, aim, lens, roll = shots.alive(sh, t, sh["frames"] / fps, pos, aim, lens, mid)
             F_ = b0 + i; cam.location = pos; q = (Vector(aim) - Vector(pos)).to_track_quat("-Z", "Y") @ Matrix.Rotation(math.radians(roll), 3, "Z").to_quaternion()
             if prevq and prevq.dot(q) < 0: q = -q
@@ -338,7 +377,7 @@ def build(tl, only=None):
                 for o in lit: o.scale = (1 + w_,) * 3; o.location = -c_ * w_; o.keyframe_insert("scale", frame=F_); o.keyframe_insert("location", frame=F_)
             for lst, val in ((XRAY_VALUES, x), (PULSE_VALUES, pulse), (TEAR_VALUES, tear)):
                 for s_ in lst: s_.default_value = val; s_.keyframe_insert("default_value", frame=F_)
-            for s_ in places.CHART_VALUES: s_.default_value = min(1, .12 + 1.0 * u) if sh.get("draw") else 1.; s_.keyframe_insert("default_value", frame=F_)
+            for s_ in places.CHART_VALUES: s_.default_value = price(tl, sh["frame0"] + i) if lib else min(1, .12 + 1.0 * u) if sh.get("draw") else 1.; s_.keyframe_insert("default_value", frame=F_)
             for l, e in LIGHTS.items(): l.energy = e * (POWER if setof(sh) == "place" else .62) * (1 - .70 * x); l.keyframe_insert("energy", frame=F_)
             bg.inputs[1].default_value = (AMB if setof(sh) == "place" else .26) * (1 - .45 * x); bg.inputs[1].keyframe_insert("default_value", frame=F_)
             for o, path in ((cam, "location"), (cam, "rotation_quaternion"), (cam_d, "lens"), (cam_d.dof, "focus_distance"), (cam_d.dof, "aperture_fstop"), (rig, "location")): o.keyframe_insert(path, frame=F_)

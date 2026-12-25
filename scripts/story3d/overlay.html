@@ -62,6 +62,8 @@ for(let n=0;n<T.lines.length;n++){
 }
 const pr=document.createElement("canvas").getContext("2d");
 const sizeOf=(g)=>{pr.font='700 100px "IBM Plex Sans",Arial,sans-serif';const w=Math.max(...g.map(c=>pr.measureText(c.x).width*(c.em?1.2:1)));return Math.min(112,Math.floor(86000/w))};
+// One word alone: as big as it goes without leaving the picture.
+const widest=(g)=>{pr.font='700 100px "IBM Plex Sans",Arial,sans-serif';return Math.floor(90000/(pr.measureText(g.map(c=>c.x).join(" ")).width*1.12))};
 const say=(v)=>{for(const [w,p] of [["trillion",1e12],["billion",1e9],["million",1e6]])if(U.value>=p&&new RegExp(w,"i").test(U.say))return (v/p).toFixed(/\.\d/.test(U.say)?1:0)+" "+w;return Math.round(v).toLocaleString("en-US")};
 const manys=T.shots.filter(s=>(s.kind==="many"&&!s.full)||s.kind==="cash"||s.kind==="rain"), sums=(T.show||[]).includes("count")?["many","above","cash","rain","versus"]:[];
 if(U.key)$("#count span").textContent=U.key;
@@ -122,7 +124,7 @@ window.render=(f)=>{
   // ── captions ──
   const g=groups.find((g,i)=>t>=g[0].a-.04&&t<Math.min(g.at(-1).z+.3,groups[i+1]?groups[i+1][0].a-.04:1e9)), solo=g&&big&&T.words.filter(w=>w.line===s.line).length<=2;
   const html=g&&!end?"<span>"+g.map((w,i)=>{const said=t>=w.a-.04,cls=w.em?"em":said&&(t<w.z-.04||i===g.length-1)?"on":"",pop=w.em&&said?1+.22*Math.exp(-(t-w.a+.04)*13)*Math.cos((t-w.a+.04)*22):1;return '<span class="'+cls+'"'+(w.em?' style="transform:scale('+pop.toFixed(3)+')"':"")+">"+esc(w.x)+"</span>"}).join(" ")+"</span>":"";
-  const cap=$("#cap");if(cap.innerHTML!==html)cap.innerHTML=html;cap.className=solo?"solo":"";if(g&&!solo)cap.style.fontSize=sizeOf(g)+"px";else cap.style.fontSize="";
+  const cap=$("#cap");if(cap.innerHTML!==html)cap.innerHTML=html;cap.className=solo?"solo":"";cap.style.fontSize=g?(solo?Math.min(190,widest(g)):sizeOf(g))+"px":"";
   const age=g?t-g[0].a+.04:1;cap.style.transform="scale("+(solo?1+.5*Math.exp(-age*16):.92+.08*ease(age/.12))+")";
 };
 window.ready=true;

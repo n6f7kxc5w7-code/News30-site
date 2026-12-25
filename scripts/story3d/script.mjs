@@ -246,6 +246,7 @@ function relevant(text, target, max = 9000) {
 
 /** What a template's texts can fill in about this story. */
 const vars = (c) => ({
+  set: c.cast && !c.cast.only ? c.cast.place : "",
   headline: c.story.headline, summary: c.story.description || "", falls: c.trend < 0 ? "falls" : "rises", injury: c.target ? TARGETS[c.target].label.toLowerCase() : "",
   kind: c.object, object: OBJECTS[c.object], measure: LONG.includes(c.object) ? "length" : "height", organ: c.organ && T(c.topic).id === "body" ? ORGANS[c.organ] : STRESS[c.organ], carries: !c.agent || c.agent === "cells" ? "" : "In the flow shot, " + AGENTS[c.agent] + " drifts among the blood cells.", inside: ["virus", "bacteria", "fat", "sugar", "medicine"].includes(c.agent) ? "flow, " : "organ, ",
   sport: { football: "American football" }[c.sport] || c.sport, ...(MOVES[c.move] ? { move: MOVES[c.move].name, moving: MOVES[c.move].doing, ball: { football: "football", soccer: "soccer ball", basketball: "basketball", baseball: "baseball" }[c.sport], goal: MOVES[c.move].goal[c.sport] } : {}),

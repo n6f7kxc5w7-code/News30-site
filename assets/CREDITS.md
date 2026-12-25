@@ -18,3 +18,7 @@ movements, outfits, screens) is also made by us in code: no downloaded models,
 textures or motion data. It only uses the two room lights, the base body and
 the coastlines from the table above.
 
+
+## Stand-in voice for test renders (`fixtures/voice/`)
+
+Recorded by us with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0, voice `am_michael`), which runs offline. The model itself is not in this repository. Only test renders use these takes; real videos use the channel's own voice.

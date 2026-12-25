@@ -18,6 +18,32 @@
   "grid lab",
   "bloodstream"
  ],
+ "sets": {
+  "story": [
+   "hospital room",
+   "apartment",
+   "athletics track",
+   "supermarket",
+   "open-plan office",
+   "school",
+   "research lab"
+  ],
+  "default": "hospital room",
+  "light": "day",
+  "outfit": "casual",
+  "by": {
+   "track": "athletics track"
+  },
+  "organ": {
+   "heart": "heart",
+   "lungs": "lungs",
+   "airways": "lungs",
+   "brain": "brain",
+   "stomach": "stomach",
+   "gut": "stomach",
+   "blood": "inside a blood vessel"
+  }
+ },
  "place": {
   "by": "place",
   "track": "track",

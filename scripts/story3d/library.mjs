@@ -5,6 +5,7 @@
 
 import { BLOCKS } from "./blocks.mjs";
 import { TEMPLATES, T, cameraOf } from "./registry.mjs";
+import { OPEN, PEOPLE, moveFor } from "./cast.mjs";
 export { BLOCKS, TEMPLATES };
 export const templateOf = T;
 
@@ -307,7 +308,23 @@ export function problems(script, topic = "injury", trend = -1, examples = []) {
  * → { shots, overlays, check }  (check: the log of the 2.5-second rule)
  */
 const WINDOW = 2.5;
-export function planShots(lines, total, words = [], topic = "injury", script = {}, label = "") {
+/** People shots in a set of the asset library: its own three cameras, a
+ *  movement that belongs there, and the same movement going on after a cut. */
+function film(shots, lines, cast, impact) {
+  const turn = {}, count = {}; let last = null, stay = "";
+  for (const s of shots) {
+    if (s.set === "lab") { s.place = stay || undefined; last = null; continue; }      // the x-ray is of the same man, dressed the same
+    if (!s.place) { last = null; continue; } stay = s.place;
+    if (s.place === OPEN || !(s.kind in PEOPLE)) { last = null; continue; }
+    const l = lines[s.line], same = last && last.line === s.line && last.place === s.place; s.was = s.kind; s.kind = "scene"; delete s.closer;
+    if (same) { s.move = last.move; s.start = +(last.start + last.frames / FPS).toFixed(3); } else { count[s.was] = (count[s.was] ?? -1) + 1; s.move = moveFor(s.place, s.was, count[s.was], l); s.start = 0; }
+    // Watching the board: mostly from behind him, now and then his face.
+    if (s.was === "screen") { if (same) s.turn = last.turn; else if (count.screen % 3 !== 1) s.turn = 180; if (!s.turn) delete s.turn; if (s.turn && s.move === "point") s.move = "look up"; }
+    const p = last && last.place === s.place ? last.variant : -1; let v = turn[s.place] ?? 0; const near = s.headline || s.line === impact || s.was === "shock"; for (let k = 0; k < 3 && (v === p || (near && v === 2)); k++) v = (v + 1) % 3; s.variant = v; turn[s.place] = (v + 1) % 3; last = s;
+  }
+  const first = shots.find((s) => s.place); if (first) for (const s of shots) if (s.set === "lab" && !s.place) s.place = first.place;
+}
+export function planShots(lines, total, words = [], topic = "injury", script = {}, label = "", cast = null) {
   const M = T(topic), plain = M.plain, data_ = M.data || [], own = (k) => M.overlays.includes(k), f = (t) => Math.round(t * FPS), last = lines.length - 1, impact = impactOf(lines), kinds = lines.map((l, i) => (i === last ? "end" : l.shot === "end" ? plain : l.shot));
   // The moment comes once (the injury, the kick); later ones show what follows.
   const hit = kinds.findIndex((k) => BLOCKS[k].moment); kinds.forEach((k, i) => { if (BLOCKS[k].moment && i !== hit) kinds[i] = M.shots[BLOCKS[k].after] ? BLOCKS[k].after : plain; });
@@ -316,6 +333,9 @@ export function planShots(lines, total, words = [], topic = "injury", script = {
   const over = kinds.indexOf("clash") >= 0 ? kinds.indexOf("clash") : hit; kinds.forEach((k, i) => { if (over >= 0 && i > over && (M.onlyBefore || []).includes(k)) kinds[i] = plain; });
   const grown = kinds.indexOf("many"), seen = {}, shots = [], set = (k) => BLOCKS[k].set;
   const variant = (k) => { const v = cameraOf(topic, k, seen[k] || 0); seen[k] = (seen[k] || 0) + 1; return v; };
+  // Where each shot is filmed (cast.mjs). Nothing: the template's older place.
+  const showing = cast && cast.show ? kinds.map((k, i) => (cast.shots.includes(k) ? i : -1)).filter((i) => i >= 0) : [], inside_ = cast && cast.organ ? kinds.indexOf("organ") : -1;
+  const placeOf = (i) => { const k = kinds[i]; if (!cast || k === "end") return ""; if (i === inside_) return cast.organ; if (set(k) !== "place" || (cast.only === "headline" && !lines[i].headline)) return ""; return showing.length && !lines[i].headline && i >= showing[0] && i <= showing.at(-1) ? cast.show : cast.place; };
   lines.forEach((l, i) => {
     const kind = kinds[i], from = i ? f(l.at - .06) : 0, to = i < last ? f(lines[i + 1].at - .06) : f(total); let a = i, b = i; while (a > 0 && kinds[a - 1] === kind) a--; while (b < last && kinds[b + 1] === kind) b++;
     const run = b - a + 1, s = { kind, line: i, frame0: from, frames: to - from, variant: variant(kind), k0: (i - a) / run, k1: (i - a + 1) / run, set: set(kind) };
@@ -324,10 +344,10 @@ export function planShots(lines, total, words = [], topic = "injury", script = {
     if (kind === "xray" && hit >= 0 && i > hit) s.after = true;
     if (kind === "screen" && kinds.indexOf("screen") === i) s.draw = true; // the line draws itself once
     if (kind === "scene") s.move = l.move || (M.moves || [])[(seen.scene - 1) % (M.moves || [0]).length] || undefined;   // kit/moves.py
-    if (l.headline) s.headline = true;
+    if (l.headline) s.headline = true; const where = placeOf(i); if (where) { s.place = where; if (i === inside_) s.set = "place"; }
     if (kind === "recovery" || kind === "figures") s.run = [i - a, run];
     // Two or three words are too short for a shot of their own next to the same shot.
-    const p = shots.at(-1); if (p && p.kind === kind && s.frames < .75 * FPS && i !== impact && p.line !== impact && l.delivery === "normal" && !l.headline && !s.run && !l.label) { p.frames += s.frames; p.k1 = s.k1; return; }
+    const p = shots.at(-1); if (p && p.kind === kind && p.place === s.place && s.frames < .75 * FPS && i !== impact && p.line !== impact && l.delivery === "normal" && !l.headline && !s.run && !l.label) { p.frames += s.frames; p.k1 = s.k1; return; }
     shots.push(s);
   });
   // One movement over several shots, also when another shot comes in between:
@@ -371,10 +391,11 @@ export function planShots(lines, total, words = [], topic = "injury", script = {
     const c = changes(), g = c.findIndex((t, i) => i && t - c[i - 1] > WINDOW + .01); if (g < 0) break; const mid = (c[g] + c[g - 1]) / 2, k = shots.findIndex((s) => mid >= at(s) && mid < end(s)), s = shots[k];
     if (s.kind === "end") { overlays.push({ type: "sweep", from: mid, to: mid + .6 }); fixes.push(mid.toFixed(1) + "s: light sweep on the end card"); continue; }
     const w = words.filter((w) => w.line === s.line).map((w) => w.a).filter((a) => a > at(s) + .7 && a < end(s) - .7).sort((x, y) => Math.abs(x - mid) - Math.abs(y - mid))[0] ?? mid, cut = f(w - .04), rest = s.frame0 + s.frames - cut;
-    const away = s.set === "place" && !s.headline && (impact < 0 || s.line < impact) && cutaways.find((q) => !shots.some((o) => o.kind === q)); const kind = away || s.kind, q = { ...s, kind, frame0: cut, frames: rest, variant: away ? variant(away) : (s.variant + 1) % SHOTS[s.kind].variants, set: set(kind), insert: true };
+    const away = s.set === "place" && !s.headline && (impact < 0 || s.line < impact) && cutaways.find((q) => !shots.some((o) => o.kind === q)); const kind = away || s.kind, q = { ...s, kind, frame0: cut, frames: rest, variant: away ? variant(away) : (s.variant + 1) % SHOTS[s.kind].variants, set: away ? set(kind) : s.set, insert: true };
     for (const x of ["enter", "emerge", "wipe", "ramp", "whip", "shakeat", "hit", "impact", "draw"]) delete q[x]; if (!away && SHOTS[s.kind].variants < 2) q.closer = true; const m = s.k0 + (s.k1 - s.k0) * (cut - s.frame0) / s.frames; q.k0 = m; s.k1 = m; s.frames = cut - s.frame0; delete s.dive; delete s.freeze; shots.splice(k + 1, 0, q); fixes.push((cut / FPS).toFixed(1) + "s: " + (away ? "cutaway to " + away : (q.closer ? "cut closer on " : "new angle on ") + s.kind));
   }
   // After a split, never the same camera twice in a row.
   shots.forEach((s, i) => { const p = shots[i - 1], n = shots[i + 1], v = SHOTS[s.kind].variants; if (!p || p.kind !== s.kind || p.variant !== s.variant || v < 2) return; for (let k = 1; k < v; k++) { const c = (s.variant + k) % v; if (c !== p.variant && !(n && n.kind === s.kind && n.variant === c && v > 2)) { s.variant = c; break; } } });
+  if (cast) film(shots, lines, cast, impact);
   const c = changes(), gaps = c.slice(1).map((t, i) => t - c[i]); return { shots, overlays, impact, check: { window: WINDOW, changes: c.length, longest: +Math.max(...gaps).toFixed(2), average: +(total / c.length).toFixed(2), added: fixes, ok: Math.max(...gaps) <= WINDOW + .01 } };
 }

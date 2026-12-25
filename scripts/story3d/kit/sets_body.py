@@ -48,7 +48,7 @@ def f(k):
         y = -9 + 72 * i / (n - 1); cx, cz = 1.6 * math.sin(.045 * y) * (y > 0), Z + 1.1 * math.sin(.05 * y) * (y > 0)
         for j in range(m): a = 2 * math.pi * j / m; q = R * (1 + .035 * math.sin(1.25 * y) + .03 * math.sin(3 * a + .3 * y)); g.append((cx + q * math.cos(a), y, cz + q * math.sin(a)))
     k.build("vessel wall", lambda b: b.add(g, [(i * m + j, i * m + (j + 1) % m, (i + 1) * m + (j + 1) % m, (i + 1) * m + j) for i in range(n - 1) for j in range(m)], custom("vessel wall", wall), True)); cen = lambda y: V(1.6 * math.sin(.045 * y) * (y > 0), y, Z + 1.1 * math.sin(.05 * y) * (y > 0))
-    k.star.update(at=(0, 0, 2.35), face=12); out = lambda e: cen(-8 + 60 * e)
+    k.focus = (0, 9., 3.2); k.star.update(at=(0, 0, 2.35), face=12); out = lambda e: cen(-8 + 60 * e)
     r = np.random.default_rng(3)
     def ring(lo, hi, seed): q = np.random.default_rng(seed); return [(q.uniform(0, 6.3), q.uniform(lo, hi)) for _ in range(200)]
     for s, (cnt, sp, z, lo) in enumerate(((46, .085, .62, 2.3), (34, .070, .55, 2.0), (26, .11, .5, 2.6))):
@@ -66,7 +66,7 @@ def f(k):
 
 @place("heart", "health", "astronaut", "look up", ("point", "walk", "shocked", "wave", "stand"), indoor=True)
 def f(k):
-    N = body(k); k.star.update(at=(0, 0, 0), face=16); g = ground(k, "#7E342E", "#A65248", "#6A2628", seed=.6); ribs(k, 9.5, 11, 9, 6, 6.5); C = V(.4, 13.5, 6.6)
+    N = body(k); k.focus = (.4, 12.0, 6.6); k.star.update(at=(0, 0, 0), face=16); g = ground(k, "#7E342E", "#A65248", "#6A2628", seed=.6); ribs(k, 9.5, 11, 9, 6, 6.5); C = V(.4, 13.5, 6.6)
     h = k.link("heart", k.mesh("heart"), tuple(C), 0, 8.4); k.each(lambda t: (lambda p: (setattr(h, "scale", (8.4 * (1 + .075 * p), 8.4 * (1 + .075 * p), 8.4 * (1 - .035 * p))), setattr(h, "rotation_euler", (0, .02 * p, .05 * math.sin(t * .4) - .04 * p))))(pulse(t))); k.live("beating heart")
     V1 = [[(-3.0, 12.6, 3.0), (-5.2, 9.0, 1.0), (-4.2, 5.4, .32), (-3.0, 2.2, .24), (-3.6, -4, .3)], [(3.4, 14.8, 3.2), (5.6, 10.5, 1.0), (4.4, 6.0, .34), (3.2, 2.6, .26), (3.9, -4, .3)], [(2.4, 15, 11.6), (3.2, 18, 15), (3.0, 22, 20)], [(-1.8, 14.0, 13.2), (-2.4, 16, 17), (-3, 20, 22)]]; [k.build("big vessel", lambda b, w=w, r=r, bl=bl: b.tube(spl(w, 8), r, film("vessel film" + str(bl), "#8FC4E0" if bl else "#FF9C84", .8, .05), 24)) for w, r, bl in zip(V1, (.55, .55, .8, .7), (1, 0, 0, 1))]
     for i, w in enumerate(V1[:2]): Q = np.array(spl(w if i else w[::-1], 8)); e = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(Q, axis=0), axis=1))]); cells(k, 26, "red cell", lambda u, Q=Q, e=e: [np.interp(u * e[-1], e, Q[:, j]) for j in range(3)], .16, .20, "cells in the vessels", .20, seed=i)
@@ -78,7 +78,7 @@ def f(k):
 
 @place("lungs", "health", "astronaut", "look up", ("point", "walk", "stand", "wave", "shocked"), indoor=True)
 def f(k):
-    N = body(k, warm="#3B1C20"); k.star.update(at=(0, 0, 0), face=14); g = ground(k, "#90524E", "#B67A70", "#7C403F", seed=2.1); ribs(k, 11, 13, 10, 5, 6.5); C = V(0, 15, 6.4); K = 11.; w = [k.link("lung", k.mesh("lung", side=s, glass=True), tuple(C + [s * 3.7, 0, -.6]), 0, K) for s in (-1, 1)]; tr = k.link("windpipe", k.mesh("windpipe"), tuple(C + [0, 0, -.4]), 0, K)
+    N = body(k, warm="#3B1C20"); k.focus = (0, 13.6, 6.4); k.star.update(at=(0, 0, 0), face=14); g = ground(k, "#90524E", "#B67A70", "#7C403F", seed=2.1); ribs(k, 11, 13, 10, 5, 6.5); C = V(0, 15, 6.4); K = 11.; w = [k.link("lung", k.mesh("lung", side=s, glass=True), tuple(C + [s * 3.7, 0, -.6]), 0, K) for s in (-1, 1)]; tr = k.link("windpipe", k.mesh("windpipe"), tuple(C + [0, 0, -.4]), 0, K)
     br = lambda t: .5 - .5 * math.cos(2 * math.pi * t / 3.2); [k.each(lambda t, o=o, s=s: (setattr(o, "scale", (K * (.94 + .12 * br(t)), K * (.94 + .12 * br(t)), K * (.97 + .06 * br(t)))), setattr(o.location, "x", s * (3.55 + .30 * br(t))))) for o, s in zip(w, (-1, 1))]; k.live("breathing lungs")
     r = np.random.default_rng(3); n = 130; u, s_, a, d = r.random(n), r.choice([-1, 1], n), r.uniform(.4, 2.6, n), r.uniform(-3.4, 2.6, n); yy = r.uniform(-1.4, 1.4, n)
     def air(t):
@@ -93,7 +93,7 @@ def f(k):
 
 @place("brain", "health", "astronaut", "point", ("look up", "walk", "shocked", "stand", "wave"), indoor=True)
 def f(k):
-    N = body(k, warm="#241A3A", cool="#0A2230", amb=.36); k.sky_["low"] = "#5A3E6E" if not N else "#1F5A66"; k.haze = (8, 62, .75, "#54406E" if not N else "#195360"); k.star.update(at=(0, 0, 0), face=14); g = ground(k, "#82525C", "#AC7C7C", "#6E3C4C", wave=.20, seed=4.2); C = V(0, 15, 7.6); b_ = k.link("brain", k.mesh("brain"), tuple(C), 58, 8.2); k.each(lambda t: (setattr(b_, "rotation_euler", (0, 0, math.radians(58 + 14 * math.sin(t * .35)))), setattr(b_.location, "z", 7.6 + .12 * math.sin(t * .9)))); k.live("turning brain")
+    N = body(k, warm="#241A3A", cool="#0A2230", amb=.36); k.sky_["low"] = "#5A3E6E" if not N else "#1F5A66"; k.haze = (8, 62, .75, "#54406E" if not N else "#195360"); k.focus = (0, 13.6, 7.6); k.star.update(at=(0, 0, 0), face=14); g = ground(k, "#82525C", "#AC7C7C", "#6E3C4C", wave=.20, seed=4.2); C = V(0, 15, 7.6); b_ = k.link("brain", k.mesh("brain"), tuple(C), 58, 8.2); k.each(lambda t: (setattr(b_, "rotation_euler", (0, 0, math.radians(58 + 14 * math.sin(t * .35)))), setattr(b_.location, "z", 7.6 + .12 * math.sin(t * .9)))); k.live("turning brain")
     S = [(-3.0, 3.2, 2.5, -20, 1.5), (3.4, 3.0, 3.3, 24, 1.6), (-5.0, 7.5, 4.6, 8, 2.1), (5.6, 8.2, 2.7, -14, 2.1), (-1.9, 9.6, 1.6, 40, 1.5), (2.2, 6.4, 5.8, 10, 1.4), (-6.6, 2.6, 5.6, -40, 1.5)]; N_ = [k.link("neuron", k.mesh("neuron", seed=i % 3, L=(4., 5., 3.4)[i % 3]), (x, y, z), a, s) for i, (x, y, z, a, s) in enumerate(S)]; [k.each(lambda t, o=o, i=i, z=S[i][2]: (setattr(o.location, "z", z + .10 * math.sin(t * .8 + i)), setattr(o, "rotation_euler", (.06 * math.sin(t * .6 + i), .3 * math.sin(i), math.radians(S[i][3]))))) for i, o in enumerate(N_)]; k.live("floating nerve cells")
     W = []
     for i, (x, y, z, a, s) in enumerate(S): c, q = math.cos(math.radians(a)), math.sin(math.radians(a)); L = (4., 5., 3.4)[i % 3] * s; W.append([(x - q * v * L, y + c * v * L, z + .20 * s * math.sin(math.pi * v) * .3) for v in np.linspace(0, 1, 8)])
@@ -104,7 +104,7 @@ def f(k):
 
 @place("stomach", "health", "astronaut", "shocked", ("look up", "point", "wave", "stand", "examine"), indoor=True)
 def f(k):
-    N = body(k, warm="#3A1A14", amb=.40, haze=(8, 44, .75)); k.star.update(at=(0, 0, .22), face=14); r = np.random.default_rng(3); ACID = 0.
+    N = body(k, warm="#3A1A14", amb=.40, haze=(8, 44, .75)); k.focus = (0, 9., 1.); k.star.update(at=(0, 0, .22), face=14); r = np.random.default_rng(3); ACID = 0.
     def wall(nt): P = _coord(nt); n = _noise(nt, P, .5, 4); lit(nt, mixc(nt, stretch(nt, n, .3, .7), srgb("#A05048"), srgb("#C98274")), .52, bump=_noise(nt, P, 2.4, 4), dist=.08, power=.7, spec=.3)
     n, m = 60, 160; f_ = lambda a, y: 1 + .055 * math.sin(15 * a + 1.6 * math.sin(.55 * y)) + .035 * math.sin(26 * a + 2.2 * math.sin(.8 * y + 1)) + .02 * math.sin(1.9 * y); base = [(math.cos(2 * math.pi * j / m), -8 + 46 * i / (n - 1), math.sin(2 * math.pi * j / m), 2 * math.pi * j / m) for i in range(n) for j in range(m)]; prof = lambda y: 8.6 * math.sqrt(max(.02, 1 - max(0, (y - 12) / 26.3) ** 2.4)); me = k.build("stomach wall", lambda b: b.add([(prof(y) * f_(a, y) * c, y, 3.2 + .82 * prof(y) * f_(a, y) * s) for c, y, s, a in base], [(i * m + j, i * m + (j + 1) % m, (i + 1) * m + (j + 1) % m, (i + 1) * m + j) for i in range(n - 1) for j in range(m)], custom("stomach wall", wall), True))
     co = np.array([v.co[:] for v in me.data.vertices]); ax = np.array([0, 0, 3.2]); k.each(lambda t: (me.data.vertices.foreach_set("co", (co * [1, 1, 1] + (co * [1, 0, 1] - ax) * (.045 * np.sin(.55 * co[:, 1] - 2.2 * t))[:, None]).astype(np.float32).ravel()), me.data.update())); k.live("working stomach walls")

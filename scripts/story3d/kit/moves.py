@@ -51,6 +51,8 @@ def f(t, o): k = S_(0, .4, t) if o.get("once") else 1; return dict(lean=4, chest
 def f(t, o): a = sin(t / .6); b = sin(t / 1.8); return dict(lean=11 + 3 * b, head=-8 + 4 * a, chest_yaw=10 * b, shR=62 + 16 * a, elR=70 - 24 * a, saR=18, shL=38 + 14 * sin(t / .9), elL=84 + 14 * a, saL=24, hipR=14, kneeR=16, ankleR=2, hipL=-10, kneeL=8, ankleL=18, curl=16), {}
 @move("shocked", 2)
 def f(t, o): k = S_(.05, .5, t) if o.get("once") else 1; b = sin(t / 2); return {n: BASE[n] + (v - BASE[n]) * k for n, v in dict(M.SHOCK, lean=7 + b, head=11 + 3 * b).items()}, dict(hands={S: (m * .125, -.05, 1.62) for S, m in (("L", 1), ("R", -1))}, blend=k)
+@move("slump", 5)
+def f(t, o): k = S_(0, .6, t) if o.get("once") else 1; b = sin(t / 5); return {n: BASE.get(n, 0) + (v - BASE.get(n, 0)) * k for n, v in dict(M.SLUMP, lean=17 + b, head=30 + 2 * b, chest_yaw=1.5 * b).items()}, {}
 @move("shiver", .5)
 def f(t, o): j = sin(t / .125); return dict(lean=13, head=14 + 1.5 * j, chest_yaw=2.2 * j, hipR=9, kneeR=16, ankleR=7, hipL=7, kneeL=14, ankleL=7, abdR=0, abdL=0, shR=38, elR=112 + 2 * j, saR=-14, shL=42, elL=116 - 2 * j, saL=-14, curl=70), {}
 @move("sweat", 3)

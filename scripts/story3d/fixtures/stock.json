@@ -9,138 +9,88 @@
   "title": "Test: stock",
   "lines": [
    {
-    "text": "The coffee is still hot when it starts.",
+    "text": "One sentence is about to wreck his whole day.",
     "shot": "walk",
     "delivery": "hook",
-    "emphasis": [
-     "coffee"
-    ],
-    "headline": false,
-    "pause_after_ms": 160
+    "headline": false
    },
    {
-    "text": "One number blinks red.",
-    "shot": "screen",
-    "delivery": "normal",
-    "emphasis": [
-     "red"
-    ],
-    "headline": false,
-    "pause_after_ms": 90
-   },
-   {
-    "text": "Nobody looks up yet.",
+    "text": "He's deep inside the chip everybody wants.",
     "shot": "walk",
     "delivery": "normal",
-    "emphasis": [],
-    "headline": false,
-    "pause_after_ms": 90
+    "headline": false
    },
    {
-    "text": "Then every screen turns.",
+    "text": "On the trading floor, the line is climbing.",
     "shot": "screen",
     "delivery": "normal",
-    "emphasis": [
-     "every"
-    ],
-    "headline": false,
-    "pause_after_ms": 90
+    "headline": false
    },
    {
-    "text": "Watch it slow, right here.",
+    "text": "Everyone is smiling.",
+    "shot": "screen",
+    "delivery": "normal",
+    "headline": false
+   },
+   {
+    "text": "Now watch it slow down.",
     "shot": "screen",
     "delivery": "slow",
-    "emphasis": [
-     "slow"
-    ],
-    "headline": false,
-    "pause_after_ms": 320
+    "headline": false
    },
    {
-    "text": "The line stops climbing.",
+    "text": "The line stops.",
     "shot": "screen",
     "delivery": "normal",
-    "emphasis": [],
-    "headline": false,
-    "pause_after_ms": 90
+    "headline": false
    },
    {
     "text": "It leans over the edge…",
     "shot": "screen",
     "delivery": "build",
-    "emphasis": [
-     "edge"
-    ],
-    "headline": false,
-    "pause_after_ms": 400
+    "headline": false
    },
    {
     "text": "Gone.",
     "shot": "shock",
     "delivery": "punch",
-    "emphasis": [
-     "Gone"
-    ],
-    "headline": false,
-    "pause_after_ms": 600
+    "headline": false
    },
    {
-    "text": "The room goes quiet.",
+    "text": "The whole floor goes quiet.",
     "shot": "slump",
     "delivery": "normal",
-    "emphasis": [
-     "quiet"
-    ],
-    "headline": false,
-    "pause_after_ms": 90
+    "headline": false
    },
    {
     "text": "And the strange part?",
     "shot": "figures",
     "delivery": "punch",
-    "emphasis": [
-     "strange"
-    ],
-    "headline": false,
-    "pause_after_ms": 320
+    "headline": false
    },
    {
     "text": "The company sold more than ever.",
     "shot": "figures",
     "delivery": "normal",
-    "emphasis": [
-     "more"
-    ],
-    "headline": false,
-    "pause_after_ms": 380
+    "headline": false
    },
    {
     "text": "It just promised a little less.",
     "shot": "slump",
     "delivery": "normal",
-    "emphasis": [
-     "less"
-    ],
-    "headline": false,
-    "pause_after_ms": 90
+    "headline": false
    },
    {
-    "text": "That's the drop in this week's headline.",
+    "text": "That's the drop behind this week's headline.",
     "shot": "slump",
     "delivery": "normal",
-    "emphasis": [
-     "drop"
-    ],
-    "headline": true,
-    "pause_after_ms": 90
+    "headline": true
    },
    {
     "text": "The rest of the story, in 30 seconds, on news30.live.",
     "shot": "end",
     "delivery": "outro",
-    "emphasis": [],
-    "headline": false,
-    "pause_after_ms": 0
+    "headline": false
    }
   ],
   "recovery": [],
@@ -154,8 +104,9 @@
     "value": "+9%"
    }
   ],
-  "headline_card": "Test headline, not a real story"
+  "headline_card": "Chipmaker shares tumble after a cautious forecast"
  },
  "sources": [],
- "checks": []
+ "checks": [],
+ "headline": "Chipmaker shares tumble after a cautious forecast"
 }

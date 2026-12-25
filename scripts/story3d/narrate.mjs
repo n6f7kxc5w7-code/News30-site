@@ -38,6 +38,8 @@ const OVERALL = Number(process.env.VOICE_SPEED || 1); if (!(OVERALL >= .8 && OVE
 export const speedOf = (l) => Math.round(VOICE[l.delivery].speed * OVERALL * 1000) / 1000;
 const say = (t) => t.replace(/news30\.live/gi, "News thirty dot live");
 const TAGS = /^s2/.test(MODEL);
+/** What was said and how: a take is only used again when this is the same. */
+export const says = (lines, speed = process.env.VOICE_SPEED || "1.0") => JSON.stringify([lines.map((l) => [l.text, l.delivery, l.pause_after_ms]), speed]);
 export const spokenText = (l, tags = true) => (tags && TAGS && VOICE[l.delivery].tag ? VOICE[l.delivery].tag + " " : "") + say(l.text);
 
 /** Is there enough Fish credit? Throws outOfCredit if not. Never prints

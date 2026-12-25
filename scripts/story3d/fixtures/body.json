@@ -16,140 +16,88 @@
     "text": "You stand up too fast.",
     "shot": "stand",
     "delivery": "hook",
-    "emphasis": [
-     "fast"
-    ],
-    "headline": false,
-    "pause_after_ms": 160
+    "headline": false
    },
    {
     "text": "You take one step.",
     "shot": "walk",
     "delivery": "normal",
-    "emphasis": [],
-    "headline": false,
-    "pause_after_ms": 90
+    "headline": false
    },
    {
     "text": "Then the whole room tilts.",
     "shot": "stand",
     "delivery": "normal",
-    "emphasis": [
-     "tilts"
-    ],
-    "headline": false,
-    "pause_after_ms": 90
+    "headline": false
    },
    {
     "text": "Something inside you just missed a beat.",
     "shot": "stand",
     "delivery": "normal",
-    "emphasis": [
-     "missed"
-    ],
-    "headline": false,
-    "pause_after_ms": 90
+    "headline": false
    },
    {
     "text": "Let's stop time and look inside.",
     "shot": "scan",
     "delivery": "slow",
-    "emphasis": [
-     "stop"
-    ],
     "label": "Heart",
-    "headline": false,
-    "pause_after_ms": 320
+    "headline": false
    },
    {
     "text": "It squeezes hard, over and over, like a fist.",
     "shot": "organ",
     "delivery": "normal",
-    "emphasis": [
-     "fist"
-    ],
     "label": "100,000 beats a day",
-    "headline": false,
-    "pause_after_ms": 90
+    "headline": false
    },
    {
     "text": "Then it hesitates…",
     "shot": "organ",
     "delivery": "build",
-    "emphasis": [
-     "hesitates"
-    ],
     "label": "Pause",
-    "headline": false,
-    "pause_after_ms": 400
+    "headline": false
    },
    {
     "text": "Stop.",
     "shot": "trouble",
     "delivery": "punch",
-    "emphasis": [
-     "Stop"
-    ],
-    "headline": false,
-    "pause_after_ms": 600
+    "headline": false
    },
    {
     "text": "Your hands go cold.",
     "shot": "slump",
     "delivery": "normal",
-    "emphasis": [
-     "cold"
-    ],
-    "headline": false,
-    "pause_after_ms": 90
+    "headline": false
    },
    {
     "text": "And the strange part?",
     "shot": "figures",
     "delivery": "punch",
-    "emphasis": [
-     "strange"
-    ],
-    "headline": false,
-    "pause_after_ms": 320
+    "headline": false
    },
    {
     "text": "Most people never notice it happening.",
     "shot": "figures",
     "delivery": "normal",
-    "emphasis": [
-     "never"
-    ],
-    "headline": false,
-    "pause_after_ms": 380
+    "headline": false
    },
    {
-    "text": "Their watch did.",
+    "text": "But their watch did.",
     "shot": "stand",
     "delivery": "normal",
-    "emphasis": [
-     "watch"
-    ],
-    "headline": false,
-    "pause_after_ms": 90
+    "headline": false
    },
    {
     "text": "That's the beat behind this week's headline.",
     "shot": "stand",
     "delivery": "normal",
-    "emphasis": [
-     "beat"
-    ],
-    "headline": true,
-    "pause_after_ms": 90
+    "headline": true
    },
    {
     "text": "The rest of the story, in 30 seconds, on news30.live.",
     "shot": "end",
     "delivery": "outro",
-    "emphasis": [],
-    "headline": false,
-    "pause_after_ms": 0
+    "headline": false
    }
   ],
   "recovery": [],
@@ -159,12 +107,13 @@
     "value": "100,000"
    },
    {
-    "name": "Caught by a watch",
-    "value": "3 in 10"
+    "name": "Pumped every day",
+    "value": "2,000 gal"
    }
   ],
-  "headline_card": "Test headline, not a real story"
+  "headline_card": "Smartwatches are catching skipped heartbeats"
  },
  "sources": [],
- "checks": []
+ "checks": [],
+ "headline": "Smartwatches are catching skipped heartbeats"
 }

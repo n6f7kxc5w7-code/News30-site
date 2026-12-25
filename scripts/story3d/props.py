@@ -43,7 +43,9 @@ def windows(name, wall, wx=3.2, wy=3.6, share=.55):
 
 # Every builder: size in metres → (width, length, height). Near end at y=0,
 # reaching towards -Y; standing on the ground.
+PLACE_ROCKET = None      # scene.py: in a set of the library, the library's own rocket and tower
 def rocket(H):
+    if PLACE_ROCKET: PLACE_ROCKET(H, -max(6, H * .16)); return H * .47, H * .084, H
     r = H * .036; cream, dark, trim, steel = plain("rk", (.72, .72, .69), .38), plain("rkd", srgb("#2A4A50"), .45), plain("rkt", srgb("#D98B2B"), .45), plain("rks", (.20, .24, .26), .4, .6); y = -max(6, H * .16); b = H * .045
     lathe("engine", [(r * .62, b), (r * .70, b * .35), (r * .86, 0)], steel, at=(0, y, 0)); lathe("s1", [(r * .98, b), (r, b + .01 * H), (r, H * .60)], cream, at=(0, y, 0)); lathe("band", [(r * 1.012, H * .60), (r * 1.012, H * .625)], dark, at=(0, y, 0)); lathe("s2", [(r, H * .625), (r, H * .80)], cream, at=(0, y, 0)); lathe("ring", [(r * 1.015, H * .30), (r * 1.015, H * .312)], trim, at=(0, y, 0)); lathe("ring", [(r * 1.015, H * .80), (r * 1.015, H * .812)], trim, at=(0, y, 0))
     lathe("nose", [(r, H * .812)] + [(r * math.sqrt(max(0, 1 - ((t) ** 1.9))), H * (.812 + .188 * t)) for t in np.linspace(.02, 1, 26)], cream, at=(0, y, 0)); lathe("cap", [(r * math.sqrt(max(0, 1 - t ** 1.9)) * 1.01, H * (.812 + .188 * t) + .02) for t in np.linspace(.80, 1, 10)], dark, at=(0, y, 0))

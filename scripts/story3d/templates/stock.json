@@ -11,6 +11,33 @@
   "office",
   "grid lab"
  ],
+ "sets": {
+  "story": [
+   "group:money",
+   "group:tech",
+   "airport",
+   "port",
+   "supermarket",
+   "motorway",
+   "open-plan office",
+   "apartment",
+   "research lab",
+   "hospital room",
+   "launch pad"
+  ],
+  "default": "open-plan office",
+  "light": "day",
+  "show": {
+   "place": "trading floor",
+   "shots": [
+    "screen",
+    "shock",
+    "cheer",
+    "slump"
+   ]
+  },
+  "outfit": "office"
+ },
  "place": "office",
  "outfit": "office",
  "assets": [

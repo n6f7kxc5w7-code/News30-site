@@ -53,9 +53,9 @@ export function footfalls(kind, seconds, target) {
 
 /** Shot plan → [{ t, name, gain (dB), len }] */
 export function cues(tl) {
-  const F = tl.fps, S = tl.shots, out = [], add = (t, name, gain = 0, len) => t > -1.9 && t < tl.seconds && out.push({ t: +t.toFixed(3), name, gain, len });
+  const F = tl.fps, S = tl.shots.map((s) => (s.was ? { ...s, kind: s.was } : s)), out = [], add = (t, name, gain = 0, len) => t > -1.9 && t < tl.seconds && out.push({ t: +t.toFixed(3), name, gain, len });
   const at = (s) => s.frame0 / F, dur = (s) => s.frames / F; const hitShot = S.find((s) => BLOCKS[s.kind].moment), own = templateOf(tl.topic).sfx; const I = tl.impact >= 0 && tl.lines[tl.impact] ? tl.impact : -1, hit = I >= 0 ? tl.lines[I].at + .01 : hitShot ? at(hitShot) + (hitShot.hit ?? .18) * dur(hitShot) : null, hush = I > 0 ? tl.lines[I - 1].at + tl.lines[I - 1].dur + .03 : hit;
-  const place = tl.place || tl.look, ground = GROUND[place] || "concrete", end = S.at(-1);
+  const place = [tl.place, tl.look].find((p) => GROUND[p]), ground = GROUND[place] || "concrete", end = S.at(-1);
   if (GROUND[place] && !["office", "clinic", "open"].includes(place) && templateOf(tl.topic).environments.includes("stadium")) { const stop = hit ?? at(end); // The stadium is far away while we are inside the body, and holds its breath.
     const quiet = S.find((s) => s.set === "lab"), q = Math.min(stop, quiet ? at(quiet) : stop); add(0, "crowd", 2, q + .3); if (hush - q > 1) add(q, "crowd", -8, hush - q); add(stop + .5, "crowd", -9, at(end) - stop - .5); for (const s of S) if (s.kind === "fans") add(at(s), "crowd", 5, dur(s) + .3); }
   let step = 0;

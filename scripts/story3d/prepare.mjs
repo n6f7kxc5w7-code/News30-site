@@ -18,7 +18,6 @@
 //      TEST=true  with TEMPLATE: the fixed script in fixtures/<template>.json
 //                 and one saved voice take. For building and testing the
 //                 picture. Never calls Gemini, never reads the database.
-//      VOICE_DIR  where that voice take is kept (the workflow caches it)
 //      SLOT_AT    the publish time this run works for
 //      BATCH_WAIT_MIN  minutes to wait for Gemini's batches (default 100)
 // Gemini not ready yet is normal too: the run ends green with found=waiting,
@@ -30,15 +29,19 @@
 // --stub: no keys, silent narration of a realistic length, for previews.
 import fs from "fs/promises";
 import path from "path";
+import { execFile } from "child_process";
+import { createRequire } from "module";
+import { promisify } from "util";
 import { fileURLToPath } from "url";
 import { FPS, TARGETS, SHOTS, ORGANS, STRESS, isInjury, targetOf, stockOf, lookOf, subjectOf, planShots, problems, settle, wordCount } from "./library.mjs";
 import { choose, makeScript, geminiCost, MAX_USD } from "./script.mjs";
 import * as saved from "./saved.mjs";
 import { DAY_LIMIT_GBP } from "../../api/_gemini-budget.js";
 import { TEMPLATES, T, live, fill, way } from "./registry.mjs";
-import { PLACE } from "./blocks.mjs";
+import { CATALOG, PLACE } from "./blocks.mjs";
+import { castOf } from "./cast.mjs";
 import { canWait, osloTime } from "./slots.mjs";
-import { narrate, checkFish, fishCost } from "./narrate.mjs";
+import { narrate, says, checkFish, fishCost } from "./narrate.mjs";
 import { geminiConfigured } from "../../api/_gemini.js";
 
 const out = process.argv[2]; const stub = process.argv.includes("--stub");
@@ -56,7 +59,7 @@ async function nothing(why) { log("no video today:", why); console.log("::notice
 const topicOf = (m) => m.topic || (m.target ? "injury" : "stock");
 async function pick() {
   const kept = old && { ...old.pick, made: old, topic: topicOf(old), target: old.target, trend: old.trend };
-  if ((stub || test) && old) return { ...kept, story: { id: old.story, headline: old.script.headline_card, source: test ? "Test" : "ESPN", category: "sports", article_url: "https://www.espn.com/x", article_published: "2026-12-06T18:00:00Z" } };
+  if ((stub || test) && old) return { ...kept, story: { id: old.story, headline: old.headline || old.script.headline_card, source: test ? "Test" : "ESPN", category: "sports", article_url: "https://www.espn.com/x", article_published: "2026-12-06T18:00:00Z" } };
   if (stub) { const id = STORY_ID || Object.keys(drafts)[0], d = drafts[id]; return { topic: topicOf(d), story: { id, headline: "(stub)", source: "ESPN", category: "sports", article_url: "https://www.espn.com/x", article_published: "2026-11-26T22:23:00Z" }, made: { ...d, checks: [] }, target: d.target || null, trend: d.trend }; }
   // No point in writing a script we can't have read out.
   if (!old) await checkFish();
@@ -85,7 +88,7 @@ async function pick() {
     const key = id(c), done = had["script:" + key], out = had["out:" + key];
     if (done && REUSE !== "script") { log("saved script, no Gemini needed:", c.topic, "|", c.story.headline); return { ...c, ...done.pick, story: c.story, made: done.made }; }
     if (out && REUSE !== "script") { log("skipped, failed before:", c.story.headline, "|", out.why); continue; }
-    if (++tried > 2) break; log("trying:", c.topic, "|", c.story.headline);
+    if (++tried > 2) break; c.cast = castOf(T(c.topic), c.story, c); log("trying:", c.topic, "|", c.story.headline);
     if (auto) await saved.put({ writing: { id: key } });
     try { const made = await makeScript(c), { story: _, ...pick } = c; made.sources = made.sources.map(({ text, ...x }) => x); await saved.put({ ["script:" + key]: { made, pick } }); if (auto) await saved.take("writing"); return { ...c, made }; }
     catch (e) { if (!e.unfit) throw e; log("skip:", c.story.headline, "|", e.message); await saved.put({ ["out:" + key]: { why: e.message.slice(0, 300) } }); if (auto) await saved.take("writing"); }
@@ -100,36 +103,43 @@ async function waiting(e) {
 }
 const got = await pick().catch(waiting), { story, made, target = null, trend = null, topic } = got; const script = settle(made.script);
 const M = T(topic), by = (x) => (x && x.by ? x[x.by === "unit" ? (script.amount || {}).unit : got[x.by]] || Object.values(x)[1] : x);      // a fixed value, or one that depends on the story
-const outfit = by(M.outfit), env = by(M.place), look = made.look || (outfit === "sport" ? got.sport || lookOf(story) : outfit), place = PLACE[env] ?? env; const part = target || (got.organ === "legs" ? "quadriceps" : got.organ) || null, subject = subjectOf(topic, script, got);
+const cast = got.cast || castOf(M, story, got), outfit = by(M.outfit), env = by(M.place), look = (cast && cast.outfit) || made.look || (outfit === "sport" ? got.sport || lookOf(story) : outfit), place = PLACE[env] ?? env;
+if (cast) log("set:", cast.place + (cast.words ? " (" + cast.words + " points from the story's words)" : " (default)") + (cast.show ? ", then " + cast.show : "") + (cast.organ ? ", inside: " + cast.organ : "") + ", " + cast.light + ", outfit " + look + (cast.only ? "; only the headline line" : "")); const part = target || (got.organ === "legs" ? "quadriceps" : got.organ) || null, subject = subjectOf(topic, script, got);
 log("topic:", topic, "| shows:", part || (subject && (subject.object ? subject.object + " " + subject.size + " m" : subject.ball ? subject.ball + " " + subject.move : subject.count + " " + (subject.thing || subject.unit) + ", " + subject.key)) || "", "| place and outfit:", place || look, look);
 for (const r of made.scores || []) log("score:", "round " + r.round + " script " + r.n + (r.chosen ? " (chosen)" : ""), "hook", r.hook, "tension", r.tension, "clarity", r.clarity, "pacing", r.pacing, "accuracy", r.accuracy, "swipe flags", (r.flagged || []).length); const bad = problems(script, topic, trend); if (bad.length) throw new Error("script breaks the rules: " + bad.join(" "));
 log("story:", story.headline, "(" + story.source + ")"); log("script:", wordCount(script.lines), "words"); if (made.note) log("note:", made.note); for (const l of script.lines) log("  ", l.shot.padEnd(9), l.delivery.padEnd(8), l.text);
-await fs.writeFile(path.join(out, "script.json"), JSON.stringify({ ...made, story: story.id, topic, target, trend, look, pick: { organ: got.organ, agent: got.agent, place: got.place, side: got.side, sport: got.sport, move: got.move }, sources: (made.sources || []).map(({ text, ...x }) => x) }, null, 1));
+await fs.writeFile(path.join(out, "script.json"), JSON.stringify({ ...made, story: story.id, topic, target, trend, look, pick: { ...(got.cast ? { cast: got.cast } : {}), organ: got.organ, agent: got.agent, place: got.place, side: got.side, sport: got.sport, move: got.move }, sources: (made.sources || []).map(({ text, ...x }) => x) }, null, 1));
 
-// One voice take per script: record it once, then keep it.
-const VOICE_DIR = process.env.VOICE_DIR || "", said = JSON.stringify([script.lines.map((l) => [l.text, l.delivery, l.pause_after_ms]), process.env.VOICE_SPEED || "1.0"]);
+// One voice take per script: record it once, then keep it. A test render only
+// ever uses the take in fixtures/voice/ (a free stand-in voice): no Fish.
+const said = says(script.lines);
 async function kept(dir) {
   if (stub || !dir || REUSE === "voice") return null; const wav = path.join(dir, "narration.wav"); if (!(await fs.stat(wav).catch(() => null))) return null;
   let v = JSON.parse(await fs.readFile(path.join(dir, "voice.json"), "utf8").catch(() => "null")); // runs from before voice.json: the same is in the timeline
-  if (!v) { const t = JSON.parse(await fs.readFile(path.join(dir, "timeline.json"), "utf8").catch(() => "null")); if (t) v = { said: JSON.stringify([t.lines.map((l) => [l.text, l.delivery, l.pause_after_ms]), process.env.VOICE_SPEED || "1.0"]), seconds: t.seconds, words: t.words, lines: t.lines }; }
+  if (!v) { const t = JSON.parse(await fs.readFile(path.join(dir, "timeline.json"), "utf8").catch(() => "null")); if (t) v = { said: says(t.lines), seconds: t.seconds, words: t.words, lines: t.lines }; }
   if (!v || v.said !== said) return null; await fs.copyFile(wav, path.join(out, "narration.wav")); log("voice: the saved take, nothing recorded"); return v;
 }
-let voice = await kept(test ? VOICE_DIR : from); if (!voice) { if (!stub && (test || from)) await checkFish(); voice = { said, ...(await narrate(script.lines, out, { stub })) }; }
-await fs.writeFile(path.join(out, "voice.json"), JSON.stringify(voice)); if (test && !stub && VOICE_DIR) { await fs.mkdir(VOICE_DIR, { recursive: true }); for (const f of ["narration.wav", "voice.json"]) await fs.copyFile(path.join(out, f), path.join(VOICE_DIR, f)); }
+async function standIn() {
+  const f = (x) => fileURLToPath(new URL("./fixtures/voice/" + topic + x, import.meta.url)), v = JSON.parse(await fs.readFile(f(".json"), "utf8").catch(() => "null"));
+  if (!v || v.said !== said) throw new Error("no saved test voice for " + topic + (v ? " with this script" : "") + "; record it once with: node scripts/story3d/fixtures/voice.mjs " + topic);
+  await promisify(execFile)(createRequire(import.meta.url)("ffmpeg-static"), ["-y", "-v", "error", "-i", f(".ogg"), "-ar", "44100", "-ac", "2", path.join(out, "narration.wav")]); log("voice:", v.by + "; Fish Audio is not called"); return v;
+}
+let voice = test && !stub ? await standIn() : await kept(from); if (!voice) { if (!stub && from) await checkFish(); voice = { said, ...(await narrate(script.lines, out, { stub })) }; }
+await fs.writeFile(path.join(out, "voice.json"), JSON.stringify(voice));
 const { lines, words } = voice;
-const total = Math.round(voice.seconds * FPS) / FPS; const label = target ? TARGETS[target].label : subject && subject.name ? subject.name + " " + subject.say : subject && subject.organ ? { ...ORGANS, ...STRESS }[subject.organ] : ""; const plan = planShots(lines, total, words, topic, script, label), { shots, check } = plan;
+const total = Math.round(voice.seconds * FPS) / FPS; const label = target ? TARGETS[target].label : subject && subject.name ? subject.name + " " + subject.say : subject && subject.organ ? { ...ORGANS, ...STRESS }[subject.organ] : ""; const plan = planShots(lines, total, words, topic, script, label, cast), { shots, check } = plan;
 log("change check: something new at", check.changes, "moments, on average every " + check.average + "s, longest gap " + check.longest + "s (limit " + check.window + "s)" + (check.added.length ? "; added: " + check.added.join(", ") : "; nothing to add")); if (!check.ok) console.log("::warning::3D story: a gap of " + check.longest + "s without a change is left");
 const pub = story.article_published || story.created_at; const row = Object.fromEntries(["id", "headline", "description", "source", "category", "article_url", "slug", "created_at", "entities"].filter((k) => story[k] != null).map((k) => [k, story[k]]));
 const tl = {
-  fps: FPS, width: 1080, height: 1920, samples: 5, seconds: total, voiceSpeed: Number(process.env.VOICE_SPEED || 1), topic, contact: !!M.shots.clash, look, place, light: M.light || undefined, target: part, trend, subject, label, scene: script.scene || null, impact: plan.impact, lines, words, shots, overlays: plan.overlays, check, narration: "narration.wav",
+  fps: FPS, width: 1080, height: 1920, samples: 5, seconds: total, voiceSpeed: Number(process.env.VOICE_SPEED || 1), topic, contact: !!M.shots.clash, look, place, light: M.light || (cast && cast.light) || undefined, target: part, trend, subject, label, scene: script.scene || null, impact: plan.impact, lines, words, shots, overlays: plan.overlays, check, narration: "narration.wav",
   card: M.card.rows === "recovery" ? { kick: TARGETS[target].name || TARGETS[target].label + " injury", title: M.card.title, rows: script.recovery, note: M.card.note }
     : { kick: "By the numbers", big: true, rows: script.figures || [], title: way(M.card.title, trend), note: fill(M.card.note, { key: subject && subject.key ? (/^Real size/.test(subject.key) ? subject.key : "In this video, " + subject.key) : "" }) },
   show: M.overlays,
-  headline: { text: script.headline_card, by: "Reported by " + story.source + (pub ? ", " + new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric" }).format(new Date(pub)) : "") },
+  headline: { text: script.headline_card, by: test ? "Test video, not a real story" : "Reported by " + story.source + (pub ? ", " + new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric" }).format(new Date(pub)) : "") },
   title: script.title, sources: (made.sources || []).map(({ id, title, url }) => ({ id, title, url })), story: row,
 };
 await fs.writeFile(path.join(out, "timeline.json"), JSON.stringify(tl, null, 1));
-log(total.toFixed(1) + "s video,", shots.filter((s) => SHOTS[s.kind].d3).reduce((n, s) => n + s.frames - (s.freeze || 0), 0), "3D frames in", shots.length, "shots:", shots.map((s) => s.kind + " " + (s.frames / FPS).toFixed(1)).join(", "));
+log(total.toFixed(1) + "s video,", shots.filter((s) => SHOTS[s.kind].d3).reduce((n, s) => n + s.frames - (s.freeze || 0), 0), "3D frames in", shots.length, "shots:", shots.map((s) => (s.was ? s.was + (s.move ? "=" + s.move : "") + " @" + s.place : s.kind) + " " + (s.frames / FPS).toFixed(1)).join(", "));
 if (total < 22 || total > 50) throw new Error("video length out of range: " + total.toFixed(1) + "s");
 const g = (oldCost && oldCost.gemini) || geminiCost(), v = fishCost(); const cost = { gemini: g, fish: v };
 if (!stub) { log("COST gemini:", g.calls, "calls,", g.in, "tokens in,", g.out, "out (" + g.models.join(", ") + ") = $" + g.tokensUsd.toFixed(4), "+", g.searches, "searches = $" + g.searchUsd.toFixed(4), "(free within the first 5,000 a month); retries", (g.retries || 0) + "; limits $" + MAX_USD + " a video, £" + DAY_LIMIT_GBP + " a day"); log("COST fish:", v.bytes, "bytes with", v.model, "= $" + v.usd.toFixed(4)); }

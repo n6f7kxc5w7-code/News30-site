@@ -1021,6 +1021,219 @@
     "bending trees"
    ]
   },
+  "airport": {
+   "group": "city",
+   "indoor": true,
+   "outfit": "pilot",
+   "moves": [
+    "walk",
+    "phone",
+    "wave",
+    "look up",
+    "point",
+    "stand",
+    "shocked"
+   ],
+   "cameras": [
+    "walking through the hall",
+    "around, past the planes",
+    "over the hall to the runway"
+   ],
+   "life": [
+    "drifting clouds",
+    "a plane taking off",
+    "taxiing plane",
+    "baggage carts",
+    "people",
+    "people walking",
+    "moving screens",
+    "waiting passengers",
+    "floating dust"
+   ]
+  },
+  "train station": {
+   "group": "city",
+   "indoor": false,
+   "outfit": "casual",
+   "moves": [
+    "phone",
+    "walk",
+    "run",
+    "look up",
+    "shocked",
+    "wave",
+    "stand"
+   ],
+   "cameras": [
+    "up to him on the platform",
+    "around, with the train",
+    "down the platform"
+   ],
+   "life": [
+    "drifting clouds",
+    "arriving train",
+    "passing train",
+    "moving screens",
+    "people",
+    "people walking",
+    "waiting passengers",
+    "steam at the train",
+    "birds",
+    "floating dust"
+   ]
+  },
+  "port": {
+   "group": "city",
+   "indoor": false,
+   "outfit": "builder",
+   "moves": [
+    "point",
+    "walk",
+    "wave",
+    "phone",
+    "carry",
+    "look up",
+    "stand"
+   ],
+   "cameras": [
+    "up to the dock worker",
+    "around, with the cranes",
+    "over the quay"
+   ],
+   "life": [
+    "drifting clouds",
+    "rocking ship",
+    "containers on the cranes",
+    "trucks",
+    "forklift",
+    "people",
+    "people walking",
+    "birds",
+    "a small boat",
+    "waving flags",
+    "smoke from the ship"
+   ]
+  },
+  "motorway": {
+   "group": "city",
+   "indoor": false,
+   "outfit": "casual",
+   "moves": [
+    "phone",
+    "wave",
+    "shocked",
+    "point",
+    "stand",
+    "walk"
+   ],
+   "cameras": [
+    "up to him at the roadside",
+    "around, past the traffic",
+    "over the road"
+   ],
+   "life": [
+    "drifting clouds",
+    "traffic",
+    "smoke from the engine",
+    "hazard lights",
+    "birds",
+    "blowing leaves"
+   ]
+  },
+  "supermarket": {
+   "group": "city",
+   "indoor": true,
+   "outfit": "casual",
+   "moves": [
+    "examine",
+    "carry",
+    "shocked",
+    "walk",
+    "phone",
+    "point",
+    "stand"
+   ],
+   "cameras": [
+    "up the aisle",
+    "around him at the shelves",
+    "over the shelves"
+   ],
+   "life": [
+    "people",
+    "people walking",
+    "swinging signs",
+    "moving screens",
+    "cleaning robot",
+    "cold air from the fridges",
+    "floating dust",
+    "a flickering lamp"
+   ]
+  },
+  "construction site": {
+   "group": "money",
+   "indoor": false,
+   "outfit": "builder",
+   "moves": [
+    "point",
+    "hammer",
+    "carry",
+    "look up",
+    "walk",
+    "phone",
+    "wave"
+   ],
+   "cameras": [
+    "up to the builder",
+    "around, with the crane",
+    "over the site"
+   ],
+   "life": [
+    "drifting clouds",
+    "turning crane",
+    "digging excavator",
+    "turning mixer",
+    "forklift",
+    "people",
+    "people at work",
+    "people walking",
+    "welding sparks",
+    "dust from the digging",
+    "birds",
+    "waving flags",
+    "floating dust"
+   ]
+  },
+  "open ground": {
+   "group": "city",
+   "indoor": false,
+   "outfit": "casual",
+   "moves": [
+    "stand",
+    "look up",
+    "walk",
+    "point",
+    "shocked",
+    "talk",
+    "wave",
+    "celebrate"
+   ],
+   "cameras": [
+    "in front of him",
+    "around him",
+    "from above"
+   ],
+   "life": [
+    "drifting clouds",
+    "blinking ground lights",
+    "traffic all around",
+    "waving flags",
+    "people who came to look",
+    "people",
+    "people walking",
+    "a helicopter",
+    "birds"
+   ]
+  },
   "launch pad": {
    "group": "space",
    "indoor": false,
@@ -1303,188 +1516,6 @@
     "waving flags",
     "snow gun",
     "falling snow"
-   ]
-  },
-  "airport": {
-   "group": "city",
-   "indoor": true,
-   "outfit": "pilot",
-   "moves": [
-    "walk",
-    "phone",
-    "wave",
-    "look up",
-    "point",
-    "stand",
-    "shocked"
-   ],
-   "cameras": [
-    "walking through the hall",
-    "around, past the planes",
-    "over the hall to the runway"
-   ],
-   "life": [
-    "drifting clouds",
-    "a plane taking off",
-    "taxiing plane",
-    "baggage carts",
-    "people",
-    "people walking",
-    "moving screens",
-    "waiting passengers",
-    "floating dust"
-   ]
-  },
-  "train station": {
-   "group": "city",
-   "indoor": false,
-   "outfit": "casual",
-   "moves": [
-    "phone",
-    "walk",
-    "run",
-    "look up",
-    "shocked",
-    "wave",
-    "stand"
-   ],
-   "cameras": [
-    "up to him on the platform",
-    "around, with the train",
-    "down the platform"
-   ],
-   "life": [
-    "drifting clouds",
-    "arriving train",
-    "passing train",
-    "moving screens",
-    "people",
-    "people walking",
-    "waiting passengers",
-    "steam at the train",
-    "birds",
-    "floating dust"
-   ]
-  },
-  "port": {
-   "group": "city",
-   "indoor": false,
-   "outfit": "builder",
-   "moves": [
-    "point",
-    "walk",
-    "wave",
-    "phone",
-    "carry",
-    "look up",
-    "stand"
-   ],
-   "cameras": [
-    "up to the dock worker",
-    "around, with the cranes",
-    "over the quay"
-   ],
-   "life": [
-    "drifting clouds",
-    "rocking ship",
-    "containers on the cranes",
-    "trucks",
-    "forklift",
-    "people",
-    "people walking",
-    "birds",
-    "a small boat",
-    "waving flags",
-    "smoke from the ship"
-   ]
-  },
-  "motorway": {
-   "group": "city",
-   "indoor": false,
-   "outfit": "casual",
-   "moves": [
-    "phone",
-    "wave",
-    "shocked",
-    "point",
-    "stand",
-    "walk"
-   ],
-   "cameras": [
-    "up to him at the roadside",
-    "around, past the traffic",
-    "over the road"
-   ],
-   "life": [
-    "drifting clouds",
-    "traffic",
-    "smoke from the engine",
-    "hazard lights",
-    "birds",
-    "blowing leaves"
-   ]
-  },
-  "supermarket": {
-   "group": "city",
-   "indoor": true,
-   "outfit": "casual",
-   "moves": [
-    "examine",
-    "carry",
-    "shocked",
-    "walk",
-    "phone",
-    "point",
-    "stand"
-   ],
-   "cameras": [
-    "up the aisle",
-    "around him at the shelves",
-    "over the shelves"
-   ],
-   "life": [
-    "people",
-    "people walking",
-    "swinging signs",
-    "moving screens",
-    "cleaning robot",
-    "cold air from the fridges",
-    "floating dust",
-    "a flickering lamp"
-   ]
-  },
-  "construction site": {
-   "group": "money",
-   "indoor": false,
-   "outfit": "builder",
-   "moves": [
-    "point",
-    "hammer",
-    "carry",
-    "look up",
-    "walk",
-    "phone",
-    "wave"
-   ],
-   "cameras": [
-    "up to the builder",
-    "around, with the crane",
-    "over the site"
-   ],
-   "life": [
-    "drifting clouds",
-    "turning crane",
-    "digging excavator",
-    "turning mixer",
-    "forklift",
-    "people",
-    "people at work",
-    "people walking",
-    "welding sparks",
-    "dust from the digging",
-    "birds",
-    "waving flags",
-    "floating dust"
    ]
   },
   "factory line": {
@@ -2084,6 +2115,7 @@
   "sit talk",
   "ski",
   "sleep",
+  "slump",
   "stand",
   "stir",
   "sweat",

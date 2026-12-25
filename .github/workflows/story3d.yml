@@ -49,8 +49,8 @@
 #   new voice               the same script, read again
 #   new script              pays Gemini for a new script
 #   test render             for building templates: the fixed script in
-#                           scripts/story3d/fixtures/ and one saved voice take.
-#                           Has no Gemini key at all and never uploads
+#                           scripts/story3d/fixtures/ and its saved stand-in
+#                           voice. Has no Gemini and no Fish key, never uploads
 # To read a script before spending half an hour on the render, start a run with
 # script_only, then a second one with script_from = the id of the first. To
 # redo only the last step, pass frames_from.
@@ -63,7 +63,7 @@ on:
   workflow_dispatch:
     inputs:
       make:
-        description: "What may be new (test render: needs a template, never calls Gemini, never uploads)"
+        description: "What may be new (test render: needs a template, never calls Gemini or Fish, never uploads)"
         type: choice
         options: [saved script and voice, new voice, new script, test render]
         default: saved script and voice
@@ -122,8 +122,8 @@ env:
   VOICE_SPEED: ${{ inputs.voice_speed || '1.0' }}
   DAYS: ${{ inputs.days || '5' }}
 
-# One video at a time; a run that only writes a script waits for nobody.
-concurrency: { group: "${{ inputs.script_only && github.run_id || 'story3d' }}", cancel-in-progress: false }
+# One video at a time; a run that only writes a script, or a test render, waits for nobody.
+concurrency: { group: "${{ (inputs.script_only || inputs.make == 'test render') && github.run_id || 'story3d' }}", cancel-in-progress: false }
 
 jobs:
   slot:
@@ -182,18 +182,13 @@ jobs:
       - if: steps.plan.outputs.script == 'reuse'
         uses: actions/download-artifact@v4
         with: { name: prep, path: approved, run-id: "${{ env.SCRIPT_FROM }}", github-token: "${{ github.token }}" }
-      # Test renders: one voice take per template, until its fixed script changes.
-      - if: env.TEST == 'true'
-        uses: actions/cache@v4
-        with: { path: saved-voice, key: "voice-${{ env.TEMPLATE }}-${{ env.VOICE_SPEED }}-${{ hashFiles('scripts/story3d/fixtures/*.json') }}" }
       - id: make
         if: steps.plan.outputs.script != 'frames'
         env:
           GEMINI_API_KEY: ${{ env.TEST != 'true' && secrets.GEMINI_API_KEY || '' }}
-          VOICE_DIR: saved-voice
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          FISH_API_KEY: ${{ secrets.FISH_API_KEY }}
+          FISH_API_KEY: ${{ env.TEST != 'true' && secrets.FISH_API_KEY || '' }}
           STORY_VOICE_ID: ${{ vars.STORY_VOICE_ID }}
           FISH_VOICE_ID: ${{ secrets.FISH_VOICE_ID }} # only if STORY_VOICE_ID is empty
           NOT_TEMPLATES: ${{ needs.slot.outputs.not }}
@@ -242,7 +237,7 @@ jobs:
     if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.prepare.outputs.ready == 'true' && (needs.render.result == 'success' || needs.prepare.outputs.render == 'false') }}
     runs-on: ubuntu-latest
     timeout-minutes: 240
-    concurrency: { group: youtube-upload, cancel-in-progress: false }
+    concurrency: { group: "${{ needs.prepare.outputs.upload == 'true' && 'youtube-upload' || github.run_id }}", cancel-in-progress: false }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -271,6 +266,12 @@ jobs:
           "$FF" -loglevel error -i story3d.mp4 -vf "fps=1,scale=200:-1,tile=11x5" -frames:v 1 -q:v 6 sheet.jpg
           echo "SHEET-BEGIN"; base64 -w 3000 sheet.jpg; echo "SHEET-END"
           "$FF" -hide_banner -i story3d.mp4 -af volumedetect -vn -f null - 2>&1 | grep -E "mean_volume|max_volume|Stream|Duration"
+      - name: The test video itself in the log (base64 MP4, smaller file, same picture size)
+        if: ${{ env.TEST == 'true' }}
+        run: |
+          FF=$(node -p "require('ffmpeg-static')")
+          "$FF" -loglevel error -i story3d.mp4 -c:v libx264 -preset slow -crf 22 -maxrate 6M -bufsize 12M -pix_fmt yuv420p -c:a copy -movflags +faststart small.mp4; ls -l story3d.mp4 small.mp4
+          echo "VIDEO-BEGIN"; base64 -w 8000 small.mp4; echo "VIDEO-END"
       - name: Upload (always private)
         id: upload
         if: needs.prepare.outputs.upload == 'true'

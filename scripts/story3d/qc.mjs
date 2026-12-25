@@ -41,8 +41,8 @@ async function rate(pics) {
 const save = async () => { cost.gemini = geminiCost(); await fs.writeFile(costs, JSON.stringify(cost, null, 1)); }, bad = (r) => ["broken", "empty"].includes(r.rating);
 // Only what the 3D picture itself shows: the descriptions also tell the
 // writer about texts, and those are drawn on after the render.
-const picture = (s) => (SHOTS[s.kind].use[tl.topic] || "").split(".")[0].replace(/,? (its|with its) name[^,.]*|,? with (2 or 3 key figures|its size written on it)( ON SCREEN)?|while the (recovery-time bars fill up|number counts up) ON SCREEN|ON SCREEN/gi, "").trim();
-const about = (s) => s.kind + ": " + picture(s) + '. Said here: "' + tl.lines[s.line].text + '"';
+const picture = (s) => (s.was === "organ" ? "The person, tiny, inside the body (set: " + s.place + ")" : (s.was ? "Set: " + s.place + ". " : "") + (SHOTS[s.was || s.kind].use[tl.topic] || "")).split(".").slice(0, s.was && s.was !== "organ" ? 2 : 1).join(".").replace(/,? (its|with its) name[^,.]*|,? with (2 or 3 key figures|its size written on it)( ON SCREEN)?|while the (recovery-time bars fill up|number counts up) ON SCREEN|ON SCREEN/gi, "").trim();
+const about = (s) => (s.was || s.kind) + ": " + picture(s) + '. Said here: "' + tl.lines[s.line].text + '"';
 
 if (mode === "shots") {
   const swap = templateOf(tl.topic).plain; let todo = tl.shots.map((s, i) => i).filter((i) => SHOTS[tl.shots[i].kind].d3); const notes = [], was = {};
@@ -52,7 +52,7 @@ if (mode === "shots") {
     const r = await rate(todo.map((i) => ({ i, file: path.join(out, "f" + String(frame(i)).padStart(5, "0") + ".jpg"), about: about(tl.shots[i]) + (was[i] ? ". From another camera a reviewer said: \"" + was[i] + "\". Look for that same fault first; if it is still there, even faintly, the picture is broken" : "") }))); log("test frames round " + round + ":", todo.length, "in", ((Date.now() - t) / 1000).toFixed(0) + "s"); for (const x of r) { log("  shot " + (x.i + 1), tl.shots[x.i].kind, "→", x.rating, "|", x.why); notes.push({ round, shot: x.i, kind: tl.shots[x.i].kind, rating: x.rating, why: x.why }); }
     const fails = r.filter(bad), hard = []; for (const x of fails) {
       if (x.rating === "broken") was[x.i] = String(x.why || "").slice(0, 160); const s = tl.shots[x.i], v = SHOTS[s.kind].variants;
-      const plain = () => { s.kind = swap; s.variant = 0; for (const k of ["ramp", "rate", "dive"]) delete s[k]; log("  shot " + (x.i + 1) + ": replaced by " + swap); }, can = !s.impact && s.kind !== swap && s.set === "place";
+      const plain = () => { s.kind = swap; s.variant = 0; for (const k of ["ramp", "rate", "dive"]) delete s[k]; log("  shot " + (x.i + 1) + ": replaced by " + swap); }, can = !s.impact && !s.was && s.kind !== swap && s.set === "place";
       if (round === 1 && v > 1) { s.variant = (s.variant + 1) % v; log("  shot " + (x.i + 1) + ": another camera"); }
       else if (can) plain();
       else hard.push(x);

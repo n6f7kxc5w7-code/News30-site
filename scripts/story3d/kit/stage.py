@@ -31,12 +31,29 @@ def world(sc, k):
 LIB = None
 SEE = 40     # see-through layers in a row: smoke, cells, glass
 STAR = lambda st: {q: v for q, v in st.items() if q not in ("at", "face", "move", "hold", "hand", "ride", "near", "follow", "ball") and v is not None}
-def ready(name, night):
+def ready(name, night, opts=None, chart=None):
+    """opts: what only this set understands (sets_open.py). chart: -1 or 1 hangs
+    up the big price board (sets with a k.board), its line falling or rising."""
     global LIB
-    core.reset(); people.reset(); LIB = k = Kit(name, night); k.spec["make"](k); bpy.context.scene["see_through"] = SEE
+    core.reset(); people.reset(); LIB = k = Kit(name, night); k.opts = opts or {}; k.spec["make"](k); chart and board(k, chart); bpy.context.scene["see_through"] = SEE
     for m in bpy.data.materials: m.cycles.emission_sampling = "NONE"
     return k
-def _act(k, B, sh, fps): st = k.star; m = sh.get("move") or st.get("move") or k.spec["move"]; return moves.clip(B, m, sh["frames"] / fps, fps, at=st["at"], face=st["face"], **STAR(st))
+def board(k, way):
+    """The price board: a stylised line without a scale, so it claims nothing.
+    k.board = (x, y, z of its middle, width, height); it faces -Y."""
+    import places; x, y, z, w, h = k.board; r = np.random.default_rng(4); n = 90; v = 0.; ys = []; TO = lambda t, *p: float(np.interp(t, [a for a, _ in p], [b for _, b in p]))
+    for i in range(n): t = i / (n - 1); v = v * .72 + r.normal(0, .03); ys.append((TO(t, (0, .34), (.42, .84), (.53, .86), (.63, .20), (1, .10)) if way < 0 else TO(t, (0, .44), (.32, .20), (.53, .18), (.63, .78), (1, .92))) + v * (1.4 if t < .51 else .8))
+    q = [(x - w / 2 + .12 + t * (w - .24), z - h / 2 + .14 + (h - .28) * min(1, max(0, a))) for t, a in zip(np.linspace(0, 1, n), ys)]
+    def back(nt): uv = add(nt, "ShaderNodeSeparateXYZ", {0: add(nt, "ShaderNodeUVMap").outputs[0]}).outputs; g = math_(nt, "MAXIMUM", *[math_(nt, "LESS_THAN", math_(nt, "FRACT", mul(nt, uv[i], m)), .025 * (1 + i)) for i, m in ((0, 14), (1, 7))]); shine(nt, mixc(nt, g, srgb("#14262B"), srgb("#2B4A52")), 1.1)
+    k.build("price board", lambda b: (b.box((x, y + .10, z), (w + .16, .10, h + .16), "black", .02), b.quad([(x - w / 2, y + .04, z - h / 2), (x + w / 2, y + .04, z - h / 2), (x + w / 2, y + .04, z + h / 2), (x - w / 2, y + .04, z + h / 2)], custom("priceboard", back)), [b.rod((x + s * w * .4, y + .1, z + h / 2), (x + s * w * .4, y + .1, z + h / 2 + 3), .02, "steel") for s in (-1, 1)]))
+    # The line, and the area under it; both draw themselves (scene.py).
+    for nm, pw, under in (("chartfill", .55, True), ("chartline", 3.4, False)):
+        vv, uu = [], []; sl = np.abs(np.gradient([c for _, c in q], [a for a, _ in q]))
+        for (a, c), t, g_ in zip(q, np.linspace(0, 1, n), sl): e = .013 * h * min(4, math.sqrt(1 + g_ * g_)); vv += [(a, y + (.02 if under else .0), c + e), (a, y + (.02 if under else .0), z - h / 2 + .02 if under else c - e)]; uu += [(t, 1), (t, 0)]
+        l, nt = places.mat(nm); uv = add(nt, "ShaderNodeSeparateXYZ", {0: add(nt, "ShaderNodeUVMap").outputs[0]}).outputs; pr = places.value(nt, "chart"); places.CHART_VALUES.append(pr); pr.default_value = 1; on = math_(nt, "LESS_THAN", uv[0], pr); on = mul(nt, on, uv[1], .5) if under else on
+        add(nt, "ShaderNodeOutputMaterial", {"Surface": add(nt, "ShaderNodeMixShader", {0: on, 1: add(nt, "ShaderNodeBsdfTransparent").outputs[0], 2: add(nt, "ShaderNodeEmission", {0: mixc(nt, math_(nt, "GREATER_THAN", pr, .55), places.AMBER, places.CORAL if way < 0 else places.AMBER), 1: pw}).outputs[0]}).outputs[0]}); places.mesh_obj(nm, vv, [(2 * i - 2, 2 * i - 1, 2 * i + 1, 2 * i) for i in range(1, n)], [l], uv=uu)
+    k.area((x, y - .5, z), (x, y - 4, 1), w, 90, places.AMBER, h); k.live("price line")
+def _act(k, B, sh, fps): st = k.star; m = sh.get("move") or st.get("move") or k.spec["move"]; return moves.clip(B, m, sh["frames"] / fps, fps, at=st["at"], face=st["face"] + sh.get("turn", 0), start=sh.get("start", 0.), **STAR(st))
 def _view(k, var, u, root, root0): pos, to, ln = k.cams[var % len(k.cams)][1](u); go = V(root[0] - root0[0], root[1] - root0[1], 0); return V(*pos) + go, V(*to) + go, ln
 Kit.act, Kit.view, Kit.mood = _act, _view, lambda k: (k.sky_["amb"], k.key["power"])
 

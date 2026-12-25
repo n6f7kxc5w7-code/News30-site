@@ -258,7 +258,7 @@ def place(name, group, outfit="casual", move="stand", also=(), indoor=False, tit
 
 class Kit:
     def __init__(s, name, night=False, seed=1):
-        NIGHT[0] = night; s.name, s.night, s.spec = name, night, SETS.get(name, {}); s.rng = np.random.default_rng(abs(hash(name)) % 1 + sum(map(ord, name)) + seed); s.ticks, s.living, s.cams, s.meshes, s.placed, s.lights = [], [], [], {}, [], []; s.star = dict(at=(0, 0, 0), face=0, seat=None); s.key = dict(power=1., warm=False); s.haze = None; s.sky_ = None; s.warn = []
+        NIGHT[0] = night; s.name, s.night, s.spec = name, night, SETS.get(name, {}); s.opts = {}; s.rng = np.random.default_rng(abs(hash(name)) % 1 + sum(map(ord, name)) + seed); s.ticks, s.living, s.cams, s.meshes, s.placed, s.lights = [], [], [], {}, [], []; s.star = dict(at=(0, 0, 0), face=0, seat=None); s.key = dict(power=1., warm=False); s.haze = None; s.sky_ = None; s.warn = []
     # ── things ──
     def mesh(s, name, **o):
         k = (name, tuple(sorted(o.items())))

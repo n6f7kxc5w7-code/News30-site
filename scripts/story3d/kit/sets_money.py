@@ -7,7 +7,7 @@ def city_view(k, y, x=(-30, 30), n=14, z=-40, lo=36, hi=75):
 
 @place("trading floor", "money", "office", "shocked", ("point", "argue", "phone", "celebrate", "look up"), indoor=True)
 def f(k):
-    k.indoor(.24, haze=(9, 60, .4, "#17303A")); k.room(24, 30, 6.2, "petrolwall", "greycarpet", "darkconcrete", y0=-8); k.star.update(at=(0, 0, 0))
+    k.indoor(.24, haze=(9, 60, .4, "#17303A")); k.room(24, 30, 6.2, "petrolwall", "greycarpet", "darkconcrete", y0=-8); k.star.update(at=(0, 0, 0)); k.board = (0, 3.05, 3.42, 5.6, 2.7)
     for r, y in enumerate((3.4, 6.6, 9.8, 13.0)):
         for i, x in enumerate((-8.4, -6.4, -4.4, 4.4, 6.4, 8.4) if r < 1 else (-9.2, -7.2, -5.2, -2.6, -.6, 1.4, 4.4, 6.4, 8.4)): k.put("trading desk", (x, y, 0), 0, seed=(i * 3 + r) % 7); k.put("office chair", (x, y - .85, 0), 180 + 8 * (i % 3 - 1), ok=True)
     pts = [(x, y - .82, 0, 180) for r, y in enumerate((3.4, 6.6, 9.8, 13.0)) for i, x in enumerate((-8.4, -6.4, -4.4, 4.4, 6.4, 8.4) if r < 1 else (-9.2, -7.2, -5.2, -2.6, -.6, 1.4, 4.4, 6.4, 8.4)) if (i * 7 + r * 3) % 5 != 0]; k.crowd(pts, ("type", "sit talk", "type", "sit cheer"), ("office", "suit", "dress", "office"), 14, 180, 6, 0, "traders", seat=.49)

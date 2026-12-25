@@ -19,6 +19,16 @@
   "stadium",
   "grid lab"
  ],
+ "sets": {
+  "story": [
+   "locker room",
+   "press room",
+   "hospital room"
+  ],
+  "default": "locker room",
+  "light": "day",
+  "only": "headline"
+ },
  "place": "stadium",
  "outfit": "sport",
  "assets": [

@@ -14,6 +14,39 @@
   "city",
   "grid lab"
  ],
+ "sets": {
+  "story": [
+   "group:money",
+   "group:tech",
+   "group:city",
+   "group:space",
+   "group:nature",
+   "research lab",
+   "hospital room",
+   "operating theatre",
+   "3D globe",
+   "flat map table",
+   "parliament",
+   "courtroom",
+   "summit table",
+   "polling station",
+   "press room",
+   "basketball arena",
+   "soccer stadium",
+   "football stadium"
+  ],
+  "default": "street",
+  "light": "night",
+  "show": {
+   "place": "open ground",
+   "shots": [
+    "meet",
+    "rise",
+    "compare",
+    "around"
+   ]
+  }
+ },
  "place": "city",
  "outfit": "crew",
  "assets": [
