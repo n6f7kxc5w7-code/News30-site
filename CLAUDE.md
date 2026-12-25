@@ -100,6 +100,7 @@ With news uploads off, new stories have no YouTube copy, so story pages older th
 `scripts/story3d/kit/`: finished sets, props, people, outfits and movements, so a new template only names what it needs. All modelled in code (no downloads), so there is nothing to license; how to use and add things: `kit/README.md`. All names: `kit/catalog.json` (`python -m kit.catalog` writes it; `registry.mjs` stops on a name that is not there).
 
 - **Every set** has day and night light, at least 5 moving details and exactly 3 camera moves, and passes `python -m kit.stage "<set>" out check`. Look at two stills and the 3-second clip before committing one.
+- **What is there:** 58 sets (sports, city and home, money, tech, space, nature, health, world), 354 props, 20 Runner outfits, 50 movements, 31 kinds of background people.
 - **No live template uses a library set yet.** The first one starts as `test`, like any new template.
 - Building or testing sets needs no Gemini, no Fish and no upload.
 - One broken `sets_*.py` or `props_*.py` breaks them all (every file is loaded), so run a check after each edit.

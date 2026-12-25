@@ -23,8 +23,8 @@ if want and os.path.exists(os.path.join(out, "track.json")): track = {**json.loa
 if part == 0: json.dump(track, open(os.path.join(out, "track.json"), "w"))
 r = sc.render; r.engine = "CYCLES"; r.resolution_x, r.resolution_y, r.resolution_percentage = tl["width"], tl["height"], scale; r.fps = tl["fps"]
 c = sc.cycles; c.device = "CPU"; c.samples = samples; c.use_adaptive_sampling = True; c.adaptive_threshold = .06; c.adaptive_min_samples = 3; c.use_denoising = True; c.denoiser = "OPENIMAGEDENOISE"; c.denoising_quality = "BALANCED"; c.denoising_prefilter = "FAST"
-c.max_bounces = 3; c.diffuse_bounces = 1; c.glossy_bounces = 1; c.transmission_bounces = 0; c.transparent_max_bounces = sc.get("see_through", 14); c.min_transparent_bounces = sc.get("see_through", 0); c.sample_clamp_indirect = 3; c.sample_clamp_direct = 12; c.caustics_reflective = c.caustics_refractive = False
-if sc.get("see_through"): sc.view_layers[0].pass_alpha_threshold = 1.     # library sets: smoke is no wall for the haze
+c.max_bounces = 3; c.diffuse_bounces = 1; c.glossy_bounces = 1; c.transmission_bounces = 0; c.transparent_max_bounces = sc.get("see_through", 14); c.sample_clamp_indirect = 3; c.sample_clamp_direct = 12; c.caustics_reflective = c.caustics_refractive = False
+if sc.get("see_through"): c.min_transparent_bounces = sc["see_through"]; sc.view_layers[0].pass_alpha_threshold = 1.     # library sets: smoke is no wall for the haze
 r.use_persistent_data = True; r.use_motion_blur = True; r.motion_blur_shutter = .5
 sc.view_settings.view_transform = "AgX"; sc.view_settings.look = "AgX - High Contrast"; sc.view_settings.exposure = .35
 r.image_settings.file_format = "JPEG"; r.image_settings.quality = 95
