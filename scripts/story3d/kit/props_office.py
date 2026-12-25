@@ -33,4 +33,4 @@ def f(b, w=1.4, h=.8, seed=0): r = np.random.default_rng(seed); [b.box((x + r.un
 @prop("glass wall", "building")
 def f(b, w=3., h=2.7, n=3): b.box((0, 0, h - .03), (w, .06, .06), "black"); b.box((0, 0, .03), (w, .06, .06), "black"); [b.box((x, 0, h / 2), (.05, .06, h), "black") for x in np.linspace(-w / 2, w / 2, n + 1)]; b.quad([(-w / 2, 0, .05), (w / 2, 0, .05), (w / 2, 0, h - .05), (-w / 2, 0, h - .05)], "glass"); b.box((0, -.004, 1.25), (w, .004, .06), "teal")
 @prop("window wall", "building")
-def f(b, w=9., h=3., n=6): [b.box((x, 0, h / 2), (.07, .12, h), "dark") for x in np.linspace(-w / 2, w / 2, n + 1)]; [b.box((0, 0, z), (w, .12, .07), "dark") for z in (.035, .85, h - .035)]; b.box((0, .02, .43), (w, .06, .8), "petrolwall"); b.quad([(-w / 2, .02, .85), (w / 2, .02, .85), (w / 2, .02, h), (-w / 2, .02, h)], "glass")
+def f(b, w=9., h=3., n=6): [b.box((x, 0, h / 2), (.07, .12, h), "dark") for x in np.linspace(-w / 2, w / 2, n + 1)]; [b.box((0, 0, z), (w, .12, .07), "dark") for z in (.035, .85, h - .035)]; b.box((0, .02, .43), (w, .06, .8), "petrolwall"); b.quad([(-w / 2, .02, .85), (w / 2, .02, .85), (w / 2, .02, h), (-w / 2, .02, h)], "window")

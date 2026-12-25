@@ -697,6 +697,188 @@
     "snow gun",
     "falling snow"
    ]
+  },
+  "airport": {
+   "group": "city",
+   "indoor": true,
+   "outfit": "pilot",
+   "moves": [
+    "walk",
+    "phone",
+    "wave",
+    "look up",
+    "point",
+    "stand",
+    "shocked"
+   ],
+   "cameras": [
+    "walking through the hall",
+    "around, past the planes",
+    "over the hall to the runway"
+   ],
+   "life": [
+    "drifting clouds",
+    "a plane taking off",
+    "taxiing plane",
+    "baggage carts",
+    "people",
+    "people walking",
+    "moving screens",
+    "waiting passengers",
+    "floating dust"
+   ]
+  },
+  "train station": {
+   "group": "city",
+   "indoor": false,
+   "outfit": "casual",
+   "moves": [
+    "phone",
+    "walk",
+    "run",
+    "look up",
+    "shocked",
+    "wave",
+    "stand"
+   ],
+   "cameras": [
+    "up to him on the platform",
+    "around, with the train",
+    "down the platform"
+   ],
+   "life": [
+    "drifting clouds",
+    "arriving train",
+    "passing train",
+    "moving screens",
+    "people",
+    "people walking",
+    "waiting passengers",
+    "steam at the train",
+    "birds",
+    "floating dust"
+   ]
+  },
+  "port": {
+   "group": "city",
+   "indoor": false,
+   "outfit": "builder",
+   "moves": [
+    "point",
+    "walk",
+    "wave",
+    "phone",
+    "carry",
+    "look up",
+    "stand"
+   ],
+   "cameras": [
+    "up to the dock worker",
+    "around, with the cranes",
+    "over the quay"
+   ],
+   "life": [
+    "drifting clouds",
+    "rocking ship",
+    "containers on the cranes",
+    "trucks",
+    "forklift",
+    "people",
+    "people walking",
+    "birds",
+    "a small boat",
+    "waving flags",
+    "smoke from the ship"
+   ]
+  },
+  "motorway": {
+   "group": "city",
+   "indoor": false,
+   "outfit": "casual",
+   "moves": [
+    "phone",
+    "wave",
+    "shocked",
+    "point",
+    "stand",
+    "walk"
+   ],
+   "cameras": [
+    "up to him at the roadside",
+    "around, past the traffic",
+    "over the road"
+   ],
+   "life": [
+    "drifting clouds",
+    "traffic",
+    "smoke from the engine",
+    "hazard lights",
+    "birds",
+    "blowing leaves"
+   ]
+  },
+  "supermarket": {
+   "group": "city",
+   "indoor": true,
+   "outfit": "casual",
+   "moves": [
+    "examine",
+    "carry",
+    "shocked",
+    "walk",
+    "phone",
+    "point",
+    "stand"
+   ],
+   "cameras": [
+    "up the aisle",
+    "around him at the shelves",
+    "over the shelves"
+   ],
+   "life": [
+    "people",
+    "people walking",
+    "swinging signs",
+    "moving screens",
+    "cleaning robot",
+    "cold air from the fridges",
+    "floating dust",
+    "a flickering lamp"
+   ]
+  },
+  "construction site": {
+   "group": "money",
+   "indoor": false,
+   "outfit": "builder",
+   "moves": [
+    "point",
+    "hammer",
+    "carry",
+    "look up",
+    "walk",
+    "phone",
+    "wave"
+   ],
+   "cameras": [
+    "up to the builder",
+    "around, with the crane",
+    "over the site"
+   ],
+   "life": [
+    "drifting clouds",
+    "turning crane",
+    "digging excavator",
+    "turning mixer",
+    "forklift",
+    "people",
+    "people at work",
+    "people walking",
+    "welding sparks",
+    "dust from the digging",
+    "birds",
+    "waving flags",
+    "floating dust"
+   ]
   }
  },
  "props": {
@@ -709,11 +891,25 @@
   "lift pylon": "building",
   "rope post": "building",
   "window wall": "building",
+  "container": "cargo",
+  "pallet load": "cargo",
+  "apple": "food",
+  "banana": "food",
   "bottle": "food",
+  "bread": "food",
+  "burger": "food",
+  "carrot": "food",
+  "cheese": "food",
   "cup": "food",
+  "egg box": "food",
+  "milk carton": "food",
+  "orange": "food",
+  "pizza": "food",
+  "plate": "food",
   "bed": "furniture",
   "cabinet": "furniture",
   "chair": "furniture",
+  "check-in desk": "furniture",
   "desk": "furniture",
   "divider": "furniture",
   "folding chair": "furniture",
@@ -724,6 +920,7 @@
   "office chair": "furniture",
   "parliament bench": "furniture",
   "round table": "furniture",
+  "seat bank": "furniture",
   "shelf": "furniture",
   "sofa": "furniture",
   "stool": "furniture",
@@ -776,6 +973,12 @@
   "sticky notes": "office",
   "water cooler": "office",
   "whiteboard": "office",
+  "checkout": "shop",
+  "cleaning robot": "shop",
+  "fridge wall": "shop",
+  "fruit stand": "shop",
+  "gondola": "shop",
+  "trolley": "shop",
   "asteroid": "space",
   "capsule": "space",
   "comet": "space",
@@ -840,9 +1043,12 @@
   "barrier": "street",
   "bench": "street",
   "bin": "street",
+  "guard rail": "street",
+  "road sign": "street",
   "street lamp": "street",
   "traffic cone": "street",
   "traffic light": "street",
+  "warning triangle": "street",
   "cable tray": "tech",
   "keyboard": "tech",
   "laptop": "tech",
@@ -850,14 +1056,27 @@
   "phone": "tech",
   "server rack": "tech",
   "suitcase": "travel",
+  "airliner": "vehicle",
   "ambulance": "vehicle",
+  "baggage cart": "vehicle",
+  "boat": "vehicle",
   "bus": "vehicle",
   "car": "vehicle",
   "chairlift chair": "vehicle",
+  "concrete mixer": "vehicle",
+  "container ship": "vehicle",
+  "excavator": "vehicle",
+  "excavator arm": "vehicle",
+  "forklift": "vehicle",
+  "heli rotor": "vehicle",
+  "helicopter": "vehicle",
   "race car": "vehicle",
+  "rails": "vehicle",
+  "sailboat": "vehicle",
   "small car": "vehicle",
   "suv": "vehicle",
   "taxi": "vehicle",
+  "train": "vehicle",
   "truck": "vehicle",
   "van": "vehicle",
   "clock hand": "wall",
@@ -865,9 +1084,19 @@
   "wall clock": "wall",
   "barrel": "work",
   "box": "work",
+  "bricks": "work",
+  "crane jib": "work",
+  "crane trolley": "work",
   "crate": "work",
   "jack": "work",
-  "tool trolley": "work"
+  "mixer drum": "work",
+  "mixer frame": "work",
+  "pipes stack": "work",
+  "port crane": "work",
+  "scaffold": "work",
+  "tool trolley": "work",
+  "tower crane": "work",
+  "wheelbarrow": "work"
  },
  "outfits": [
   "football",

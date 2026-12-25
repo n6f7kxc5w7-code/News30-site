@@ -63,13 +63,18 @@ def build(name, night=False, look=None, move=None, seconds=3., fps=12, runner=Tr
     world(sc, k); cd = bpy.data.cameras.new("cam"); cam = bpy.data.objects.new("cam", cd); sc.collection.objects.link(cam); sc.camera = cam; cd.sensor_fit = "VERTICAL"; cd.sensor_height = 36; cd.clip_start = .03; cd.clip_end = 6000; return k, sc, cam
 def carry(k, frames, start=0):
     """What the set gives the Runner: star["hold"] in his hand (its handle at
-    z = 0, pointing up), star["ride"] under his feet."""
+    z = 0, pointing up; with hand="both" it rests on both hands, like a box;
+    hold_as = options for the prop), star["ride"] under his feet."""
     st = k.star; b = people.BODY.b; out = []
     if st.get("ride"):
         o = k.link("ride", k.mesh(st["ride"])); out.append(o)
         for i, f in enumerate(frames): R = f["fk"]["root"][0]; o.location = (f["root"][0], f["root"][1], st["at"][2]); o.rotation_euler = (0, 0, math.radians(st["face"])); o.keyframe_insert("location", frame=start + i); o.keyframe_insert("rotation_euler", frame=start + i)
     if not st.get("hold"): return out
-    S = st.get("hand", "R"); o = k.link("held", k.mesh(st["hold"])); o.rotation_mode = "QUATERNION"; prev = None; out.append(o)
+    if st.get("hand") == "both":
+        o = k.link("held", k.mesh(st["hold"], **st.get("hold_as", {}))); out.append(o); tip = lambda f, S: f["fk"]["wrist." + S][1] + f["root"] + f["fk"]["wrist." + S][0] @ (b["finger3-1." + S]["h"] - b["wrist." + S]["h"])
+        for i, f in enumerate(frames): l, r = tip(f, "L"), tip(f, "R"); a = math.atan2(l[1] - r[1], l[0] - r[0]); o.location = (l + r) / 2 + V(0, 0, st.get("lift", 0)); o.rotation_euler = (0, 0, a); o.keyframe_insert("location", frame=start + i); o.keyframe_insert("rotation_euler", frame=start + i)
+        return out
+    S = st.get("hand", "R"); o = k.link("held", k.mesh(st["hold"], **st.get("hold_as", {}))); o.rotation_mode = "QUATERNION"; prev = None; out.append(o)
     for i, f in enumerate(frames):
         W, p = f["fk"]["wrist." + S]; hd = W @ (b["finger3-1." + S]["h"] - b["wrist." + S]["h"]); ax = W @ b["fingeraxis" + S]; z = -ax / np.linalg.norm(ax); y = hd - z * (hd @ z); y /= np.linalg.norm(y); R = np.stack([np.cross(y, z), y, z], 1); q = Matrix(R.tolist()).to_quaternion()
         if prev and prev.dot(q) < 0: q = -q

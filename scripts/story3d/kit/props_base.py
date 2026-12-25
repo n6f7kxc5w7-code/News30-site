@@ -107,7 +107,7 @@ def f(b, w=.7, h=.5, kind=0, frame="wood"):
     else: [b.box((0, y, -h * .36 + i * h * .18), (w * (.8 - .12 * abs(i - 2)), .004, h * .08), ("amber", "cream")[i % 2]) for i in range(5)]
 @prop("wall clock", "wall")
 def f(b, r=.18):
-    with b.at(rx=90): b.lathe([(r, -.02), (r, .03), (r * .92, .03)], "dark", 32); b.lathe([(0, .02), (r * .93, .02)], "white", 32)
+    with b.at(rx=90): b.lathe([(r, -.02), (r, .03), (r * .92, .03)], "dark", 32, caps=False); b.lathe([(r, -.02), (0, -.02)], "dark", 32); b.lathe([(0, .02), (r * .93, .02)], "white", 32, caps=False)
     [b.box((r * .78 * math.sin(a), -.024, r * .78 * math.cos(a)), (.012, .004, .012) if i % 3 else (.018, .004, .03), "black") for i, a in enumerate(2 * math.pi * j / 12 for j in range(12))]
 @prop("clock hand", "wall")
 def f(b, l=.13, m="black", w=.008): b.box((0, 0, l / 2 - .02), (w, .004, l), m)
