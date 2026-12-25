@@ -29,17 +29,20 @@ def world(sc, k):
 
 # ── in a video (scene.py): the same set, with the shots of a timeline ──
 LIB = None
+SEE = 40     # see-through layers in a row: smoke, cells, glass
 STAR = lambda st: {q: v for q, v in st.items() if q not in ("at", "face", "move", "hold", "hand", "ride", "near", "follow", "ball") and v is not None}
 def ready(name, night):
     global LIB
-    core.reset(); people.reset(); LIB = k = Kit(name, night); k.spec["make"](k); return k
+    core.reset(); people.reset(); LIB = k = Kit(name, night); k.spec["make"](k); bpy.context.scene["see_through"] = SEE
+    for m in bpy.data.materials: m.cycles.emission_sampling = "NONE"
+    return k
 def _act(k, B, sh, fps): st = k.star; m = sh.get("move") or st.get("move") or k.spec["move"]; return moves.clip(B, m, sh["frames"] / fps, fps, at=st["at"], face=st["face"], **STAR(st))
 def _view(k, var, u, root, root0): pos, to, ln = k.cams[var % len(k.cams)][1](u); go = V(root[0] - root0[0], root[1] - root0[1], 0); return V(*pos) + go, V(*to) + go, ln
 Kit.act, Kit.view, Kit.mood = _act, _view, lambda k: (k.sky_["amb"], k.key["power"])
 
 def lens(sc, k, samples):
     """The same film look as render.py."""
-    r, c = sc.render, sc.cycles; r.engine = "CYCLES"; c.device = "CPU"; c.samples = samples; c.use_adaptive_sampling = True; c.adaptive_threshold = .06; c.adaptive_min_samples = 3; c.use_denoising = True; c.denoiser = "OPENIMAGEDENOISE"; c.denoising_quality = "BALANCED"; c.denoising_prefilter = "FAST"; c.max_bounces = 3; c.diffuse_bounces = 1; c.glossy_bounces = 1; c.transmission_bounces = 0; c.transparent_max_bounces = 14; c.sample_clamp_indirect = 3; c.sample_clamp_direct = 12; c.caustics_reflective = c.caustics_refractive = False; r.use_persistent_data = True
+    r, c = sc.render, sc.cycles; r.engine = "CYCLES"; c.device = "CPU"; c.samples = samples; c.use_adaptive_sampling = True; c.adaptive_threshold = .06; c.adaptive_min_samples = 3; c.use_denoising = True; c.denoiser = "OPENIMAGEDENOISE"; c.denoising_quality = "BALANCED"; c.denoising_prefilter = "FAST"; c.max_bounces = 3; c.diffuse_bounces = 1; c.glossy_bounces = 1; c.transmission_bounces = 0; c.transparent_max_bounces = c.min_transparent_bounces = SEE; c.sample_clamp_indirect = 3; c.sample_clamp_direct = 12; c.caustics_reflective = c.caustics_refractive = False; r.use_persistent_data = True
     v = sc.view_settings; v.view_transform = "AgX"; v.look = "AgX - High Contrast"; v.exposure = .35; r.image_settings.file_format = "JPEG"; r.image_settings.quality = 92; sc.view_layers[0].use_pass_mist = sc.view_layers[0].use_pass_z = True; ms = sc.world.mist_settings; ms.falloff = "LINEAR"; a, dep, amt, col = k.haze; ms.start, ms.depth = a, dep
     g = bpy.data.node_groups.new("lens", "CompositorNodeTree"); g.interface.new_socket("Image", in_out="OUTPUT", socket_type="NodeSocketColor"); sc.compositing_node_group = g; r.compositor_device = "CPU"; r.use_compositing = True; rl = add(g, "CompositorNodeRLayers"); far = add(g, "ShaderNodeMath", {0: rl.outputs["Mist"], 1: amt}, operation="MULTIPLY"); near = add(g, "ShaderNodeMath", {0: rl.outputs["Depth"], 1: 5900.}, operation="LESS_THAN"); far = add(g, "ShaderNodeMath", {0: far.outputs[0], 1: near.outputs[0]}, operation="MULTIPLY"); mx = mixc(g, far.outputs[0], rl.outputs["Image"], srgb(col))
     n = add(g, "CompositorNodeGlare"); g.links.new(mx, n.inputs["Image"]); n.inputs["Type"].default_value = "Bloom"
@@ -53,7 +56,7 @@ def build(name, night=False, look=None, move=None, seconds=3., fps=12, runner=Tr
     k.frames = moves.clip(people.BODY, move, seconds, fps, at=st["at"], face=st["face"], **STAR(st)); k.fps = fps
     k.runner = scene.figure(sc, people.D, k.frames, look, start=0, fps=fps) if runner else []
     k.runner = list(k.runner) + (carry(k, k.frames) if runner else [])
-    at = k.where(0.); [setattr(m.cycles, "emission_sampling", "NONE") for m in bpy.data.materials if any(q in m.name for q in ("grey", "hair", "k_"))]
+    at = k.where(0.); [setattr(m.cycles, "emission_sampling", "NONE") for m in bpy.data.materials]     # the lamps light the set; what glows only has to look bright
     # Two lamps that model the Runner wherever the set's own light comes from.
     p = k.key["power"]; f = math.radians(st["face"]) * .5; side = lambda x, y, z: at + V(x * math.cos(f) - y * math.sin(f), x * math.sin(f) + y * math.cos(f), z)
     if p:
