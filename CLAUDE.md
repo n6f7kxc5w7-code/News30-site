@@ -78,7 +78,7 @@ With news uploads off, new stories have no YouTube copy, so story pages older th
 - **`status`:** `live` = in the daily rotation. `test` = only used when a manual run names it (`template` input). **A new template starts as `test` and becomes `live` only after its private test draft, made from a real recent story, passed QC and was looked at.**
 - **Never the same template twice in a row** on the channel: each run leaves an artifact `template-<id>`; `slots.mjs` reads those of the videos right before and after and the picker leaves them out. If nothing else fits, a showcase Short takes the slot.
 - **Rules for every template:** no real people, brands, logos, kits or products; generic models only; facts from the saved sources only. Stories mainly about deaths or victims, violent crime, war violence or terror are filtered out by `avoid()` before any model reads them. Politics and disasters are out too, unless a template says `"allows": ["politics"]` or `["disaster"]` (map explainer, how a decision works, Earth forces: the science or the process, never sides or casualties).
-- **Adding one:** write the JSON and a fixed script in `fixtures/<id>.json`; new shots go in `blocks.mjs` and `acts.py`; preview locally (`--stub`); then `make: test render` as often as needed (**no Gemini, saved voice, no upload**). Only when the picture is right: one real script and its private draft; then set `live`. **Never write new scripts to test the picture:** on 24 December 2026 that used up the whole Gemini credit in half an hour.
+- **Adding one:** write the JSON and a fixed script in `fixtures/<id>.json`; new shots go in `blocks.mjs` and `acts.py`; preview locally (`--stub`); then `make: test render` as often as needed (**no Gemini, no Fish, no upload**: it uses the free stand-in voice saved in `fixtures/voice/`, made once per script with `fixtures/voice.mjs`; the finished video is also in the log as base64). Only when the picture is right: one real script and its private draft; then set `live`. **Never write new scripts to test the picture:** on 24 December 2026 that used up the whole Gemini credit in half an hour.
 
 | Template | Group | Fits | Status |
 | --- | --- | --- | --- |
@@ -100,8 +100,10 @@ With news uploads off, new stories have no YouTube copy, so story pages older th
 `scripts/story3d/kit/`: finished sets, props, people, outfits and movements, so a new template only names what it needs. All modelled in code (no downloads), so there is nothing to license; how to use and add things: `kit/README.md`. All names: `kit/catalog.json` (`python -m kit.catalog` writes it; `registry.mjs` stops on a name that is not there).
 
 - **Every set** has day and night light, at least 5 moving details and exactly 3 camera moves, and passes `python -m kit.stage "<set>" out check`. Look at two stills and the 3-second clip before committing one.
-- **What is there:** 58 sets (sports, city and home, money, tech, space, nature, health, world), 354 props, 20 Runner outfits, 50 movements, 31 kinds of background people.
-- **No live template uses a library set yet.** The first one starts as `test`, like any new template.
+- **What is there:** 59 sets (sports, city and home, money, tech, space, nature, health, world), 354 props, 20 Runner outfits, 51 movements, 31 kinds of background people.
+- **How a template gets its set** (`cast.mjs`, block `sets` in the template): words in the headline and summary choose among the sets that template allows, else its `default`. Free, always the same for the same story, decided before the script is written, and told to the writer. Try it: `node scripts/story3d/cast.mjs "headline"`.
+- **Several places in one video:** each shot has its own `place`; `render.py` builds one set after the other. People shots are filmed in the story's set, huge things and crowds in `open ground`, the price line on the board of the `trading floor`, the first look inside the body in that organ's set. In the sports templates only the headline line leaves the pitch.
+- **A person shot in a set** becomes kind `scene` (`was` = what the script asked for), with a movement that belongs there and that set's own three cameras.
 - Building or testing sets needs no Gemini, no Fish and no upload.
 - One broken `sets_*.py` or `props_*.py` breaks them all (every file is loaded), so run a check after each edit.
 

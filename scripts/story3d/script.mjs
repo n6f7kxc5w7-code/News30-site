@@ -246,7 +246,6 @@ function relevant(text, target, max = 9000) {
 
 /** What a template's texts can fill in about this story. */
 const vars = (c) => ({
-  set: c.cast && !c.cast.only ? c.cast.place : "",
   headline: c.story.headline, summary: c.story.description || "", falls: c.trend < 0 ? "falls" : "rises", injury: c.target ? TARGETS[c.target].label.toLowerCase() : "",
   kind: c.object, object: OBJECTS[c.object], measure: LONG.includes(c.object) ? "length" : "height", organ: c.organ && T(c.topic).id === "body" ? ORGANS[c.organ] : STRESS[c.organ], carries: !c.agent || c.agent === "cells" ? "" : "In the flow shot, " + AGENTS[c.agent] + " drifts among the blood cells.", inside: ["virus", "bacteria", "fat", "sugar", "medicine"].includes(c.agent) ? "flow, " : "organ, ",
   sport: { football: "American football" }[c.sport] || c.sport, ...(MOVES[c.move] ? { move: MOVES[c.move].name, moving: MOVES[c.move].doing, ball: { football: "football", soccer: "soccer ball", basketball: "basketball", baseball: "baseball" }[c.sport], goal: MOVES[c.move].goal[c.sport] } : {}),
@@ -321,7 +320,7 @@ FACTS
 - Never say a real person's name in any line: names belong only in headline_card and title. The tie-in says what kind of news this is ("That's the injury in this week's headline."), never that the scene is what happened to someone. No "today", "just" or "now" about the news; "this week" only if it is dated in the last 7 days.
 - No gore, no blame, no politics.
 SHOTS: give each line the template that shows what it says:
-${shotsFor(c.topic)}
+${shotsFor(c.topic)}${c.cast && !c.cast.only ? "\nThe shots with a person are filmed in this set: " + c.cast.place + (c.cast.show ? "; the " + c.cast.shots.join(", ") + " shots, and what happens between them, in: " + c.cast.show : "") + ". Never place them anywhere else." : ""}
 A good order: ${a.order}.
 STYLE EXAMPLES (rhythm, length and structure only; do not reuse their facts, phrases or comparisons):
 ${EXAMPLES.map((e, i) => i + 1 + '. "' + e + '"').join("\n")}`; };

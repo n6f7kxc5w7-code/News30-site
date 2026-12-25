@@ -55,3 +55,7 @@ older place shots expect the older places. The Runner's look never changes.
 - pass `check`: nothing floating or sunk, no props inside each other, no camera
   or Runner inside something
 - show no readable word, number, logo or real product
+
+## How stories get their set
+
+`../cast.mjs` holds the words that lead to each set. A new set needs a line there (it stops otherwise), and a template must allow it in its `sets` block. `k.focus` is where a label points inside a body set, `k.board` where the price board hangs, `k.opts` what the open ground must keep free.
