@@ -768,6 +768,259 @@
     "floating dust"
    ]
   },
+  "apartment": {
+   "group": "city",
+   "indoor": true,
+   "outfit": "casual",
+   "moves": [
+    "phone",
+    "stand",
+    "look up",
+    "shocked",
+    "talk",
+    "eat",
+    "point",
+    "celebrate"
+   ],
+   "cameras": [
+    "at home",
+    "around him",
+    "across the living room"
+   ],
+   "life": [
+    "birds",
+    "coffee steam",
+    "people",
+    "cat on the sofa",
+    "moving screens",
+    "steam from the pan",
+    "clock hands",
+    "ceiling fan",
+    "moving curtains",
+    "robot vacuum",
+    "floating dust"
+   ]
+  },
+  "school": {
+   "group": "city",
+   "indoor": true,
+   "outfit": "student",
+   "moves": [
+    "write",
+    "point",
+    "talk",
+    "stand",
+    "look up",
+    "shocked",
+    "carry",
+    "wave"
+   ],
+   "cameras": [
+    "in the classroom",
+    "around, past the pupils",
+    "over the desks"
+   ],
+   "life": [
+    "turning globe",
+    "people",
+    "pupils",
+    "paper plane",
+    "clouds in the window",
+    "clock hands",
+    "planet mobile",
+    "floating dust"
+   ]
+  },
+  "ocean floor": {
+   "group": "nature",
+   "indoor": false,
+   "outfit": "astronaut",
+   "moves": [
+    "walk",
+    "point",
+    "look up",
+    "shocked",
+    "wave",
+    "float",
+    "examine"
+   ],
+   "cameras": [
+    "walking on the sea bed",
+    "around him, through the fish",
+    "over the reef"
+   ],
+   "life": [
+    "light on the waves",
+    "hovering submarine",
+    "swaying kelp",
+    "school of fish",
+    "circling shark",
+    "whale in the distance",
+    "sea turtle",
+    "pulsing jellyfish",
+    "crabs",
+    "rising bubbles",
+    "floating dust",
+    "smoking vent"
+   ]
+  },
+  "volcano": {
+   "group": "nature",
+   "indoor": false,
+   "outfit": "astronaut",
+   "moves": [
+    "point",
+    "walk",
+    "look up",
+    "shocked",
+    "examine",
+    "run",
+    "carry"
+   ],
+   "cameras": [
+    "in front of the eruption",
+    "around him by the lava",
+    "over the lava river"
+   ],
+   "life": [
+    "drifting clouds",
+    "flowing lava",
+    "column of ash",
+    "lava fountain",
+    "rising embers",
+    "falling ash",
+    "steam over the lava",
+    "flying lava bombs",
+    "spinning wind cups",
+    "people"
+   ]
+  },
+  "arctic": {
+   "group": "nature",
+   "indoor": false,
+   "outfit": "winter",
+   "moves": [
+    "shiver",
+    "walk",
+    "point",
+    "look up",
+    "wave",
+    "photo",
+    "examine",
+    "stand"
+   ],
+   "cameras": [
+    "shivering in the snow",
+    "around him, sea behind",
+    "over the camp"
+   ],
+   "life": [
+    "drifting clouds",
+    "moving water",
+    "rocking icebergs",
+    "drifting ice floes",
+    "chimney smoke",
+    "walking polar bears",
+    "people",
+    "people walking",
+    "spinning wind cups",
+    "waving flags",
+    "drifting snow",
+    "blowing snow",
+    "birds"
+   ]
+  },
+  "rainforest": {
+   "group": "nature",
+   "indoor": false,
+   "outfit": "casual",
+   "moves": [
+    "look up",
+    "walk",
+    "point",
+    "photo",
+    "examine",
+    "shocked",
+    "phone"
+   ],
+   "cameras": [
+    "in the jungle",
+    "around him, past the ferns",
+    "down through the leaves"
+   ],
+   "life": [
+    "flowing water",
+    "swinging lianas",
+    "monkey on a branch",
+    "flying parrots",
+    "hopping frog",
+    "butterflies",
+    "falling leaves",
+    "floating dust",
+    "morning mist"
+   ]
+  },
+  "desert": {
+   "group": "nature",
+   "indoor": false,
+   "outfit": "casual",
+   "moves": [
+    "sweat",
+    "walk",
+    "look up",
+    "point",
+    "shocked",
+    "phone",
+    "stand"
+   ],
+   "cameras": [
+    "in the heat",
+    "around him, dunes behind",
+    "over the caravan"
+   ],
+   "life": [
+    "camel caravan",
+    "people",
+    "people walking",
+    "waving flags",
+    "rolling bush",
+    "blowing sand",
+    "birds",
+    "dust devil"
+   ]
+  },
+  "storm sky": {
+   "group": "nature",
+   "indoor": false,
+   "outfit": "winter",
+   "moves": [
+    "point",
+    "look up",
+    "shocked",
+    "photo",
+    "run",
+    "shiver",
+    "phone"
+   ],
+   "cameras": [
+    "in front of the tornado",
+    "around him in the rain",
+    "over the road"
+   ],
+   "life": [
+    "racing storm clouds",
+    "spinning tornado",
+    "flying debris",
+    "dust at its foot",
+    "lightning",
+    "rain",
+    "flying leaves",
+    "turning radar dish",
+    "spinning wind cups",
+    "people",
+    "bending trees"
+   ]
+  },
   "launch pad": {
    "group": "space",
    "indoor": false,
@@ -1414,6 +1667,23 @@
   }
  },
  "props": {
+  "brown bear": "animal",
+  "camel": "animal",
+  "cat": "animal",
+  "cow": "animal",
+  "dog": "animal",
+  "elephant": "animal",
+  "frog": "animal",
+  "horse": "animal",
+  "monkey": "animal",
+  "parrot": "animal",
+  "parrot wing": "animal",
+  "penguin": "animal",
+  "polar bear": "animal",
+  "reindeer": "animal",
+  "seal": "animal",
+  "snake": "animal",
+  "wolf": "animal",
   "bone": "bone",
   "knee joint": "bone",
   "rib cage": "bone",
@@ -1421,8 +1691,10 @@
   "spine piece": "bone",
   "tooth": "bone",
   "block": "building",
+  "cabin": "building",
   "chalet": "building",
   "column": "building",
+  "dome tent": "building",
   "door": "building",
   "glass wall": "building",
   "house front": "building",
@@ -1542,13 +1814,21 @@
   "ticker": "money",
   "vault door": "money",
   "muscle": "muscle",
+  "big leaf plant": "nature",
   "bush": "nature",
+  "cactus": "nature",
+  "fern": "nature",
   "grass tuft": "nature",
+  "iceberg": "nature",
+  "jungle tree": "nature",
+  "liana": "nature",
   "palm tree": "nature",
   "pine": "nature",
   "plant": "nature",
+  "rock arch": "nature",
   "rocks": "nature",
   "tree": "nature",
+  "tumbleweed": "nature",
   "coffee machine": "office",
   "desk phone": "office",
   "folders": "office",
@@ -1582,6 +1862,22 @@
   "gripper": "robot",
   "helper robot": "robot",
   "robot dog": "robot",
+  "crab": "sea animal",
+  "fish": "sea animal",
+  "jellyfish": "sea animal",
+  "octopus": "sea animal",
+  "shark": "sea animal",
+  "turtle": "sea animal",
+  "whale": "sea animal",
+  "brain coral": "sea bed",
+  "coral bush": "sea bed",
+  "coral fan": "sea bed",
+  "kelp": "sea bed",
+  "mini submarine": "sea bed",
+  "ship wreck": "sea bed",
+  "smoking vent": "sea bed",
+  "sponge": "sea bed",
+  "starfish": "sea bed",
   "checkout": "shop",
   "cleaning robot": "shop",
   "fridge wall": "shop",
@@ -1683,17 +1979,27 @@
   "rails": "vehicle",
   "sailboat": "vehicle",
   "small car": "vehicle",
+  "snow scooter": "vehicle",
   "suv": "vehicle",
   "taxi": "vehicle",
   "train": "vehicle",
   "truck": "vehicle",
   "van": "vehicle",
+  "lava bomb": "volcano",
   "ballot": "voting",
   "ballot box": "voting",
   "voting booth": "voting",
   "clock hand": "wall",
   "picture": "wall",
   "wall clock": "wall",
+  "lightning bolt": "weather",
+  "snowflake": "weather",
+  "thermometer": "weather",
+  "tornado": "weather",
+  "umbrella": "weather",
+  "weather station": "weather",
+  "wind cups": "weather",
+  "wind vane": "weather",
   "barrel": "work",
   "box": "work",
   "bricks": "work",
