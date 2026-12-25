@@ -143,7 +143,7 @@ def f(t, o): return dict(lean=0 + .5 * sin(t / 5), head=6, chest_yaw=0, hipR=4, 
 def f(t, o): a, b = sin(t / 9), sin(t / 4.5); return dict(lean=8 + 5 * a, head=-6 + 5 * b, chest_yaw=8 * b, side=4 * a, hipR=30 + 12 * a, kneeR=44 + 12 * b, ankleR=-24, hipL=12 - 12 * a, kneeL=30 - 10 * b, ankleL=-26, abdR=9, abdL=11, shR=48 + 14 * b, elR=38 + 10 * a, saR=34 + 6 * a, shL=36 - 14 * b, elL=44 - 10 * a, saL=38 - 6 * a, curl=24), dict(air=True, z=o.get("z", .7) + .08 * b, turn=(10 * a, 9 * b, 14 * a))
 @move("swim", 1.5)
 def f(t, o):
-    c = t / 1.5; arm = lambda p: (180 + 175 * math.sin(2 * math.pi * p) if False else 90 + 88 * math.cos(2 * math.pi * p)); k = sin(t / .5); return dict(lean=0, head=-24, chest_yaw=14 * sin(c), hipR=6 + 12 * k, kneeR=10 - 6 * k, ankleR=-38, hipL=6 - 12 * k, kneeL=10 + 6 * k, ankleL=-38, shR=arm(c), elR=30 + 40 * max(0, sin(c)), saR=10, shL=arm(c + .5), elL=30 + 40 * max(0, -sin(c)), saL=10, curl=12), dict(air=True, z=o.get("z", -.12), turn=(84, 0, 0), go=1.6)
+    c = t / 1.5; arm = lambda p: 90 + 88 * math.cos(2 * math.pi * p); k = sin(t / .5); return dict(lean=0, head=-24, chest_yaw=14 * sin(c), hipR=6 + 12 * k, kneeR=10 - 6 * k, ankleR=-38, hipL=6 - 12 * k, kneeL=10 + 6 * k, ankleL=-38, shR=arm(c), elR=30 + 40 * max(0, sin(c)), saR=10, shL=arm(c + .5), elL=30 + 40 * max(0, -sin(c)), saL=10, curl=12), dict(air=True, z=o.get("z", -.12), turn=(84, 0, 0), go=1.6)
 @move("ski", 1.8)
 def f(t, o): w = sin(t / 1.8); return dict(lean=36, side=9 * w, head=-26, chest_yaw=6 * w, abdR=0, abdL=0, shR=34, elR=70, saR=18, shL=34, elL=70, saL=18, curl=80), dict(hip=.60 + .05 * w * w, feet={"L": (.02, .083), "R": (.02, .083)}, go=4.)
 # ── the crowd ──

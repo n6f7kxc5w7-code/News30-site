@@ -202,7 +202,7 @@ def f(b, h=5.5, on=False, two=False):
 def f(b, phase=1.): b.rod((0, 0, 0), (0, 0, 3.4), .05, "iron"); b.box((0, 0, 3.0), (.30, .24, .86), "black", .04); [b.ball((0, -.12, 3.0 + d), .085, m, 12) for d, m in ((.27, "blink:red:7:%s" % (4 * phase)), (0, "blink:amber:.6:3"), (-.27, "blink:#5CC08A:5:%s" % (5 * phase)))]
 def _car(b, L, W, H_, body, cab, m="cars", night=False):
     """body, cab: outlines from the side as (y, z); cab narrower on top."""
-    g = lambda pts, w, w1, mat: _prism(b, pts, w, w1, mat); g(body, W, W * .97, m); g(cab, W * .90, W * .74, "tintglass" if False else "#16262C:.08"); z1 = max(z for _, z in cab); ys = [y for y, z in cab if z > z1 - .06]; b.box((0, (min(ys) + max(ys)) / 2, z1 + .012), (W * .72, max(ys) - min(ys) + .05, .05), m, .02)
+    g = lambda pts, w, w1, mat: _prism(b, pts, w, w1, mat); g(body, W, W * .97, m); g(cab, W * .90, W * .74, "#16262C:.08"); z1 = max(z for _, z in cab); ys = [y for y, z in cab if z > z1 - .06]; b.box((0, (min(ys) + max(ys)) / 2, z1 + .012), (W * .72, max(ys) - min(ys) + .05, .05), m, .02)
     for s in (-1, 1):
         for y in (-L * .31, L * .31): b.wheel((s * (W / 2 - .09), y, .32), .32, .20)
         b.box((s * W * .34, -L / 2 - .002, .66), (.32, .05, .13), "glow:#FFF3DC:%s" % (9 if night else 1.8), .02); b.box((s * W * .36, L / 2, .74), (.26, .04, .12), "glow:#E0301E:%s" % (4 if night else 1.2), .02); b.box((s * W * .495, -L * .13, .98), (.20, .10, .12), m, .03)

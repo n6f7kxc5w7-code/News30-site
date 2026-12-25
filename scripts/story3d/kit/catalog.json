@@ -1,60 +1,5 @@
 {
  "sets": {
-  "trading floor": {
-   "group": "money",
-   "indoor": true,
-   "outfit": "office",
-   "moves": [
-    "shocked",
-    "point",
-    "argue",
-    "phone",
-    "celebrate",
-    "look up"
-   ],
-   "cameras": [
-    "towards him",
-    "around him",
-    "over the floor"
-   ],
-   "life": [
-    "traders",
-    "people",
-    "people walking",
-    "moving screens",
-    "running ticker",
-    "falling paper",
-    "floating dust"
-   ]
-  },
-  "open-plan office": {
-   "group": "city",
-   "indoor": true,
-   "outfit": "office",
-   "moves": [
-    "talk",
-    "point",
-    "type",
-    "phone",
-    "argue",
-    "shocked",
-    "celebrate"
-   ],
-   "cameras": [
-    "towards him",
-    "around him",
-    "past the desks"
-   ],
-   "life": [
-    "birds",
-    "people at work",
-    "people",
-    "people walking",
-    "moving screens",
-    "coffee steam",
-    "floating dust"
-   ]
-  },
   "football stadium": {
    "group": "sports",
    "indoor": false,
@@ -250,6 +195,225 @@
     "floating dust"
    ]
   },
+  "street": {
+   "group": "city",
+   "indoor": false,
+   "outfit": "casual",
+   "moves": [
+    "walk",
+    "phone",
+    "look up",
+    "run",
+    "shocked",
+    "point",
+    "jog",
+    "talk"
+   ],
+   "cameras": [
+    "walking ahead of him",
+    "around him",
+    "from above the street"
+   ],
+   "life": [
+    "drifting clouds",
+    "traffic",
+    "people",
+    "people walking",
+    "steam from the ground",
+    "birds",
+    "falling leaves",
+    "floating dust"
+   ]
+  },
+  "hospital room": {
+   "group": "health",
+   "indoor": true,
+   "outfit": "doctor",
+   "moves": [
+    "write",
+    "stand",
+    "talk",
+    "point",
+    "examine",
+    "phone"
+   ],
+   "cameras": [
+    "towards the bed",
+    "around him",
+    "over the bed"
+   ],
+   "life": [
+    "breathing patient",
+    "clouds in the window",
+    "people",
+    "people walking",
+    "moving screens",
+    "floating dust",
+    "the drip"
+   ]
+  },
+  "bank vault": {
+   "group": "money",
+   "indoor": true,
+   "outfit": "office",
+   "moves": [
+    "shocked",
+    "stand",
+    "celebrate",
+    "carry",
+    "point",
+    "look up"
+   ],
+   "cameras": [
+    "over the gold",
+    "around him",
+    "towards the vault door"
+   ],
+   "life": [
+    "people",
+    "people walking",
+    "turning camera",
+    "falling notes",
+    "floating dust",
+    "warning lights"
+   ]
+  },
+  "server room": {
+   "group": "tech",
+   "indoor": true,
+   "outfit": "crew",
+   "moves": [
+    "examine",
+    "walk",
+    "type",
+    "point",
+    "shocked",
+    "phone",
+    "run"
+   ],
+   "cameras": [
+    "down the aisle",
+    "around him",
+    "low, along the lights"
+   ],
+   "life": [
+    "blinking servers",
+    "moving screens",
+    "people",
+    "people walking",
+    "data running through the cables",
+    "cold air",
+    "floating dust",
+    "cooling fan"
+   ]
+  },
+  "parliament": {
+   "group": "world",
+   "indoor": true,
+   "outfit": "office",
+   "moves": [
+    "point",
+    "talk",
+    "argue",
+    "stand",
+    "vote",
+    "shake hands"
+   ],
+   "cameras": [
+    "towards the speaker",
+    "around the lectern",
+    "over the chamber"
+   ],
+   "life": [
+    "members",
+    "people",
+    "waving flags",
+    "moving screens",
+    "people walking",
+    "chandelier",
+    "floating dust"
+   ]
+  },
+  "courtroom": {
+   "group": "world",
+   "indoor": true,
+   "outfit": "judge",
+   "moves": [
+    "gavel",
+    "sit talk",
+    "sit"
+   ],
+   "cameras": [
+    "up to the judge",
+    "around the bench",
+    "from the public seats"
+   ],
+   "life": [
+    "waving flags",
+    "people",
+    "jury",
+    "public gallery",
+    "people walking",
+    "ceiling fan",
+    "clock hands",
+    "floating dust"
+   ]
+  },
+  "trading floor": {
+   "group": "money",
+   "indoor": true,
+   "outfit": "office",
+   "moves": [
+    "shocked",
+    "point",
+    "argue",
+    "phone",
+    "celebrate",
+    "look up"
+   ],
+   "cameras": [
+    "towards him",
+    "around him",
+    "over the floor"
+   ],
+   "life": [
+    "traders",
+    "people",
+    "people walking",
+    "moving screens",
+    "running ticker",
+    "falling paper",
+    "floating dust"
+   ]
+  },
+  "open-plan office": {
+   "group": "city",
+   "indoor": true,
+   "outfit": "office",
+   "moves": [
+    "talk",
+    "point",
+    "type",
+    "phone",
+    "argue",
+    "shocked",
+    "celebrate"
+   ],
+   "cameras": [
+    "towards him",
+    "around him",
+    "past the desks"
+   ],
+   "life": [
+    "birds",
+    "people at work",
+    "people",
+    "people walking",
+    "moving screens",
+    "coffee steam",
+    "floating dust"
+   ]
+  },
   "boxing ring": {
    "group": "sports",
    "indoor": true,
@@ -367,8 +531,10 @@
  "props": {
   "block": "building",
   "chalet": "building",
+  "column": "building",
   "door": "building",
   "glass wall": "building",
+  "house front": "building",
   "lift pylon": "building",
   "rope post": "building",
   "window wall": "building",
@@ -380,19 +546,47 @@
   "desk": "furniture",
   "divider": "furniture",
   "folding chair": "furniture",
+  "judge bench": "furniture",
+  "jury box": "furniture",
   "lamp": "furniture",
   "locker": "furniture",
   "office chair": "furniture",
+  "parliament bench": "furniture",
   "round table": "furniture",
   "shelf": "furniture",
   "sofa": "furniture",
   "stool": "furniture",
   "table": "furniture",
   "trading desk": "furniture",
+  "witness stand": "furniture",
   "microphone": "media",
   "photographer light": "media",
   "tv camera": "media",
+  "anaesthesia machine": "medical",
+  "bedside table": "medical",
+  "blood bag": "medical",
+  "curtain": "medical",
+  "drip stand": "medical",
+  "hospital bed": "medical",
+  "instrument table": "medical",
+  "medicine cabinet": "medical",
+  "operating table": "medical",
+  "pill": "medical",
+  "pill bottle": "medical",
+  "sink": "medical",
+  "surgical lamp": "medical",
+  "syringe": "medical",
+  "vital monitor": "medical",
+  "wheelchair": "medical",
+  "x-ray picture": "medical",
+  "coin stack": "money",
+  "coins": "money",
+  "gold bars": "money",
+  "money pallet": "money",
+  "money stack": "money",
+  "safe deposit wall": "money",
   "ticker": "money",
+  "vault door": "money",
   "bush": "nature",
   "grass tuft": "nature",
   "palm tree": "nature",
@@ -403,9 +597,11 @@
   "coffee machine": "office",
   "desk phone": "office",
   "folders": "office",
+  "gavel": "office",
   "lectern": "office",
   "papers": "office",
   "printer": "office",
+  "scales": "office",
   "sticky notes": "office",
   "water cooler": "office",
   "whiteboard": "office",
@@ -452,10 +648,12 @@
   "street lamp": "street",
   "traffic cone": "street",
   "traffic light": "street",
+  "cable tray": "tech",
   "keyboard": "tech",
   "laptop": "tech",
   "monitor": "tech",
   "phone": "tech",
+  "server rack": "tech",
   "suitcase": "travel",
   "ambulance": "vehicle",
   "bus": "vehicle",
