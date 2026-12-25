@@ -127,7 +127,8 @@ def price(tl, f):
     """How much of the line on the price board is drawn (kit/stage.py board):
     calm until the impact word, then the move, then a slow tail."""
     d = drop_at(tl); a = next((s["frame0"] for s in tl["shots"] if s.get("place") == "trading floor"), 0)
-    return float(np.interp(f, [a, d, d + 8, d + 14, tl["shots"][-1]["frame0"]], [.14, .535, .62, .65, 1.]))
+    h = max(a + 1, d - 66)      # it hangs still for the last moments before
+    return float(np.interp(f, [a, h, d, d + 8, d + 14, tl["shots"][-1]["frame0"]], [.14, .525, .535, .62, .65, 1.]))
 def room(tl):
     """What the open ground must keep free: the thing at its real size, or
     the crowd (kit/sets_open.py)."""
