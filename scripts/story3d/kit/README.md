@@ -35,6 +35,15 @@ older place shots expect the older places. The Runner's look never changes.
     python -m kit.stage "press room" out clip      # 3 s, one per camera
     python -m kit.stage "press room" out check     # no picture
 
+## Useful when building one
+
+- `k.terrain("moon", craters())` and `dunes()`: uneven ground, flat around the
+  Runner. It returns a function that gives the height at a spot
+- `k.star.update(hold="tennis racket", ride="skis")`: what he holds, what is
+  under his feet
+- `k.along(things, path, speed)`: traffic; `k.walkers(path, 4)`: people walking
+- `k.put("earth", …, k=200, sun=…)`: planets are 1 m balls, `k` makes them big
+
 ## Every set must
 
 - have a foreground, a middle and a background, by day and by night

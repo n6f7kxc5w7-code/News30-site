@@ -414,6 +414,177 @@
     "floating dust"
    ]
   },
+  "launch pad": {
+   "group": "space",
+   "indoor": false,
+   "outfit": "astronaut",
+   "moves": [
+    "wave",
+    "walk",
+    "look up",
+    "point",
+    "celebrate",
+    "stand",
+    "carry"
+   ],
+   "cameras": [
+    "up to the astronaut",
+    "around, with the rocket",
+    "over the pad"
+   ],
+   "life": [
+    "drifting clouds",
+    "steam from the rocket",
+    "service cars",
+    "people",
+    "people walking",
+    "waving flags",
+    "moving screens",
+    "birds",
+    "warning lights"
+   ]
+  },
+  "orbit": {
+   "group": "space",
+   "indoor": false,
+   "outfit": "astronaut",
+   "moves": [
+    "float",
+    "wave",
+    "point",
+    "stand",
+    "shocked"
+   ],
+   "cameras": [
+    "towards him, Earth behind",
+    "floating around him",
+    "the station and the Earth"
+   ],
+   "life": [
+    "the turning Earth",
+    "turning solar panels",
+    "robot arm",
+    "passing satellites",
+    "arriving capsule",
+    "people",
+    "floating tools",
+    "floating dust",
+    "blinking lights"
+   ]
+  },
+  "moon": {
+   "group": "space",
+   "indoor": false,
+   "outfit": "astronaut",
+   "moves": [
+    "wave",
+    "jump",
+    "point",
+    "walk",
+    "look up",
+    "carry",
+    "stand"
+   ],
+   "cameras": [
+    "up to him",
+    "around him",
+    "over the base"
+   ],
+   "life": [
+    "the turning Earth",
+    "turning dish",
+    "driving rover",
+    "people",
+    "people walking",
+    "passing satellite",
+    "dust from the wheels",
+    "warning lights"
+   ]
+  },
+  "mars": {
+   "group": "space",
+   "indoor": false,
+   "outfit": "astronaut",
+   "moves": [
+    "walk",
+    "point",
+    "look up",
+    "examine",
+    "wave",
+    "stand",
+    "carry"
+   ],
+   "cameras": [
+    "walking with him",
+    "around him",
+    "over the colony"
+   ],
+   "life": [
+    "turning dish",
+    "driving rover",
+    "flying drone",
+    "people",
+    "people walking",
+    "dust devil",
+    "blowing dust",
+    "blinking lights"
+   ]
+  },
+  "deep space": {
+   "group": "space",
+   "indoor": false,
+   "outfit": "astronaut",
+   "moves": [
+    "float",
+    "look up",
+    "point",
+    "shocked",
+    "stand"
+   ],
+   "cameras": [
+    "towards him, planets behind",
+    "floating around him",
+    "small against the stars"
+   ],
+   "life": [
+    "drifting nebula",
+    "turning planets",
+    "a circling moon",
+    "a turning galaxy",
+    "tumbling asteroids",
+    "a passing comet",
+    "a drifting probe",
+    "floating dust"
+   ]
+  },
+  "3D globe": {
+   "group": "world",
+   "indoor": true,
+   "outfit": "office",
+   "moves": [
+    "point",
+    "talk",
+    "stand",
+    "look up",
+    "shocked",
+    "listen"
+   ],
+   "cameras": [
+    "towards him and the globe",
+    "around him",
+    "over the globe"
+   ],
+   "life": [
+    "the turning globe",
+    "blinking cities",
+    "traffic on the routes",
+    "a small satellite",
+    "moving screens",
+    "people",
+    "people walking",
+    "floating dust"
+   ]
+  },
   "boxing ring": {
    "group": "sports",
    "indoor": true,
@@ -605,6 +776,30 @@
   "sticky notes": "office",
   "water cooler": "office",
   "whiteboard": "office",
+  "asteroid": "space",
+  "capsule": "space",
+  "comet": "space",
+  "dish": "space",
+  "earth": "space",
+  "floodlamp": "space",
+  "fuel tank": "space",
+  "habitat": "space",
+  "lander": "space",
+  "launch tower": "space",
+  "mast": "space",
+  "moon buggy": "space",
+  "planet": "space",
+  "rocket": "space",
+  "rocket flame": "space",
+  "rotor": "space",
+  "rover": "space",
+  "sample case": "space",
+  "satellite": "space",
+  "solar table": "space",
+  "solar wing": "space",
+  "space drone": "space",
+  "space station": "space",
+  "still flag": "space",
   "ad board": "sport",
   "basketball": "sport",
   "boots": "sport",

@@ -388,6 +388,12 @@ class Kit:
         rng = np.random.default_rng(seed + 3); n = 60; xs = np.linspace(-w / 2, w / 2, n); z = h * (.45 + .30 * np.sin(xs / w * 9 + rng.uniform(0, 6)) + .18 * np.sin(xs / w * 23 + rng.uniform(0, 6)) + rng.uniform(0, .10, n))
         def f(b): b.add([p for x, q in zip(xs, z) for p in ((x, y - d, -1), (x, y - d * .35, q * .55), (x, y, q))], [t for i in range(n - 1) for t in ((3 * i, 3 * i + 3, 3 * i + 4, 3 * i + 1), (3 * i + 1, 3 * i + 4, 3 * i + 5, 3 * i + 2))], m, True)
         return s.build("hills", f)
+    def terrain(s, m, h, size=120., n=150, cy=0., flat=(3.6, 9.), name="ground"):
+        """Uneven ground: h(x, y) → height for whole arrays. Flat around the
+        Runner, finest there. → a function: the height at one spot."""
+        q = np.linspace(-1, 1, n); g = size * np.sinh(3.4 * q) / math.sinh(3.4); x, y = np.meshgrid(g, g + cy, indexing="ij")
+        def H(x, y): d = np.clip((np.hypot(x, y - cy) - flat[0]) / (flat[1] - flat[0]), 0, 1); return h(x, y) * d * d * (3 - 2 * d)
+        i = np.arange((n - 1) * n).reshape(n - 1, n)[:, :-1].ravel(); o = raw_mesh(name, np.stack([x, y, H(x, y)], -1).reshape(-1, 3), np.stack([i, i + n, i + n + 1, i + 1], 1), [M(m) if isinstance(m, str) else m]); bpy.context.scene.collection.objects.get(o.name) or bpy.context.scene.collection.objects.link(o); o.data.polygons.foreach_set("use_smooth", [True] * len(i)); s.placed.append((o, True, True)); return lambda a, b: float(H(np.float64(a), np.float64(b)))
     def rows(s, name, xs, ys, z=0, rz=0, jitter=0., turn=0., **o): return [s.put(name, (x + s.rng.uniform(-jitter, jitter), y + s.rng.uniform(-jitter, jitter), z), rz + s.rng.uniform(-turn, turn), **o) for y in ys for x in xs]
     # ── camera ──
     def cam(s, name, f): s.cams.append((name, f))
@@ -398,4 +404,17 @@ class Kit:
     def tick(s, t):
         for f in s.ticks: f(t)
         for c in CLOCKS: c.default_value = t
+def craters(seed=1, n=70, lo=1., hi=14., area=110, waves=.5, deep=.16):
+    """Heights of a cratered plain, for Kit.terrain."""
+    r = np.random.default_rng(seed); c = r.uniform(-area, area, (n, 2)); R = lo * (hi / lo) ** (r.random(n) ** 1.8); w = [(r.uniform(.03, .22) * V(math.cos(a), math.sin(a)), r.uniform(0, 6)) for a in r.uniform(0, 6.3, 7)]
+    def h(x, y):
+        z = waves * sum(np.sin(q[0] * x + q[1] * y + p) * .05 / np.hypot(*q) for q, p in w)
+        for (a, b), k in zip(c, R): d = np.hypot(x - a, y - b) / k; z = z + k * deep * np.where(d < 1, d * d * 1.35 - 1, .35 * np.exp(-((d - 1) * 3.2) ** 2))
+        return z
+    return h
+def dunes(seed=1, high=2.2, long=.07):
+    """Long ridges, blown by the wind: sand, snow."""
+    r = np.random.default_rng(seed); p = r.uniform(0, 6, 5)
+    def h(x, y): a = long * (y + .35 * x) * 2 + .9 * np.sin(.05 * x + p[0]) + p[1]; return high * (.62 * (1 - np.abs(np.sin(a))) ** 1.4 + .3 * np.sin(.043 * x + p[2]) * np.sin(.037 * y + p[3]) + .05 * np.sin(.6 * x + .8 * y + p[4]))
+    return h
 _ease = lambda u: u * .7 + .3 * (u * u * (3 - 2 * u))
