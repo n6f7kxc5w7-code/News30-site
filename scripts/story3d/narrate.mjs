@@ -55,11 +55,16 @@ export async function checkFish(chars = 900) {
 export const voiceId = (v) => { const t = String(v || "").trim(); return (t.match(/fish\.audio\/(?:[a-z-]+\/)?m\/([A-Za-z0-9_-]+)/i) || [])[1] || t; };
 
 let bytes = 0; export const fishCost = () => ({ model: MODEL, bytes, usd: FREE ? 0 : bytes * USD_PER_BYTE });
+// Since 25 December 2026 Fish's free model refuses a speaking speed, so the
+// take comes at normal speed and is sped up or slowed down here, same pitch.
+export async function tempo(mp3, file, speed) {
+  await fs.writeFile(file + ".raw", mp3); await exec(ffmpeg, ["-y", "-v", "error", "-i", file + ".raw", "-af", "atempo=" + speed, "-c:a", "libmp3lame", "-b:a", "256k", file]); await fs.rm(file + ".raw");
+}
 async function take(text, file, speed) {
   const voice = voiceId(process.env.STORY_VOICE_ID) || voiceId(process.env.FISH_VOICE_ID); let err;
   for (let i = 0; i < 5; i++) {
-    const r = await fetch("https://api.fish.audio/v1/tts", { method: "POST", signal: AbortSignal.timeout(180000), headers: { Authorization: "Bearer " + process.env.FISH_API_KEY, "Content-Type": "application/json", model: MODEL }, body: JSON.stringify({ text, reference_id: voice, format: "mp3", mp3_bitrate: 192, latency: "normal", language: "en", chunk_length: 300, temperature: 0.7, top_p: 0.7, prosody: { speed, volume: 0 } }) }).catch((e) => ({ ok: false, status: e.name }));
-    if (r.ok) { const b = Buffer.from(await r.arrayBuffer()); bytes += Buffer.byteLength(text); if (b.length > 4000) return fs.writeFile(file, b); err = "only " + b.length + " bytes"; }
+    const r = await fetch("https://api.fish.audio/v1/tts", { method: "POST", signal: AbortSignal.timeout(180000), headers: { Authorization: "Bearer " + process.env.FISH_API_KEY, "Content-Type": "application/json", model: MODEL }, body: JSON.stringify({ text, reference_id: voice, format: "mp3", mp3_bitrate: 192, latency: "normal", language: "en", chunk_length: 300, temperature: 0.7, top_p: 0.7, ...(FREE ? {} : { prosody: { speed, volume: 0 } }) }) }).catch((e) => ({ ok: false, status: e.name }));
+    if (r.ok) { const b = Buffer.from(await r.arrayBuffer()); bytes += Buffer.byteLength(text); if (b.length > 4000) return FREE && speed !== 1 ? tempo(b, file, speed) : fs.writeFile(file, b); err = "only " + b.length + " bytes"; }
     else { err = "HTTP " + r.status; if (r.status === 402) throw outOfCredit("Fish Audio is out of credit (402)"); if ([400, 401, 403, 404, 422].includes(r.status)) throw new Error("Fish Audio refused the request: " + err + " " + (await r.text()).slice(0, 200)); await new Promise((q) => setTimeout(q, 6000 * (i + 1))); }
   }
   if (/429/.test(err)) throw outOfCredit("Fish Audio's rate limit or fair-use limit is reached (429)"); throw new Error("Fish Audio failed: " + err);
