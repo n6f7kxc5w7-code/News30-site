@@ -146,7 +146,7 @@ def room(tl):
 def build(tl, only=None, place=None):
     """only: indexes of the shots to bake (default: all 3D shots). place: only
     the shots filmed there (render.py goes from one place to the next)."""
-    here_ = place if place is not None else tl.get("place") or ""; bpy.ops.wm.read_factory_settings(use_empty=True); free = room(tl) if here_ == "open ground" else {}
+    here_ = place if place is not None else tl.get("place") or ""; props.PLACE_ROCKET = None; bpy.ops.wm.read_factory_settings(use_empty=True); free = room(tl) if here_ == "open ground" else {}
     bpy.ops.wm.read_factory_settings(use_empty=True); XRAY_VALUES.clear(); PULSE_VALUES.clear(); TEAR_VALUES.clear(); sets.CLOCKS.clear(); places.CHART_VALUES.clear(); places.TURF.clear(); places.STAND.clear()
     sc = bpy.context.scene; fps = tl["fps"]; target = tl.get("target") or ("knee" if tl.get("contact") else None)
     # A set of the asset library (kit/) is built first: it says where the
