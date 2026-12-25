@@ -107,11 +107,11 @@ def _mesh(nt, col="#A9B2B3", step=.05, wide=.16):
     q = xyz(nt, _coord(nt)); n_ = xyz(nt, add(nt, "ShaderNodeNewGeometry").outputs["Normal"]); u = math_(nt, "ADD", mul(nt, q[0], math_(nt, "SQRT", math_(nt, "ABSOLUTE", n_[1]))), mul(nt, q[1], math_(nt, "ABSOLUTE", n_[0]))); w = math_(nt, "ADD", q[2], mul(nt, q[1], math_(nt, "ABSOLUTE", n_[2])))
     k = math_(nt, "MAXIMUM", *(math_(nt, "LESS_THAN", math_(nt, "FRACT", math_(nt, "DIVIDE", x, step)), wide) for x in (u, w))); b = lit(nt, srgb(col), .6); out = next(n for n in nt.nodes if n.type == "OUTPUT_MATERIAL"); nt.links.new(add(nt, "ShaderNodeMixShader", {0: k, 1: add(nt, "ShaderNodeBsdfTransparent").outputs[0], 2: b.outputs[0]}).outputs[0], out.inputs[0])
 NIGHT = [False]
-def _puff(nt, col="#C9D2D2", power=.24):
+def _puff(nt, col="#D6DDDD", power=.36):
     """Smoke and steam: a ball that fades to nothing at its edge. It shades
     itself (light from above) instead of being lit: that way it has no grain."""
     lw = math_(nt, "SUBTRACT", 1, add(nt, "ShaderNodeLayerWeight", {"Blend": .5}).outputs["Facing"]); n = _noise(nt, _coord(nt), 1.6, 3); k = mul(nt, math_(nt, "POWER", lw, 2.6), stretch(nt, n, .2, .7), power); up = stretch(nt, xyz(nt, add(nt, "ShaderNodeNewGeometry").outputs["Normal"])[2], -1, 1)
-    mx = add(nt, "ShaderNodeMixShader", {0: k, 1: add(nt, "ShaderNodeBsdfTransparent").outputs[0], 2: add(nt, "ShaderNodeEmission", {0: (*srgb(col), 1), 1: mul(nt, math_(nt, "ADD", .62, mul(nt, up, .5)), .30 if NIGHT[0] else 1.)}).outputs[0]}); add(nt, "ShaderNodeOutputMaterial", {"Surface": mx.outputs[0]})
+    mx = add(nt, "ShaderNodeMixShader", {0: k, 1: add(nt, "ShaderNodeBsdfTransparent").outputs[0], 2: add(nt, "ShaderNodeEmission", {0: (*srgb(col), 1), 1: mul(nt, math_(nt, "ADD", .70, mul(nt, up, .5)), .30 if NIGHT[0] else 1.)}).outputs[0]}); add(nt, "ShaderNodeOutputMaterial", {"Surface": mx.outputs[0]})
 def _varied(cols, rough=.6, metal=0.):
     """One colour per copy, by chance."""
     def f(nt):

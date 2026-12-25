@@ -95,6 +95,15 @@ With news uploads off, new stories have no YouTube copy, so story pages older th
 
 **Still to build, in this order,** about 4 per batch: record crowd (Sports); where the money goes, factory (Money); how it works, data and hacks (never real hacking steps), energy and EVs, new gadget (Tech); rocket and orbit, space scale, weather, Earth forces, nature discovery (Science); how a medicine works, health study (Health); map explainer, how a decision works (World: neutral, no politicians, no sides). New places they need: space, map and globe, trading floor, factory, nature.
 
+### 3D asset library
+
+`scripts/story3d/kit/`: finished sets, props, people, outfits and movements, so a new template only names what it needs. All modelled in code (no downloads), so there is nothing to license; how to use and add things: `kit/README.md`. All names: `kit/catalog.json` (`python -m kit.catalog` writes it; `registry.mjs` stops on a name that is not there).
+
+- **Every set** has day and night light, at least 5 moving details and exactly 3 camera moves, and passes `python -m kit.stage "<set>" out check`. Look at two stills and the 3-second clip before committing one.
+- **No live template uses a library set yet.** The first one starts as `test`, like any new template.
+- Building or testing sets needs no Gemini, no Fish and no upload.
+- One broken `sets_*.py` or `props_*.py` breaks them all (every file is loaded), so run a check after each edit.
+
 ## AI models
 
 Gemini first (paid tier, prepaid credits), DeepSeek only when Gemini errors, for both scripts and Ask AI. Shared caller: `api/_gemini.js`. To check which one answered: `script by …` in the render log, or the `X-AI-Model` response header on `/api/ask-ai`. When it is DeepSeek, `X-AI-Fallback` (or the `gemini: …` note in the log) says why, e.g. `no-key`, `429-credits`, `429-free-tier`; the codes are in `api/_gemini.js`.

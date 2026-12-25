@@ -27,6 +27,7 @@ def xmask(nt):
     through the figure. → (how much of this point is x-ray, the scan line)"""
     x = value(nt, XR); XRAY_VALUES.append(x); z = add(nt, "ShaderNodeSeparateXYZ", {0: add(nt, "ShaderNodeNewGeometry").outputs["Position"]}).outputs[2]
     d = math_(nt, "SUBTRACT", z, math_(nt, "SUBTRACT", 3.0, math_(nt, "MULTIPLY", x, 3.2)))
+    d = math_(nt, "SUBTRACT", d, math_(nt, "MULTIPLY", math_(nt, "LESS_THAN", x, 1e-4), 1e4))   # off is off, also for somebody higher than 3 m
     return math_(nt, "MINIMUM", 1, math_(nt, "MAXIMUM", 0, math_(nt, "ADD", math_(nt, "DIVIDE", d, .05), .5))), math_(nt, "EXPONENT", math_(nt, "MULTIPLY", math_(nt, "MULTIPLY", d, d), -2600))
 
 def body_material(name, color, rough, premium=False):

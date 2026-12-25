@@ -41,6 +41,10 @@ older place shots expect the older places. The Runner's look never changes.
   Runner. It returns a function that gives the height at a spot
 - `k.star.update(hold="tennis racket", ride="skis")`: what he holds, what is
   under his feet
+- `k.star.update(hold="box", hand="both")`: carried in front of him on both hands
+- `k.put("window wall", …)`: big windows in the "window" glass, which has no
+  reflections of lamps
+- `custom("name", make)`: a material only this set has
 - `k.along(things, path, speed)`: traffic; `k.walkers(path, 4)`: people walking
 - `k.put("earth", …, k=200, sun=…)`: planets are 1 m balls, `k` makes them big
 

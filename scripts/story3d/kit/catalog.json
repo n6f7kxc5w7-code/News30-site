@@ -698,6 +698,178 @@
     "falling snow"
    ]
   },
+  "inside a chip": {
+   "group": "tech",
+   "indoor": true,
+   "outfit": "crew",
+   "moves": [
+    "look up",
+    "walk",
+    "point",
+    "shocked",
+    "stand",
+    "run"
+   ],
+   "cameras": [
+    "small as an ant on the chip",
+    "around him between the blocks",
+    "over the chip to the core"
+   ],
+   "life": [
+    "pulses on the lines",
+    "blinking core",
+    "floating rings",
+    "data flying up",
+    "scanning light",
+    "floating dust",
+    "floating data cube"
+   ]
+  },
+  "phone interior": {
+   "group": "tech",
+   "indoor": true,
+   "outfit": "crew",
+   "moves": [
+    "walk",
+    "look up",
+    "point",
+    "stand",
+    "examine",
+    "shocked"
+   ],
+   "cameras": [
+    "walking inside the phone",
+    "around, past the battery",
+    "over the parts"
+   ],
+   "life": [
+    "pulses on the lines",
+    "focusing lenses",
+    "charging waves",
+    "spinning motor",
+    "moving screens",
+    "blinking lights",
+    "charge flowing",
+    "floating dust"
+   ]
+  },
+  "robot lab": {
+   "group": "tech",
+   "indoor": true,
+   "outfit": "scientist",
+   "moves": [
+    "examine",
+    "point",
+    "write",
+    "talk",
+    "stand",
+    "shocked"
+   ],
+   "cameras": [
+    "up to the robot",
+    "around him and the robot",
+    "over the lab"
+   ],
+   "life": [
+    "turning robot",
+    "scanning ring",
+    "walking robot dog",
+    "working robots",
+    "parts on the belt",
+    "moving screens",
+    "hovering drone",
+    "people",
+    "people walking",
+    "floating dust"
+   ]
+  },
+  "power station": {
+   "group": "tech",
+   "indoor": false,
+   "outfit": "builder",
+   "moves": [
+    "point",
+    "look up",
+    "walk",
+    "phone",
+    "write",
+    "stand"
+   ],
+   "cameras": [
+    "up to the engineer",
+    "around, past the towers",
+    "over the switchyard"
+   ],
+   "life": [
+    "drifting clouds",
+    "steam from the towers",
+    "smoke from the chimney",
+    "turning fans",
+    "sparks",
+    "traffic",
+    "people",
+    "people walking",
+    "birds",
+    "waving flags"
+   ]
+  },
+  "wind and solar farm": {
+   "group": "tech",
+   "indoor": false,
+   "outfit": "builder",
+   "moves": [
+    "look up",
+    "walk",
+    "point",
+    "stand",
+    "phone",
+    "wave"
+   ],
+   "cameras": [
+    "up to him under the turbines",
+    "around, past the panels",
+    "over the panels"
+   ],
+   "life": [
+    "drifting clouds",
+    "turning wind turbines",
+    "inspection drone",
+    "waving grass",
+    "butterflies",
+    "people",
+    "people walking",
+    "birds"
+   ]
+  },
+  "research lab": {
+   "group": "science",
+   "indoor": true,
+   "outfit": "scientist",
+   "moves": [
+    "examine",
+    "write",
+    "point",
+    "shocked",
+    "talk",
+    "stand"
+   ],
+   "cameras": [
+    "up to the bench",
+    "around him and his flasks",
+    "over the lab"
+   ],
+   "life": [
+    "spinning centrifuge",
+    "steam from the flasks",
+    "turning DNA model",
+    "bubbles",
+    "working robots",
+    "moving screens",
+    "people",
+    "people walking",
+    "floating dust"
+   ]
+  },
   "airport": {
    "group": "city",
    "indoor": true,
@@ -1072,11 +1244,32 @@
   "window wall": "building",
   "container": "cargo",
   "pallet load": "cargo",
+  "big screw": "chip",
+  "camera module": "chip",
+  "capacitor": "chip",
+  "chip package": "chip",
+  "copper coil": "chip",
+  "die block": "chip",
+  "phone battery": "chip",
+  "resistor": "chip",
+  "speaker unit": "chip",
+  "via": "chip",
+  "battery container": "energy",
+  "chimney": "energy",
+  "cooling fan": "energy",
+  "cooling tower": "energy",
   "derrick": "energy",
   "flare flame": "energy",
   "oil platform": "energy",
   "pipework": "energy",
+  "power line tower": "energy",
+  "solar row": "energy",
+  "switch gear": "energy",
   "tank": "energy",
+  "transformer": "energy",
+  "turbine hall": "energy",
+  "turbine rotor": "energy",
+  "turbine tower": "energy",
   "apple": "food",
   "banana": "food",
   "bottle": "food",
@@ -1111,6 +1304,16 @@
   "table": "furniture",
   "trading desk": "furniture",
   "witness stand": "furniture",
+  "beaker": "lab",
+  "centrifuge": "lab",
+  "centrifuge rotor": "lab",
+  "dna strand": "lab",
+  "flask": "lab",
+  "fume hood": "lab",
+  "glow tank": "lab",
+  "lab bench": "lab",
+  "microscope": "lab",
+  "test tubes": "lab",
   "microphone": "media",
   "photographer light": "media",
   "table mic": "media",
@@ -1167,6 +1370,8 @@
   "arm upper": "robot",
   "carrier robot": "robot",
   "gripper": "robot",
+  "helper robot": "robot",
+  "robot dog": "robot",
   "checkout": "shop",
   "cleaning robot": "shop",
   "fridge wall": "shop",
@@ -1298,7 +1503,8 @@
   "scaffold": "work",
   "tool trolley": "work",
   "tower crane": "work",
-  "wheelbarrow": "work"
+  "wheelbarrow": "work",
+  "work bench": "work"
  },
  "outfits": [
   "football",
