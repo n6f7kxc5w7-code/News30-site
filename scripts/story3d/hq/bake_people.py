@@ -17,7 +17,7 @@ IX = json.load(open(A + "web/index.json"))["targets"]; META, BASE = load(A + "ba
 KEEP = json.load(gzip.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "mannequin.json.gz")))["bones"]
 def target(name):
     m, a = load(A + "web/targets/" + IX[name]); off, n, k = m["targets"][name]; i = np.cumsum(a["idx"][off:off + n].astype(np.int64))
-    ax = lambda c: (a[c + "lo"][off:off + n].astype(np.uint16) | (a[c + "hi"][off:off + n].astype(np.uint16) << 8)).astype(np.int16) * k
+    ax = lambda c: np.cumsum((a[c + "lo"][off:off + n].astype(np.uint16) | (a[c + "hi"][off:off + n].astype(np.uint16) << 8)).astype(np.int16)).astype(np.int16) * k      # each value is the step from the one before
     d = np.zeros((META["vertexCount"], 3)); d[i] = np.stack([ax("x"), ax("y"), ax("z")], 1); return d
 def body(sex, race, age="young", muscle="average", weight="average", extra=()):
     P = BASE["positions"].reshape(-1, 3).astype(float).copy()
@@ -44,6 +44,7 @@ def person(name, base, parts, skin):
     for kind, pid in parts:
         it = next(x for x in CAT[{"outfit": "outfits", "shoes": "shoes", "hair": "hair", "hat": "hats", "brow": "eyebrows"}[kind]] if x["id"] == pid); m, a, v, w = proxy(it["file"], P); got.append((it["material"], a, v, w))
         if "deleteVerts" in a and kind != "hair": hide[a["deleteVerts"]] = True
+    eye = CAT["eyes"]; col = {"m1": "blue", "m4": "grey", "f1": "green", "m6": "brownlight", "w1": "blue"}.get(name, "darkbrown"); m, a, v, w = proxy(CAT["eyeMesh"], P); got.append(({**next(x for x in eye if x["id"] == col)["material"], "alpha": "mask"}, a, v, w))
     # Body: only what the clothes leave free (and the skin, not the helper shapes).
     fv = BASE["faceVerts"].reshape(-1, 4).astype(int); fu = BASE["faceUVs"].reshape(-1, 4).astype(int); uv = BASE["uvs"].reshape(-1, 2); ok = (fv < 13380).all(1) & ~hide[fv].all(1)
     layers = [(dict(diffuse=skin, roughness=.5, kind="skin"), fv[ok], fu[ok], uv, P, W0)]
@@ -65,7 +66,7 @@ if __name__ == "__main__":
     tex = set()
     for p in PEOPLE: tex |= set(person(*p))
     for t in sorted(tex):
-        im = Image.open(A + "textures/" + t); im.thumbnail((1024, 1024)); w, h = im.size
+        im = Image.open(A + "textures/" + t); im.thumbnail((256, 256) if t.startswith("eyes_") else (1024, 1024)); w, h = im.size
         for (x0, y0, x1, y1), (dx, dy) in CLEAN.get(t, []):
             b = tuple(int(q * (w, h)[i % 2]) for i, q in enumerate((x0 + dx, y0 + dy, x1 + dx, y1 + dy))); im.paste(im.crop(b), (int(x0 * w), int(y0 * h)))
         if t.endswith(".png"): im.convert("RGBA").quantize(256).save(os.path.join(OUT, t), optimize=True) if "hair" in t else im.save(os.path.join(OUT, t), optimize=True)

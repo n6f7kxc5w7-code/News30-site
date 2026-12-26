@@ -8,13 +8,13 @@ PEOPLE = [
     ("m3", dict(M, race="asian", extra=[_h("male", hi=-.25)]), [("outfit", "male_casualsuit06"), ("shoes", "shoes04"), ("hair", "short01"), ("brow", "eyebrow001")], "skin_young_asian_male.jpg"),
     ("m4", dict(M, race="caucasian", age="old"), [("outfit", "male_casualsuit05"), ("shoes", "shoes04"), ("hat", "fedora01"), ("brow", "eyebrow001")], "skin_old_caucasian_male.jpg"),
     ("m5", dict(M, race="african", weight="max"), [("outfit", "male_casualsuit02"), ("shoes", "shoes01"), ("hair", "short04"), ("brow", "eyebrow001")], "skin_middleage_african_male.jpg"),
-    ("m6", dict(M, race="caucasian", weight="max", extra=[_h("male", hi=-.2)]), [("outfit", "male_casualsuit01"), ("hair", "short03"), ("brow", "eyebrow001")], "skin_middleage_caucasian_male.jpg"),
+    ("m6", dict(M, race="caucasian", weight="max", extra=[_h("male", hi=-.2)]), [("outfit", "male_casualsuit01"), ("shoes", "shoes03"), ("hair", "short03"), ("brow", "eyebrow001")], "skin_middleage_caucasian_male.jpg"),
     ("f1", dict(F, race="caucasian", extra=[_h("female", hi=.2)]), [("outfit", "female_casualsuit01"), ("shoes", "shoes02"), ("hair", "ponytail01"), ("brow", "eyebrow003")], "skin_young_caucasian_female.jpg"),
     ("f2", dict(F, race="african"), [("outfit", "female_casualsuit02"), ("shoes", "shoes01"), ("hair", "braid01"), ("brow", "eyebrow003")], "skin_young_african_female.jpg"),
     ("f3", dict(F, race="asian", extra=[_h("female", hi=-.2)]), [("outfit", "female_sportsuit01"), ("shoes", "shoes04"), ("hair", "long01"), ("brow", "eyebrow003")], "skin_young_asian_female.jpg"),
     ("f4", dict(F, race="caucasian", weight="max", age="old"), [("outfit", "female_casualsuit01"), ("shoes", "shoes04"), ("hair", "bob01"), ("brow", "eyebrow003")], "skin_old_caucasian_female.jpg"),
     ("w1", dict(M, race="caucasian", muscle="max"), [("outfit", "male_worksuit01"), ("shoes", "shoes02"), ("hair", "short02"), ("brow", "eyebrow001")], "skin_middleage_caucasian_male.jpg"),
-    ("w2", dict(M, race="asian", age="young", extra=[_h("male", hi=.2)]), [("outfit", "male_elegantsuit01"), ("hair", "short01"), ("brow", "eyebrow001")], "skin_middleage_asian_male.jpg"),
+    ("w2", dict(M, race="asian", age="young", extra=[_h("male", hi=.2)]), [("outfit", "male_elegantsuit01"), ("shoes", "shoes03"), ("hair", "short01"), ("brow", "eyebrow001")], "skin_middleage_asian_male.jpg"),
 ]
 # Logos painted over: texture → [(box as fractions x0, y0, x1, y1), shift to clean cloth]
 CLEAN = {

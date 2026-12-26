@@ -13,6 +13,7 @@ Channels (metres, degrees; he looks towards -Y, his left is +X):
   pel  (x y z)      between the hip joints            rp  pelvis yaw pitch roll, spin around the spine
   rc   chest against pelvis: yaw pitch roll           rh  head against chest: yaw pitch roll
   look (x y z w)    what the head turns to, how much
+  lie               1 = the trunk rests on the ground, whatever the hips say
   fL fR (x y z yaw pitch roll)   sole under the ankle; pitch + = on the toes, - = on the heel;
                     roll + = onto the outer edge
   kL kR             knee turned out; how much the foot (not the hips) says where it points
@@ -27,7 +28,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from motion import rx, ry, rz, axis_rot, align, part_rot, Body
 
 A = lambda *a: np.array(a, float)
-REST = dict(pel=(0, 0, .925), rp=(0, 0, 0, 0), rc=(0, 0, 0), rh=(0, 0, 0), look=(0, -3, 1.6, 0), fL=(.13, 0, 0, 8, 0, 0), fR=(-.13, 0, 0, -8, 0, 0), kL=(6, .5), kR=(6, .5),
+REST = dict(pel=(0, 0, .925), rp=(0, 0, 0, 0), rc=(0, 0, 0), rh=(0, 0, 0), look=(0, -3, 1.6, 0), lie=(0,), fL=(.13, 0, 0, 8, 0, 0), fR=(-.13, 0, 0, -8, 0, 0), kL=(6, .5), kR=(6, .5),
             aL=(4, 9, 18, 18), aR=(4, 9, 18, 18), hL=(0, 0, 0, 0), hR=(0, 0, 0, 0), eL=(20,), eR=(20,), wL=(4, 0, 0), wR=(4, 0, 0), pL=(0, 0, -1, 0, 0, 0, 0), pR=(0, 0, -1, 0, 0, 0, 0),
             cL=(14, 20, 25, 30, 34, 3), cR=(14, 20, 25, 30, 34, 3), sL=(0, 0), sR=(0, 0))
 # Springs: how fast (Hz) and how damped each part follows. None = exactly on the key.
@@ -79,10 +80,11 @@ class Perf:
 
 class Puppet(Body):
     def __init__(s, bones, sole):
-        super().__init__(bones, sole); s.floor = sole; d = lambda a, b: s.b[b]["h"] - s.b[a]["h"]; u = lambda v: v / np.linalg.norm(v); s.L = {}
+        super().__init__(bones, sole); s.floor = sole; s.k = 1.; d = lambda a, b: s.b[b]["h"] - s.b[a]["h"]; u = lambda v: v / np.linalg.norm(v); s.L = {}
         for S in "LR":
             s.L["thigh" + S], s.L["shank" + S], s.L["uarm" + S], s.L["farm" + S] = (np.linalg.norm(d(a + S, b + S)) for a, b in (("upperleg01.", "lowerleg01."), ("lowerleg01.", "foot."), ("upperarm01.", "lowerarm01."), ("lowerarm01.", "wrist.")))
             fd = u(d("finger3-1." + S, "finger3-3." + S)); pn = u(np.cross(s.b["fingeraxis" + S], fd)) * (1 if S == "L" else -1); s.b["hand" + S] = np.stack([fd, pn - fd * (pn @ fd), np.cross(fd, pn)], 1); s.b["hand" + S][:, 1] = u(s.b["hand" + S][:, 1]); s.b["palm" + S] = (s.b["finger3-1." + S]["h"] - s.b["wrist." + S]["h"])
+            td = u(d("finger1-1." + S, "finger1-3." + S)); goal = u(d("finger1-3." + S, "finger4-1." + S)); s.b["thumbx" + S] = u(np.cross(td, goal))        # the thumb closes over the fingers
         s.hipc = (s.b["upperleg01.L"]["h"] + s.b["upperleg01.R"]["h"]) / 2
     def limb(s, p, q, l1, l2, pole):
         """Two bones from p to q, the joint towards pole. → frames of both, joint"""
@@ -131,22 +133,26 @@ class Puppet(Body):
             G["lowerarm01." + S] = base; G["lowerarm02." + S] = base @ part_rot(base.T @ Rw, .45); G["wrist." + S] = Rw
             cu = c["c" + S]; ax = s.b["fingeraxis" + S]
             for i in range(2, 6):
-                g = Rw @ axis_rot(hb[:, 1], m * cu[5] * (i - 3.4)); 
+                g = Rw @ axis_rot(hb[:, 1], m * (cu[5] - 5.5) * (i - 3.4)); 
                 for j, k_ in enumerate((.95, 1.15, .75)): g = g @ axis_rot(ax, (1 if S == "L" else -1) * cu[i - 1] * k_); G["finger%d-%d.%s" % (i, j + 1, S)] = g
-            g = Rw @ part_rot(s.b["thumb" + S], np.clip(cu[0] / 60, 0, 1.1)); G["finger1-1." + S] = g; g = g @ axis_rot(ax, (1 if S == "L" else -1) * cu[0] * .35); G["finger1-2." + S] = g; G["finger1-3." + S] = g @ axis_rot(ax, (1 if S == "L" else -1) * cu[0] * .3)
+            g = Rw @ part_rot(s.b["thumb" + S], np.clip(cu[0] / 55, 0, 1.25)); G["finger1-1." + S] = g; tx = s.b["thumbx" + S]; g = g @ axis_rot(tx, cu[0] * .75); G["finger1-2." + S] = g; G["finger1-3." + S] = g @ axis_rot(tx, cu[0] * .9)
         for n in s.order:
             go(n)
             if n not in G: G[n] = G[s.b[n]["parent"]]
         return {n: (G[n], P[n]) for n in s.order}
     def play(s, perf, at=None, fps=24):
-        C = perf.channels(np.arange(-1, int(round(perf.dur * fps)) + 1) / fps if at is None else at); n = len(C["pel"]); F = [s.fk({k: v[i] for k, v in C.items()}) for i in range(n)]
+        C = perf.channels(np.arange(-1, int(round(perf.dur * fps)) + 1) / fps if at is None else at); n = len(C["pel"])
+        if s.k != 1:         # a shorter or taller person does the same thing
+            for q in ("pel", "fL", "fR", "hL", "hR", "look"): C[q][:, :3] *= s.k
+        F = [s.fk({k: v[i] for k, v in C.items()}) for i in range(n)]
         if perf.floor:       # no part of him below the ground: lift the hips, softly
             for _ in range(2):
-                need = np.array([max(0, -s.lowest(f)) for f in F]); k = np.hanning(5) / np.hanning(5).sum(); soft = np.maximum(need, np.convolve(np.pad(need, 2, "edge"), k, "valid")); C["pel"][:, 2] += soft; F = [s.fk({k_: v[i] for k_, v in C.items()}) for i in range(n)]
+                low = np.array([s.lowest(f) for f in F]); w = np.clip(C["lie"][:, 0], 0, 1); need = np.where(low < 0, -low, -low * w); k = np.hanning(5) / np.hanning(5).sum(); soft = np.where(w > .5, need, np.maximum(need, np.convolve(np.pad(need, 2, "edge"), k, "valid"))); C["pel"][:, 2] += soft; F = [s.fk({k_: v[i] for k_, v in C.items()}) for i in range(n)]
         return F
-    THICK = dict(head=.10, neck01=.06, spine01=.115, spine02=.12, spine04=.115, root=.115, **{b + S: r for S in "LR" for b, r in (("lowerleg01.", .062), ("lowerarm01.", .045), ("upperarm01.", .065), ("upperleg01.", .10), ("wrist.", .03))})
+    THICK = {b + S: r for S in "LR" for b, r in (("lowerleg01.", .062), ("lowerarm01.", .045))}
+    trunk = None          # Skin of points on head, trunk, thighs and upper arms: set by the figure
     def lowest(s, F):
-        z = [F[b][1][2] - r for b, r in s.THICK.items()]; h = F["head"]; z.append((h[1] + h[0] @ A(0, -.01, .12))[2] - .125); return min(z)
+        z = [F[b][1][2] - r for b, r in s.THICK.items()]; return min(min(z), s.trunk(F)[:, 2].min() - .012 if s.trunk else 9)
 
 # ── skin ──
 def quat(R):

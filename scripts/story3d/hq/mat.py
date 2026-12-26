@@ -25,7 +25,8 @@ def put(nt, sock, v):
     if v is None: return
     if isinstance(v, bpy.types.NodeSocket): nt.links.new(v, sock)
     elif isinstance(v, str): sock.default_value = rgba(v)
-    elif isinstance(v, (tuple, list)) and len(v) == 3 and len(sock.default_value) == 4: sock.default_value = (*v, 1)
+    elif isinstance(v, (tuple, list)): sock.default_value = (*v, 1) if len(v) == 3 and len(sock.default_value) == 4 else v
+    elif hasattr(sock.default_value, "__len__"): sock.default_value = (v, v, v, 1)[:len(sock.default_value)]
     else: sock.default_value = v
 def mix(nt, k, a, b, how="MIX"):
     n = nt.nodes.new("ShaderNodeMix"); n.data_type = "RGBA"; n.blend_type = how; put(nt, n.inputs[0], k); put(nt, n.inputs[6], a); put(nt, n.inputs[7], b); return n.outputs[2]

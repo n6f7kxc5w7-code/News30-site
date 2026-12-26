@@ -1,0 +1,51 @@
+"""What background people do. Every act is made fresh from a seed: other timing,
+other size of gesture, other pauses, so no two people ever move together."""
+import numpy as np, bpy
+from rig import *
+import actor, build
+def base_stand(r, w=.12): q = r.uniform(-.02, .02); return dict(pel=(q, 0, .90), rp=(r.uniform(-8, 8), 2, r.uniform(-2.5, 2.5), 0), rc=(r.uniform(-6, 6), 2, r.uniform(-2, 2)), fL=(w, r.uniform(-.06, .06), 0, r.uniform(6, 20), 0, 0), fR=(-w, r.uniform(-.06, .06), 0, -r.uniform(6, 20), 0, 0), aL=(4, 8, 20, 16), aR=(4, 8, 20, 16))
+def times(r, dur, gap): t, o = -.8 - r.uniform(0, gap), []; 
+def beats(r, dur, a, b):
+    t, o = -.8 - r.uniform(0, b), []
+    while t < dur + 1: o.append(t); t += r.uniform(a, b)
+    return o
+def cheer(p, r, dur, k=1.):
+    """Jumps with both arms up, fists or open hands."""
+    fist = r.random() < .6; c = (45, 75, 78, 80, 82, 0) if fist else (6, 8, 8, 10, 12, 10); p.key(-1, cL=c, cR=c); side = r.uniform(-8, 8)
+    for t in beats(r, dur, .42, .62):
+        h = r.uniform(.06, .22) * k; p.key(t, pel=(0, 0, .84), rp=(side, 9, 0, 0), aL=(128, 22, 10, 62), aR=(124, 20, 10, 68), fL=(.12, 0, 0, 10, 0, 0), fR=(-.12, 0, 0, -10, 0, 0), rh=(0, -14, 0)).key(t + .12, pel=(0, 0, .95), fL=(.12, 0, 0, 10, 24, 0), fR=(-.12, 0, 0, -10, 24, 0)).key(t + .24, pel=(0, -.02, .94 + h), rp=(side, 0, 0, 0), aL=(164 + r.uniform(-8, 8), 26, 10, 14), aR=(160 + r.uniform(-8, 8), 24, 10, 18), fL=(.12, .02, h * .85, 10, 34, 0), fR=(-.12, .02, h * .8, -10, 34, 0), rh=(0, -22, 0)).key(t + .37, pel=(0, 0, .91), fL=(.12, 0, 0, 10, 4, 0), fR=(-.12, 0, 0, -10, 4, 0))
+def clap(p, r, dur):
+    f = r.uniform(1.9, 2.9); hz = r.uniform(1.25, 1.62); ph = r.uniform(0, 6.3); y = -r.uniform(.30, .42); p.key(-1, cL=(8, 10, 11, 12, 13, -2), cR=(8, 10, 11, 12, 13, -2), rc=(0, 6, 0), pL=(0, -.5, .85, -1, 0, 0, 1), pR=(0, -.5, .85, 1, 0, 0, 1), eL=(35,), eR=(35,), sL=(3, 5), sR=(3, 5))
+    def go(t, o):
+        q = .5 + .5 * np.cos(2 * np.pi * f * t + ph); q = q ** .8; b = .012 * np.sin(2 * np.pi * f * t + ph + 1); x = o["pel"][:, 0]; one = 0 * t + 1
+        o["hL"] = np.stack([x + .035 + .13 * q, 0 * t + y, hz + b, one], 1); o["hR"] = np.stack([x - .035 - .10 * q, 0 * t + y - .02, hz - b, one], 1); o["pel"][:, 2] += .008 * np.sin(2 * np.pi * f * t + ph)
+    p.fn(go)
+def phone(p, r, dur): z = r.uniform(1.5, 1.72); p.key(-1, hR=(-.08, -.44, z, 1), pR=(-.2, -.1, 1, 0, -1, .1, 1), cR=(30, 34, 36, 38, 40, 0), look=(-.08, -.6, z + .03, .9), eR=(30,), aL=(20, 10, 40, 80)); s = r.uniform(0, 9); p.fn(lambda t, o: o["hR"].__setitem__((slice(None), 0), o["hR"][:, 0] + .10 * np.sin(1.5 * t + s)))
+def shock(p, r, dur): p.key(-1, hL=(.115, -.10, 1.66, 1), hR=(-.115, -.10, 1.66, 1), eL=(85,), eR=(85,), pL=(-.4, .2, .9, -1, 0, -.2, .9), pR=(.4, .2, .9, 1, 0, -.2, .9), cL=(10, 24, 26, 28, 30, 2), cR=(10, 24, 26, 28, 30, 2), rc=(0, 5, 0), rh=(0, 4, 0)); [p.key(t, rp=(r.uniform(-14, 14), r.uniform(0, 7), 0, 0)) for t in beats(r, dur, .5, 1.1)]
+def point(p, r, dur): e = r.uniform(-.25, .45); p.key(-1, hR=(-.32, -.62, 1.42 + e, 1), pR=(-.18, -1, e, 0, 0, -1, 1), cR=(38, 4, 66, 74, 80, 0), look=(-.8, -6, 1.6 + 6 * e, .9), eR=(40,), aL=(6, 12, 30, 40)); [p.key(t, rc=(r.uniform(-4, 14), 3, 0), sR=(r.uniform(0, 8), 6)) for t in beats(r, dur, .3, .7)]
+def shout(p, r, dur): z = r.uniform(-.02, .02); p.key(-1, hL=(.075, -.17, 1.50 + z, 1), hR=(-.075, -.17, 1.50 + z, 1), eL=(75,), eR=(75,), pL=(-.1, -.3, 1, -1, -.6, 0, 1), pR=(.1, -.3, 1, 1, -.6, 0, 1), cL=(12, 14, 14, 15, 16, -2), cR=(12, 14, 14, 15, 16, -2)); [p.key(t, rc=(0, r.uniform(2, 16), r.uniform(-4, 4)), rh=(0, r.uniform(-14, 2), 0)) for t in beats(r, dur, .4, .8)]
+def crossed(p, r, dur): p.key(-1, hL=(-.13, -.21, 1.16, 1), hR=(.14, -.23, 1.12, 1), eL=(45,), eR=(45,), pL=(-1, -.1, .2, 0, 1, 0, 1), pR=(1, -.1, .1, 0, 1, 0, 1)); [p.key(t, rh=(r.uniform(-22, 22), r.uniform(-6, 10), r.uniform(-4, 4)), pel=(r.uniform(-.03, .03), 0, .90)) for t in beats(r, dur, .8, 1.8)]
+def hips(p, r, dur): p.key(-1, hL=(.19, -.03, 1.0, 1), hR=(-.19, -.03, 1.0, 1), eL=(95,), eR=(95,), pL=(-.7, -.6, -.4, -.7, .7, 0, 1), pR=(.7, -.6, -.4, .7, .7, 0, 1)); [p.key(t, rh=(r.uniform(-24, 24), r.uniform(-4, 10), 0), pel=(r.uniform(-.03, .03), 0, .90)) for t in beats(r, dur, .8, 1.8)]
+def talk(p, r, dur):
+    p.key(-1, rh=(r.choice([-1, 1]) * r.uniform(15, 35), 2, 0))
+    for t in beats(r, dur, .22, .5): S = r.choice(["L", "R"]); p.key(t, **{"a" + S: (r.uniform(14, 58), r.uniform(8, 26), r.uniform(0, 46), r.uniform(60, 105)), "w" + S: (r.uniform(-14, 22), 0, r.uniform(-30, 30)), "c" + S: (r.uniform(6, 26), *([r.uniform(6, 34)] * 4), r.uniform(1, 9))}, rh=(r.uniform(-4, 26), r.uniform(-7, 9), r.uniform(-5, 5)))
+def kneel(p, r, dur):          # a photographer, camera at the eye
+    p.key(-1, pel=(0, .10, .47), rp=(6, 6, 0, 0), rc=(0, 12, 0), fL=(.14, -.30, 0, 4, 0, 0), fR=(-.12, .46, 0, 0, 52, 0), kR=(6, .3), hR=(-.055, -.27, 1.08, 1), hL=(.05, -.36, 1.05, 1), pR=(.3, -.6, .8, 1, 0, .3, 1), pL=(-.3, -.8, .3, 0, 0, 1, 1), eL=(20,), eR=(30,), cL=(30, 34, 36, 38, 40, 2), cR=(30, 30, 40, 42, 44, 1), look=(0, -5, .95, .9)); [p.key(t, rc=(r.uniform(-7, 7), 12, 0)) for t in beats(r, dur, .5, 1.)]
+def tablet(p, r, dur): p.key(-1, hL=(.12, -.34, 1.14, 1), pL=(-.7, -.7, 0, 0, 0, 1, 1), eL=(25,), cL=(20, 18, 18, 20, 22, 4), look=(0, -.55, 1.1, .9)); [p.key(t, hR=(-.02 + r.uniform(-.06, .06), -.36 + r.uniform(-.05, .05), 1.215, 1), pR=(.3, -1, -.35, 0, 0, -1, 1), cR=(30, 10, 50, 56, 60, 0)) for t in beats(r, dur, .18, .5)]
+def sit(p, r, dur, act=None):
+    p.key(-1, pel=(0, .08, .56), rp=(0, r.uniform(-4, 12), 0, 0), rc=(0, 8, 0), fL=(.15, -.34, 0, 10, 0, 0), fR=(-.15, -.30, 0, -10, 0, 0), hL=(.13, -.30, .66, 1), hR=(-.13, -.30, .66, 1), pL=(-.2, -1, -.2, 0, 0, -1, .8), pR=(.2, -1, -.2, 0, 0, -1, .8)); [p.key(t, rh=(r.uniform(-20, 20), r.uniform(-6, 8), 0), rc=(r.uniform(-5, 5), r.uniform(2, 18), 0)) for t in beats(r, dur, .7, 1.6)]
+def watch(p, r, dur): [p.key(t, rh=(r.uniform(-14, 14), r.uniform(-8, 6), r.uniform(-4, 4)), pel=(r.uniform(-.03, .03), 0, .90), aL=(r.uniform(0, 12), 9, 20, r.uniform(10, 40)), aR=(r.uniform(0, 12), 9, 20, r.uniform(10, 40))) for t in beats(r, dur, .6, 1.5)]
+def gaze(p, r, dur): p.key(-1, look=(r.uniform(-.6, .6), -5, 5.5, .9), rc=(0, -5, 0)); [p.key(t, pel=(r.uniform(-.03, .03), 0, .90)) for t in beats(r, dur, .8, 1.6)]
+ACTS = dict(cheer=cheer, clap=clap, phone=phone, shock=shock, point=point, shout=shout, crossed=crossed, hips=hips, talk=talk, kneel=kneel, tablet=tablet, sit=sit, watch=watch, gaze=gaze)
+def perf(act, dur, seed): r = np.random.default_rng(seed); p = Perf(dur, base_stand(r), live=1.3, seed=seed % 97 + 1); ACTS[act](p, r, dur); return p
+NAMES = ["m1", "m2", "m3", "m4", "m5", "m6", "f1", "f2", "f3", "f4"]
+def person(name, act, n, fps=24, seed=0, dye=None, hair=None, start=0, col=None, fine=1, high=1.75):
+    """One person for n frames."""
+    who = actor.Person(name, dye=dye, hair=hair, fine=fine); p = perf(act, n / fps, seed); who.act(lambda T: who.pup.play(p, T), (np.arange(-1, n + 1)) / fps, start, pre=0)
+    if col: [(bpy.context.scene.collection.objects.unlink(o), col.objects.link(o)) for o in who.objs]
+    return who
+def kinds(n, mix, count=30, fps=24, seed=0, step=1, dye="crowd"):
+    """People for a crowd, as hidden collections to instance. mix: {act: share}"""
+    r = np.random.default_rng(seed); a, w = list(mix), np.array(list(mix.values()), float); out = []; w = w / w.sum(); want = [x for x, k in zip(a, np.maximum(1, np.round(w * count)).astype(int)) for _ in range(k)]; names = [NAMES[i % len(NAMES)] for i in range(len(want))]; r.shuffle(want)
+    for i, (nm, ac) in enumerate(zip(names, want)): c = build.hidden("fan%d" % i); q = person(nm, ac, n, fps, seed * 1000 + i * 17 + 3, dye=[dye, dye, dye], col=c, fine=0); [setattr(o.cycles, "use_motion_blur", False) for o in q.objs]; out.append(q.objs[0])
+    return out
