@@ -41,7 +41,9 @@ async function rate(pics) {
 const save = async () => { cost.gemini = geminiCost(); await fs.writeFile(costs, JSON.stringify(cost, null, 1)); }, bad = (r) => ["broken", "empty"].includes(r.rating);
 // Only what the 3D picture itself shows: the descriptions also tell the
 // writer about texts, and those are drawn on after the render.
-const picture = (s) => (s.was === "organ" ? "The person, tiny, inside the body (set: " + s.place + ")" : (s.was ? "Set: " + s.place + ". " : "") + (SHOTS[s.was || s.kind].use[tl.topic] || "")).split(".").slice(0, s.was && s.was !== "organ" ? 2 : 1).join(".").replace(/,? (its|with its) name[^,.]*|,? with (2 or 3 key figures|its size written on it)( ON SCREEN)?|while the (recovery-time bars fill up|number counts up) ON SCREEN|ON SCREEN/gi, "").trim();
+// A person shot in a set does what the set asks for (s.move), not what the
+// script first asked for (s.was): "sits on the ground" is wrong on a bench.
+const picture = (s) => s.kind === "scene" && s.move ? "The person in the set \"" + s.place + "\", movement: " + s.move + (/^(sit|type|eat|drive)/.test(s.move) ? " (on a seat, feet on the floor)" : "") : (s.was === "organ" ? "The person, tiny, inside the body (set: " + s.place + ")" : (s.was ? "Set: " + s.place + ". " : "") + (SHOTS[s.was || s.kind].use[tl.topic] || "")).split(".").slice(0, s.was && s.was !== "organ" ? 2 : 1).join(".").replace(/,? (its|with its) name[^,.]*|,? with (2 or 3 key figures|its size written on it)( ON SCREEN)?|while the (recovery-time bars fill up|number counts up) ON SCREEN|ON SCREEN/gi, "").trim();
 const about = (s) => (s.was || s.kind) + ": " + picture(s) + '. Said here: "' + tl.lines[s.line].text + '"';
 
 if (mode === "shots") {

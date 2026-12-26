@@ -333,7 +333,7 @@ export function planShots(lines, total, words = [], topic = "injury", script = {
   const hit = kinds.findIndex((k) => BLOCKS[k].moment); kinds.forEach((k, i) => { if (BLOCKS[k].moment && i !== hit) kinds[i] = M.shots[BLOCKS[k].after] ? BLOCKS[k].after : plain; });
   for (const one of Object.keys(BLOCKS).filter((k) => BLOCKS[k].once)) { const n = kinds.indexOf(one); kinds.forEach((k, i) => { if (k === one && i !== n) kinds[i] = BLOCKS[one].else || plain; }); }
   // What only makes sense before it (running, winding up) is over after it.
-  const over = kinds.indexOf("clash") >= 0 ? kinds.indexOf("clash") : hit; kinds.forEach((k, i) => { if (over >= 0 && i > over && (M.onlyBefore || []).includes(k)) kinds[i] = plain; });
+  const over = kinds.indexOf("clash") >= 0 ? kinds.indexOf("clash") : hit; kinds.forEach((k, i) => { if (over >= 0 && i > over && (M.onlyBefore || []).includes(k)) kinds[i] = i < hit && M.shots.feet ? "feet" : plain; }); // hit, but not hurt yet: the shoe, not him on the ground
   const grown = kinds.indexOf("many"), seen = {}, shots = [], set = (k) => BLOCKS[k].set;
   const variant = (k) => { const v = cameraOf(topic, k, seen[k] || 0); seen[k] = (seen[k] || 0) + 1; return v; };
   // Where each shot is filmed (cast.mjs). Nothing: the template's older place.
