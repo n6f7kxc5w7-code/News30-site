@@ -29,7 +29,7 @@ def ground():
     h = M.plus(nt, M.noise(nt, W, 60, 3, .7), M.mul(nt, M.noise(nt, W, 7, 5, .65), 2)); M.out(nt, M.bsdf(nt, c, .82, 0, .25, M.bump(nt, h, .012, .8), sheen=.1)); return m
 def blade_mat():
     m, nt = M.new("blade"); W = M.pos(nt); inst = add(nt, "ShaderNodeObjectInfo"); g, L, bare = grass_colour(nt, W); up = add(nt, "ShaderNodeAttribute", attribute_name="up").outputs["Fac"]; r = add(nt, "ShaderNodeAttribute", attribute_name="tone").outputs["Fac"]
-    c = M.mix(nt, r, M.mix(nt, 1., g, (1.5, 1.6, 1.5, 1), "MULTIPLY"), M.mix(nt, 1., g, (2.7, 2.5, 1.8, 1), "MULTIPLY")); c = M.mix(nt, math_(nt, "GREATER_THAN", r, .95), c, (.13, .11, .04, 1)); c = M.mix(nt, M.mul(nt, M.math_(nt, "SUBTRACT", 1, up), .75), c, (.006, .012, .004, 1)); c = M.mix(nt, M.mul(nt, L, M.ramp(nt, up, .15, .5)), c, (.66, .67, .64, 1))
+    c = M.mix(nt, r, M.mix(nt, 1., g, (1.8, 1.95, 1.7, 1), "MULTIPLY"), M.mix(nt, 1., g, (2.7, 2.5, 1.8, 1), "MULTIPLY")); c = M.mix(nt, math_(nt, "GREATER_THAN", r, .95), c, (.13, .11, .04, 1)); c = M.mix(nt, M.mul(nt, M.math_(nt, "SUBTRACT", 1, up), .75), c, (.006, .012, .004, 1)); c = M.mix(nt, M.mul(nt, L, M.ramp(nt, up, .15, .5)), c, (.66, .67, .64, 1))
     b = M.bsdf(nt, c, .48, 0, .35); t = add(nt, "ShaderNodeBsdfTranslucent", {"Color": c}).outputs[0]; M.out(nt, add(nt, "ShaderNodeMixShader", {0: .28, 1: b, 2: t}).outputs[0]); return m
 def blades(area, near=1., seed=0, flat=(), lift=1.):
     """Real grass over a rectangle (x0, y0, x1, y1), thickest where near. flat: (x, y, r) places where it is trodden down."""

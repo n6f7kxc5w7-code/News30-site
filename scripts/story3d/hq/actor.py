@@ -15,7 +15,13 @@ import scene, outfits, mat as M
 from rig import Puppet, Skin, sparse as sparse_
 from bl import add, math_, srgb
 D = json.load(gzip.open(os.path.join(UP, "assets", "mannequin.json.gz"))); PEOPLE = os.path.join(UP, "assets", "people")
+FACES = [tuple(q) for q in D["body"]["f"]]          # all of him: dressing takes away what clothes cover
 CACHE = os.environ.get("HQ_CACHE") or tempfile.mkdtemp(prefix="hqcache"); _n = [0]
+CACHE = os.path.join(CACHE, "p%d" % os.getpid()); os.makedirs(CACHE, exist_ok=True)         # two renders on one machine never share files
+import atexit, shutil; atexit.register(lambda: shutil.rmtree(CACHE, ignore_errors=True))
+def fresh():
+    """Forget the figures of the last shot."""
+    [os.remove(os.path.join(CACHE, f)) for f in os.listdir(CACHE)]
 scene.secondary = lambda *a, **k: None                  # replaced by what is below
 outfits.Tailor.body_faces = lambda s: [f for f in s.F if min(s.covered[i] for i in f) < .05]      # more body under the edges: cloth moves now
 
@@ -152,7 +158,7 @@ class Runner(Figure):
             s.part(o, wi, ww, 9 if soft else 0, sim); s.parts[-1]["heal"] = getattr(s, "heal", None) if garment else None; s.heal = None
             if fine and (soft or garment): q = o.modifiers.new("sub", "SUBSURF"); q.levels = q.render_levels = fine
         # His own chest and shoulders under the collar, so nobody looks into an empty shirt.
-        V = np.array(D["body"]["v"], float).reshape(-1, 3); BF = D["body"]["f"]; wb = sparse_(D["weights"]["body"]); T_ = np.array([(q[0], q[1], q[2]) for q in BF] + [(q[0], q[2], q[3]) for q in BF if len(q) > 3]); Nb = normals(V, T_, len(V)); deep = step(.545, .50, V[:, 2])[:, None]; Vi = V - Nb * (.0005 + .009 * deep); ok = (V[:, 2] > .40) & (V[:, 2] < .66) & (np.abs(V[:, 0]) < .185); keep = [q for q in BF if all(ok[i] for i in q)]; used = np.unique([i for q in keep for i in q]); at_ = -np.ones(len(V), int); at_[used] = np.arange(len(used)); grey = next(m for o in s.objs for m in o.data.materials if m.name.startswith("grey")); y = scene.mesh_obj("yoke", Vi[used].tolist(), [tuple(int(at_[i]) for i in q) for q in keep], [grey]); s.part(y, wb[0][used], wb[1][used], 0)
+        V = np.array(D["body"]["v"], float).reshape(-1, 3); BF = FACES; wb = sparse_(D["weights"]["body"]); T_ = np.array([(q[0], q[1], q[2]) for q in BF] + [(q[0], q[2], q[3]) for q in BF if len(q) > 3]); Nb = normals(V, T_, len(V)); deep = step(.545, .50, V[:, 2])[:, None]; Vi = V - Nb * (.0005 + .009 * deep); ok = (V[:, 2] > .40) & (V[:, 2] < .66) & (np.abs(V[:, 0]) < .185); keep = [q for q in BF if all(ok[i] for i in q)]; used = np.unique([i for q in keep for i in q]); at_ = -np.ones(len(V), int); at_[used] = np.arange(len(used)); grey = next(m for o in s.objs for m in o.data.materials if m.name.startswith("grey")); y = scene.mesh_obj("yoke", Vi[used].tolist(), [tuple(int(at_[i]) for i in q) for q in keep], [grey]); s.part(y, wb[0][used], wb[1][used], 0)
         bpy.data.objects.remove(arm); s.shade(); s.trunk(np.array(D["body"]["v"], float), *sparse_(D["weights"]["body"]), np.array(D["head"][0]), np.array(D["head"][1]))
     def cloth(s, o, n):
         X = coords(o); hem, neck, z = attr(o, "hem"), attr(o, "neck"), X[:, 2]; f = np.full(len(X), FREE.get(n, .02)); f *= step(.03, .10, neck)

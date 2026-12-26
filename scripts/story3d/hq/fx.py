@@ -8,7 +8,7 @@ def spray(at, t0, place, push, n=200, spread=(1, 1, .8), size=(.004, .02), kind=
     """n pieces that leave `place` at time t0 with speed `push` (m/s) ± spread. at: moments of the frames, as for figures."""
     r = np.random.default_rng(seed); at = np.asarray(at, float); T0 = t0 + r.gamma(1.4, .012, n); P = np.asarray(place, float) + r.normal(0, 1, (n, 3)) * [.05, .05, .004]; V = np.asarray(push, float) * r.gamma(4, .25, n)[:, None] + r.normal(0, 1, (n, 3)) * spread; V[:, 2] = np.abs(V[:, 2]); S = r.uniform(*size, n) ; ax = r.normal(size=(n, 3)); ax /= np.linalg.norm(ax, axis=1, keepdims=True); sp = r.uniform(4, 26, n); an0 = r.uniform(0, 6.3, n)
     if kind == "turf": B = np.array([[-.10, 0, -1], [.10, 0, -1], [.06, .16, .1], [-.06, .16, .1], [0, .05, 1.0]]); F = [(0, 1, 2, 3), (3, 2, 4)]; B = np.repeat(B[None], n, 0) * S[:, None, None]
-    elif kind == "drop": q = np.array([[0, 0, 1], [1, 0, 0], [0, 1, 0], [-1, 0, 0], [0, -1, 0], [0, 0, -1]], float); B = q[None] * S[:, None, None]; F = [(0, 1, 2), (0, 2, 3), (0, 3, 4), (0, 4, 1), (5, 2, 1), (5, 3, 2), (5, 4, 3), (5, 1, 4)]
+    elif kind in ("drop", "spark"): q = np.array([[0, 0, 1], [1, 0, 0], [0, 1, 0], [-1, 0, 0], [0, -1, 0], [0, 0, -1]], float); B = q[None] * S[:, None, None]; F = [(0, 1, 2), (0, 2, 3), (0, 3, 4), (0, 4, 1), (5, 2, 1), (5, 3, 2), (5, 4, 3), (5, 1, 4)]
     else:           # clod: a lumpy ball
         q = []; [q.append((math.sin(a) * math.cos(b), math.sin(a) * math.sin(b), math.cos(a))) for a in (0.001, .8, 1.6, 2.4, 3.14) for b in np.arange(6) * math.pi / 3]; q = np.array(q); F = [(i * 6 + j, i * 6 + (j + 1) % 6, (i + 1) * 6 + (j + 1) % 6, (i + 1) * 6 + j) for i in range(4) for j in range(6)]; B = q[None] * S[:, None, None] * r.uniform(.6, 1.25, (n, len(q), 1))
     m = B.shape[1]; X = np.empty((len(at), n * m, 3), np.float32); hide = np.array([0, 0, -3.])
@@ -19,7 +19,8 @@ def spray(at, t0, place, push, n=200, spread=(1, 1, .8), size=(.004, .02), kind=
 _m = {}
 def mats(kind):
     if kind in _m: return _m[kind]
-    if kind == "drop": m, nt = M.new("drop"); M.out(nt, add(nt, "ShaderNodeMixShader", {0: .35, 1: add(nt, "ShaderNodeBsdfTransparent").outputs[0], 2: add(nt, "ShaderNodeBsdfGlossy", {"Roughness": .04}).outputs[0]}).outputs[0]); _m[kind] = [m]
+    if kind == "spark": _m[kind] = [M.glow((1, .42, .20), 14., "sparkA"), M.glow((1, .75, .45), 20., "sparkB")]
+    elif kind == "drop": m, nt = M.new("drop"); M.out(nt, add(nt, "ShaderNodeMixShader", {0: .35, 1: add(nt, "ShaderNodeBsdfTransparent").outputs[0], 2: add(nt, "ShaderNodeBsdfGlossy", {"Roughness": .04}).outputs[0]}).outputs[0]); _m[kind] = [m]
     else:
         cs = [(.045, .11, .025), (.075, .16, .035), (.12, .15, .045)] if kind == "turf" else [(.055, .032, .018), (.085, .052, .030)]; out = []
         for c in cs: m, nt = M.new(kind); b = M.bsdf(nt, c, .7, 0, .3); M.out(nt, b if kind != "turf" else add(nt, "ShaderNodeMixShader", {0: .3, 1: b, 2: add(nt, "ShaderNodeBsdfTranslucent", {"Color": (*c, 1)}).outputs[0]}).outputs[0]); out.append(m)

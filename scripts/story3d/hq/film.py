@@ -50,3 +50,9 @@ def where(got, k):
         c, r = got["head"](k); p = see(sc, cam, Vector(c)); up = cam.matrix_world.to_3x3() @ Vector((0, 1, 0)); q = see(sc, cam, Vector(c) + up * r)
         if p.z > 0: out += [None, [round(p.x, 4), round(1 - p.y, 4), round(abs(q.y - p.y), 4)]]
     return out
+def curves_of(idb):
+    """All curves of something that has just been keyed."""
+    a = idb.animation_data; act = a and a.action
+    if not act: return []
+    if hasattr(act, "fcurves") and len(getattr(act, "fcurves", [])): return list(act.fcurves)
+    return [fc for l in act.layers for st in l.strips for bag in st.channelbags if a.action_slot is None or bag.slot_handle == a.action_slot.handle for fc in bag.fcurves]
