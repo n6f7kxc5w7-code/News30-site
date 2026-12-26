@@ -13,9 +13,9 @@
 | Ask AI | Vercel | `api/ask-ai.js` |
 | Pick and queue stories, delete old media | Vercel, called by `ingest.yml` every 4 h (and Vercel Cron, 07:00 UTC) | `api/cron/ingest.js` |
 | **Script, narration, FFmpeg render, publish** | **GitHub Actions**, after each ingest and every 15 min | `process.yml` → `scripts/render-queue.js` |
-| **YouTube: 3D "Story behind the headline"**, 2 a day | GitHub Actions, checked every 3 h | `story3d.yml` → `scripts/story3d/` |
+| **YouTube: 3D "Story behind the headline"**, 1 a day | GitHub Actions, checked every hour | `story3d.yml` → `scripts/story3d/` |
 | YouTube: regular news videos | **Off** (GitHub Actions) | `upload.yml` → `scripts/upload.js` |
-| Showcase Shorts | Fallback inside `story3d.yml`; `showcase.yml` by hand | `scripts/showcase/` |
+| Showcase Shorts | **Off**; `showcase.yml` by hand | `scripts/showcase/` |
 
 **Keep heavy work off Vercel.** Anything that runs FFmpeg or waits on slow APIs belongs in Actions (free, unlimited minutes for a public repo). GitHub's schedules are best-effort and often hours late, which is why `process.yml` also starts when ingest finishes.
 
@@ -32,15 +32,20 @@
 
 The site makes and publishes its own videos; YouTube gets other ones. Everything is uploaded **private** with a publish time at least 12 hours ahead, so there is time to check it in YouTube Studio and stop it.
 
-- **Main:** 3D "Story behind the headline", live at **12:05 and 19:05 Oslo time** (`scripts/story3d/slots.mjs`). Each run takes the next free publish time and the best-fitting unused story from the last 5 days.
-- **No story fits:** a showcase Short (quiz, article, weekly top 5) takes that publish time.
-- **Errors are red.** A failed try is repeated by the next run; after 2 failed tries that publish time gets a showcase Short.
+- **Main:** 3D "Story behind the headline", live at **18:00 Oslo time**; at 3 a day also **22:00 and 01:00** (noon, 4 pm and 7 pm in New York: most viewers are in the US). `scripts/story3d/slots.mjs`.
+- **3 a day only when the owner says so:** after 3 in a row were published without a failed run **and** the owner said they look good. Then set `STORY_SHORTS_PER_DAY` to `3`.
+- **Variety:** the videos of one day (a New York date, so 01:00 belongs to the evening before) have different categories, templates and main sets, at most one sports video, and never the same template twice in a row. `aboutOf()` and `clash()` in `cast.mjs`. `scale` and `crowd` both use `open ground`, so they never share a day.
+- **Quality first:** no strong story (7/10 and every check passed) = no video at that time. Never lower a score to fill it. At most per-day + 2 new scripts are started a day.
+- **All videos of a day are uploaded 12 hours before its first one goes public.** A day opens 37.5 hours ahead. A run that booked a video starts the next run (job `again`), because GitHub starts far fewer scheduled runs than planned.
+- **Daily list:** a scheduled Claude session runs `node scripts/story3d/daily-list.mjs` at 07:44 Oslo time and sends the owner the links, scripts, failures and the "in a row" count.
+- **Errors are red.** A failed try is repeated by the next run; after 2 failed tries that time stays empty.
 - Booked times and tries are workflow artifacts (`slot-<time>`, `try-<time>`), not database rows. Deleting a `slot-…` artifact frees its time.
-- Quota: 2 uploads = 3,200 of 10,000 units a day at the old price of 1,600 per upload (10 uploads in one quota day went through in December 2026, so it is lower now).
+- Quota: Google now counts uploads in their own bucket, 100 a day by default. Even at the old price of 1,600 units, 3 a day = 4,800 of 10,000.
 
 | Variable (GitHub → Settings → Secrets and variables → Actions → Variables) | Default | Effect |
 | --- | --- | --- |
-| `STORY_SHORTS_PER_DAY` | `2` | `1` = only 19:05, `0` = none |
+| `STORY_SHORTS_PER_DAY` | `1` | `2` = 18:00 and 22:00, `3` = also 01:00, `0` = none |
+| `SHOWCASE_FALLBACK` | off | `true`: a showcase Short (quiz, article, weekly top 5) takes a time without a 3D video |
 | `UPLOAD_NEWS_SHORTS` | off | `true` uploads the regular news videos again. Mind the quota: 6 a day fit in total |
 | `SHOWCASE_WEEKLY` | off | `true` brings back the separate Sunday batch of 3 showcase Shorts |
 | `STORY_VOICE_ID` | news voice | Fish voice (ID or its page link) |
@@ -77,7 +82,7 @@ With news uploads off, new stories have no YouTube copy, so story pages older th
 - **Building blocks** (`blocks.mjs`): every place, overlay, transition and shot with its camera moves. A template may only use names from there. How they look: `places.py`, `sets.py`, `shots.py`, `acts.py`, `organs.py`, `props.py` (3D), `overlay.html`, `sound.mjs`.
 - **Picker** (`choose()` in `script.mjs`): Gemini reads every new story once (the answer is saved) and returns a template, a reason and a fit score, or "skip" with a reason. 7/10 or more is made, best fit first. Reasons are in the log.
 - **`status`:** `live` = in the daily rotation. `test` = only used when a manual run names it (`template` input). **A new template starts as `test` and becomes `live` only after its private test draft, made from a real recent story, passed QC and was looked at.**
-- **Never the same template twice in a row** on the channel: each run leaves an artifact `template-<id>`; `slots.mjs` reads those of the videos right before and after and the picker leaves them out. If nothing else fits, a showcase Short takes the slot.
+- **Never the same template twice in a row**, nor twice a day: each run leaves an artifact `about.<template>.<category>.<sets>`; `slots.mjs` reads those of the videos around it and the picker leaves them out. If nothing else fits, the time stays empty.
 - **Rules for every template:** no real people, brands, logos, kits or products; generic models only; facts from the saved sources only. Stories mainly about deaths or victims, violent crime, war violence or terror are filtered out by `avoid()` before any model reads them. Politics and disasters are out too, unless a template says `"allows": ["politics"]` or `["disaster"]` (map explainer, how a decision works, Earth forces: the science or the process, never sides or casualties).
 - **Adding one:** write the JSON and a fixed script in `fixtures/<id>.json`; new shots go in `blocks.mjs` and `acts.py`; preview locally (`--stub`); then `make: test render` as often as needed (**no Gemini, no Fish, no upload**: it uses the free stand-in voice saved in `fixtures/voice/`, made once per script with `fixtures/voice.mjs`; the finished video is also in the log as base64). Only when the picture is right: one real script and its private draft; then set `live`. **Never write new scripts to test the picture:** on 24 December 2026 that used up the whole Gemini credit in half an hour.
 
@@ -116,7 +121,7 @@ Gemini first (paid tier, prepaid credits), DeepSeek only when Gemini errors, for
 
 - **Daily hard stop: £0.50 for the whole project** (`DAY_LIMIT_GBP` in `api/_gemini-budget.js`; a day is midnight to midnight, Oslo). Every call first books the most it can cost in the table `gemini_usage`. No room, or no table (`gemini-budget.sql` not run): **no call**. News scripts and Ask AI then use DeepSeek (`day-limit` / `no-budget-check` in the log or `X-AI-Fallback`); a 3D run stops red. Never call Gemini any other way than through `api/_gemini.js` (at once) or `api/_gemini-batch.js` (can wait).
 - **The 3D chain uses the Batch API: half price,** answers in minutes or hours. News scripts and Ask AI use the normal API. Only exception: if a batch can't do the Google Search, that one call goes to the normal API.
-- **Waiting is not failing.** A run waits up to 100 minutes, then ends green (`found=waiting`), and the next run goes on with the same story; questions, jobs and answers are in `gemini_saved`, so nothing is asked or paid for twice. A publish time opens 37.5 hours ahead and the script has about 18 hours; after that a showcase Short takes it (`canWait()` in `slots.mjs`). The picture checks wait inside their own job (2 and 3 hours) and never let a video through unseen.
+- **Waiting is not failing.** A run waits up to 100 minutes, then ends green (`found=waiting`), and the next run goes on with the same story; questions, jobs and answers are in `gemini_saved`, so nothing is asked or paid for twice. A day opens 37.5 hours before its first video and its scripts have about 18 hours; after that the time stays empty (`canWait()` in `slots.mjs`). The picture checks wait inside their own job (2 and 3 hours) and never let a video through unseen.
 - **Flash writes and checks facts. Flash-Lite is for picking, scoring and the picture check** (`lite: true` in `STEPS`, `script.mjs`). `LITE` is now `"compare"`: Flash decides, Flash-Lite answers the same question, and the log shows both (`compare` lines). **Set it to `"on"` only when a few real videos show that they agree.** Never for the fact-check: Flash-Lite let false claims through.
 - **Spent, by step and day:** `select * from gemini_usage order by day desc;`
 - **Thinking is as low as the model allows** (`levelFor()`: `low` on Flash 3.8, which refuses `minimal`; `minimal` on Flash-Lite), except for the final 3D script (`medium`). Thinking counts as output, the expensive part. Every step has its own output limit (`STEPS`).

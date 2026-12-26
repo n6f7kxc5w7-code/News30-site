@@ -4,12 +4,14 @@
 //   otherwise   YouTube publishes it by itself at PUBLISH_AT (see slots.mjs),
 //               always at least 12 hours after the upload, so there is time
 //               to stop it in Studio. If the render took so long that this is
-//               no longer 12 hours away, it moves to the next free time.
+//               no longer 12 hours away, it moves to the next free time on
+//               a day where it repeats nothing (ABOUT).
 //               The story gets showcased_at and is never used again.
 import fs from "fs/promises";
 import path from "path";
 import { getAccessToken, uploadPrivate } from "../showcase/youtube.js";
-import { nextSlot, nameOf, osloTime, LEAD_HOURS } from "./slots.mjs";
+import { nextSlot, avoidFor, readAbout, nameOf, osloTime, LEAD_HOURS } from "./slots.mjs";
+import { clash } from "./cast.mjs";
 import { templateOf } from "./library.mjs";
 import { fill } from "./registry.mjs";
 import { buildTags, storyUrl } from "../youtube-metadata.js";
@@ -28,12 +30,14 @@ let publishAt = null;
 if (!DRAFT) {
   const at = Date.parse(process.env.PUBLISH_AT || ""); if (!at) throw new Error("PUBLISH_AT is missing");
   publishAt = new Date(at).toISOString();
-  if (at - Date.now() < LEAD_HOURS * 36e5) { const s = await nextSlot(); if (!s) throw new Error("less than " + LEAD_HOURS + " hours to the publish time, and no later time is free"); console.log("::warning::The render took too long for " + osloTime(at) + "; moved to " + osloTime(s.at)); publishAt = s.at; }
+  if (at - Date.now() < LEAD_HOURS * 36e5) { const about = readAbout(process.env.ABOUT), s = await nextSlot({ ok: async (at) => !about || !clash(about, await avoidFor(at)) }); if (!s) throw new Error("less than " + LEAD_HOURS + " hours to the publish time, and no later time is free for it"); console.log("::warning::The render took too long for " + osloTime(at) + "; moved to " + osloTime(s.at)); publishAt = s.at; }
 }
 const id = await uploadPrivate(await fs.readFile(file), { title, description, tags: buildTags(story), categoryId: templateOf(tl.topic).youtube.category, defaultLanguage: "en", defaultAudioLanguage: "en" }, publishAt, await getAccessToken());
 console.log("[story3d] uploaded (private): https://studio.youtube.com/video/" + id + "/edit"); console.log("[story3d]", publishAt ? "publishes automatically " + osloTime(publishAt) + " (" + publishAt + ")" : "draft: no publish date, stays private until you change it");
 const cost = JSON.parse(await fs.readFile(path.join(prep, "cost.json"), "utf8").catch(() => "null")); if (cost) console.log("[story3d] COST of this video: Gemini $" + (cost.gemini.tokensUsd + cost.gemini.searchUsd).toFixed(4) + ", Fish $" + cost.fish.usd.toFixed(4) + ", YouTube 1600 quota units");
 if (!DRAFT) {
+  // One line for the daily review list (daily-list.mjs).
+  const about = readAbout(process.env.ABOUT) || {}; console.log("[list] " + JSON.stringify({ link: "https://studio.youtube.com/video/" + id + "/edit", at: publishAt, title: tl.title, headline: story.headline, source: story.source, article: story.article_url, ...about, seconds: tl.seconds, gemini: cost ? cost.gemini.tokensUsd + cost.gemini.searchUsd : null, lines: tl.lines.map((l) => l.text) }));
   if (process.env.GITHUB_OUTPUT) await fs.appendFile(process.env.GITHUB_OUTPUT, "slot=" + nameOf(publishAt) + "\n");
   console.log("::notice::Uploaded (private), publishes " + osloTime(publishAt) + ": https://studio.youtube.com/video/" + id + "/edit");
   const { createClient } = await import("@supabase/supabase-js");

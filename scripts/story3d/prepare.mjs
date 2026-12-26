@@ -8,8 +8,9 @@
 //                 over the generator)
 //      TEMPLATE   optional: only use stories for this template; this is how
 //                 one that is still being tested gets its test draft
-//      NOT_TEMPLATES  comma list: used by the videos right before and after
-//                 this one, so not again (slots.mjs)
+//      NOT_AGAIN  JSON { templates, categories, sets }: what the videos right
+//                 before and after this one and the others of that day have
+//                 (slots.mjs), so not again
 //      VOICE_SPEED  multiplies the speed of every line (default 1.0)
 //      DAYS       how far back to look for a story (default 5)
 //      REUSE      "saved" (default): a script and voice we already have are
@@ -24,7 +25,8 @@
 // and the next one goes on with the same story. If no later run could make the
 // publish time any more, it ends with found=false.
 // No suitable story is normal: it ends green, with found=false, and the
-// workflow makes a showcase Short instead. Anything else that is off (no
+// publish time stays empty; the score a story needs is never lowered for it.
+// A day also has a limit on new scripts (perDay() + 2). Anything else that is off (no
 // Fish credit, a missing key, the Gemini limit) fails the run.
 // --stub: no keys, silent narration of a realistic length, for previews.
 import fs from "fs/promises";
@@ -39,8 +41,8 @@ import * as saved from "./saved.mjs";
 import { DAY_LIMIT_GBP } from "../../api/_gemini-budget.js";
 import { TEMPLATES, T, live, fill, way } from "./registry.mjs";
 import { CATALOG, PLACE } from "./blocks.mjs";
-import { castOf } from "./cast.mjs";
-import { canWait, osloTime } from "./slots.mjs";
+import { castOf, aboutOf, clash } from "./cast.mjs";
+import { canWait, osloTime, aboutName, perDay } from "./slots.mjs";
 import { narrate, says, checkFish, fishCost } from "./narrate.mjs";
 import { geminiConfigured } from "../../api/_gemini.js";
 
@@ -49,7 +51,8 @@ const out = process.argv[2]; const stub = process.argv.includes("--stub");
 const from = process.argv.includes("--script") ? process.argv[process.argv.indexOf("--script") + 1] : "", test = process.env.TEST === "true", REUSE = process.env.REUSE || "saved"; if (test) process.env.GEMINI_API_KEY = "";
 const old = from ? JSON.parse(await fs.readFile(path.join(from, "script.json"), "utf8")) : test ? JSON.parse(await fs.readFile(fileURLToPath(new URL("./fixtures/" + process.env.TEMPLATE + ".json", import.meta.url)), "utf8")) : null; const oldCost = from ? JSON.parse(await fs.readFile(path.join(from, "cost.json"), "utf8").catch(() => "null")) : null;
 const log = (...a) => console.log("[story3d]", ...a);
-const { GITHUB_OUTPUT } = process.env; const STORY_ID = old ? old.story : process.env.STORY_ID; const DAYS = Number(process.env.DAYS || 5), ONLY = process.env.TEMPLATE || "", NOT = (process.env.NOT_TEMPLATES || "").split(",").filter(Boolean); if (ONLY) T(ONLY);
+const { GITHUB_OUTPUT } = process.env; const STORY_ID = old ? old.story : process.env.STORY_ID; const DAYS = Number(process.env.DAYS || 5), ONLY = process.env.TEMPLATE || ""; if (ONLY) T(ONLY);
+const NOT = { templates: [], categories: [], sets: [], ...JSON.parse(process.env.NOT_AGAIN || "{}") };
 const output = async (k, v) => { if (GITHUB_OUTPUT) await fs.appendFile(GITHUB_OUTPUT, k + "=" + v + "\n"); };
 const drafts = JSON.parse(await fs.readFile(fileURLToPath(new URL("./drafts.json", import.meta.url)), "utf8"));
 await fs.mkdir(out, { recursive: true });
@@ -74,21 +77,29 @@ async function pick() {
   if (!geminiConfigured()) throw new Error("GEMINI_API_KEY is not set; scripts can't be written without it");
   if (!data.length) await nothing("no unused stories from the last " + DAYS + " days");
   const { data: done, error: e2 } = await db.from("published_stories").select("headline").gte("showcased_at", new Date(Date.now() - 14 * 864e5).toISOString()).order("showcased_at", { ascending: false }).limit(40); if (e2) throw new Error("could not read the stories already used: " + e2.message);
-  const use = ONLY ? [ONLY] : live().filter((t) => !NOT.includes(t)); log("templates:", use.join(", ") + (NOT.length ? " (not twice in a row: " + NOT.join(", ") + ")" : ""));
-  const id = (c) => c.story.id + ":" + c.topic, auto = !ONLY && !STORY_ID, writing = auto && (await saved.get("writing")), judge = (news) => choose(data, STORY_ID ? [] : done.map((d) => d.headline), ONLY ? [ONLY] : live(), ONLY ? [] : NOT, news);
+  const use = ONLY ? [ONLY] : live().filter((t) => !NOT.templates.includes(t)); log("templates:", use.join(", ")); for (const k in NOT) if (NOT[k].length) log("not again on this day or in a row,", k + ":", NOT[k].join(", "));
+  const id = (c) => c.story.id + ":" + c.topic, auto = !ONLY && !STORY_ID, writing = auto && (await saved.get("writing")), judge = (news) => choose(data, STORY_ID ? [] : done.map((d) => d.headline), ONLY ? [ONLY] : live(), ONLY ? [] : NOT.templates, news);
+  // The set is chosen here, for free, so that no two videos of a day share one.
+  const other = (c) => { const t = T(c.topic); c.cast = castOf(t, c.story, c, ONLY ? [] : NOT.sets); if (c.cast && c.cast.taken) return "the set " + c.cast.taken; return ONLY ? "" : clash(aboutOf(t, c.story, c.cast), NOT); };
   // A script that is half done comes first: its steps are paid for, and new
   // stories would only add another wait.
-  let all = writing ? (await judge(false)).filter((c) => id(c) === writing.id) : []; if (all.length) log("going on with the script of an earlier run"); else all = await judge(true);
+  let all = writing ? (await judge(false)).filter((c) => id(c) === writing.id && !other(c)) : []; if (all.length) log("going on with the script of an earlier run"); else all = await judge(true);
   // Asked for by name: then our own text check is enough.
   if (STORY_ID && !all.length && targetOf(data[0]) && use.some(isInjury)) all.push({ story: data[0], topic: use.find((t) => isInjury(t) && T(t).targets.includes(targetOf(data[0]))) || "injury", score: 0, reason: "asked for", target: targetOf(data[0]), trend: null, sport: lookOf(data[0]) }); const fits = all.filter((c) => !ONLY || c.topic === ONLY); log(data.length, "stories,", all.length, "fit a 3D template" + (ONLY ? ", " + fits.length + " of them " + ONLY : "") + ":"); for (const c of all) log("  ", c.score + "/10", c.topic, "|", c.story.headline, "|", c.reason);
-  if (!fits.length) await nothing("no story fits the 3D templates");
+  if (!fits.length) await nothing("no story is strong enough for a 3D video");
   // Best first. At most two stories a run, and one that failed is never paid for again.
   const had = await saved.getMany(fits.slice(0, 40).flatMap((c) => ["script:" + id(c), "out:" + id(c)])); let tried = 0;
+  const today = "started:" + new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Oslo" }).format(new Date()), most = perDay() + 2;
   for (const c of fits.slice(0, 40)) {
     const key = id(c), done = had["script:" + key], out = had["out:" + key];
-    if (done && REUSE !== "script") { log("saved script, no Gemini needed:", c.topic, "|", c.story.headline); return { ...c, ...done.pick, story: c.story, made: done.made }; }
     if (out && REUSE !== "script") { log("skipped, failed before:", c.story.headline, "|", out.why); continue; }
-    if (++tried > 2) break; c.cast = castOf(T(c.topic), c.story, c); log("trying:", c.topic, "|", c.story.headline);
+    // A finished script was written for one set, so it has to be free on this day.
+    const used = done && REUSE !== "script" && !ONLY ? clash(aboutOf(T(c.topic), c.story, done.pick.cast), NOT) : other(c); if (used) { log("kept for another day,", used, "is taken:", c.story.headline); continue; }
+    if (done && REUSE !== "script") { log("saved script, no Gemini needed:", c.topic, "|", c.story.headline); return { ...c, ...done.pick, story: c.story, made: done.made }; }
+    if (++tried > 2) break;
+    // Never the whole day's Gemini money on stories that turn out too weak.
+    if (auto && !(writing && writing.id === key)) { const n = Number(((await saved.get(today)) || {}).n) || 0; if (n >= most) { log(n + " scripts were started today, that is the limit"); break; } await saved.put({ [today]: { n: n + 1 } }); }
+    log("trying:", c.topic, "|", c.story.headline);
     if (auto) await saved.put({ writing: { id: key } });
     try { const made = await makeScript(c), { story: _, ...pick } = c; made.sources = made.sources.map(({ text, ...x }) => x); await saved.put({ ["script:" + key]: { made, pick } }); if (auto) await saved.take("writing"); return { ...c, made }; }
     catch (e) { if (!e.unfit) throw e; log("skip:", c.story.headline, "|", e.message); await saved.put({ ["out:" + key]: { why: e.message.slice(0, 300) } }); if (auto) await saved.take("writing"); }
@@ -144,4 +155,4 @@ if (total < 22 || total > 50) throw new Error("video length out of range: " + to
 const g = (oldCost && oldCost.gemini) || geminiCost(), v = fishCost(); const cost = { gemini: g, fish: v };
 if (!stub) { log("COST gemini:", g.calls, "calls,", g.in, "tokens in,", g.out, "out (" + g.models.join(", ") + ") = $" + g.tokensUsd.toFixed(4), "+", g.searches, "searches = $" + g.searchUsd.toFixed(4), "(free within the first 5,000 a month); retries", (g.retries || 0) + "; limits $" + MAX_USD + " a video, £" + DAY_LIMIT_GBP + " a day"); log("COST fish:", v.bytes, "bytes with", v.model, "= $" + v.usd.toFixed(4)); }
 await fs.writeFile(path.join(out, "cost.json"), JSON.stringify(cost, null, 1));
-await output("found", "true"); await output("template", topic);
+await output("found", "true"); await output("template", topic); const about = aboutOf(M, story, cast, place || look); log("this video:", about.category, "|", topic, "|", about.sets.join(", ")); await output("about", aboutName(about));

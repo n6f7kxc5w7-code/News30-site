@@ -178,7 +178,7 @@ ${catalog(use)}
 RULES
 - "skip" when the story is mainly about deaths or victims, violent crime, war violence or terror, also when a template would technically fit. A disaster only if the story is about the science, not the people hurt. "skip" celebrity gossip and a real person's private illness. When in doubt, skip.
 - The template must explain the story, not just decorate it. Is there a moment that makes someone hold their breath, or say "I had no idea"?
-- fit, 1 to 10: 10 = the story is exactly this, vivid and surprising; 7 = good, worth a video; 5 = forced. Be honest: only 7 and higher gets made, and two of these videos are made every day. Never raise a score to fill the list.
+- fit, 1 to 10: 10 = the story is exactly this, vivid and surprising; 7 = good, worth a video; 5 = forced. Be honest: only 7 and higher gets made, and a day without a strong story simply has no video. Never raise a score to fill the list.
 - If several templates fit, take the one that shows this story most directly. The more special template wins from a general one.
 - Go through the stories one by one and ask what physical thing is behind each: the injury in a team report, the ball in a record kick, the money in a transfer, the size of the machine, the organ in a health story.
 - ALREADY MADE lists our recent videos. "skip" a story about the same event or the same person's same injury, also when another outlet reports it. Take 2 points off a story that would show the same thing (the same body part, object or organ) as one of the newest 4.

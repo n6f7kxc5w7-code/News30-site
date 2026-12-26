@@ -10,6 +10,7 @@
 //   research:<story>      the one Google Search for a story, with its pages
 //   script:<story>:<tpl>  the finished, checked script
 //   out:<story>           a story that gave no good script; not tried again
+//   started:<day>         how many new scripts were started that day
 import { db } from "../../api/_gemini-budget.js";
 import { createHash } from "crypto";
 

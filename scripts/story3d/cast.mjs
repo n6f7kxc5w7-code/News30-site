@@ -48,14 +48,30 @@ for (const k of Object.keys(WORDS)) if (!CATALOG.sets[k]) throw new Error("cast.
 export const expand = (list) => [...new Set((list || []).flatMap((x) => (x.startsWith("group:") ? Object.keys(CATALOG.sets).filter((k) => CATALOG.sets[k].group === x.slice(6) && k !== OPEN) : [x])))];
 const hits = (re, text) => new Set(String(text || "").toLowerCase().match(re) || []).size;
 
-/** → { place, light, outfit, show, shots, organ, only } for one story, or null. */
-export function castOf(t, story, got = {}) {
-  const S = t.sets; if (!S) return null; const all = expand(S.story); let best = S.default, top = 0;
-  for (const k of all) { if (S.show && k === S.show.place) continue; const n = 2 * hits(WORDS[k], story.headline) + hits(WORDS[k], story.description); if (n > top) { top = n; best = k; } }
-  if (S.by && S.by[got.place]) best = S.by[got.place];
-  const show = S.show || {}; const own = CATALOG.sets[best].outfit;
+/** → { place, light, outfit, show, shots, organ, only } for one story, or null.
+ *  `not`: sets the other videos of that day have; if nothing else fits the
+ *  story, there is no cast ({ taken: the set it needs }). */
+export function castOf(t, story, got = {}, not = []) {
+  const S = t.sets; if (!S) return null; const all = expand(S.story), show = S.show || {}, free = (k) => !not.includes(k); let best = "", top = 0; const fixed = S.by && S.by[got.place];
+  if (show.place && !free(show.place)) return { taken: show.place };
+  if (fixed) { if (!free(fixed)) return { taken: fixed }; best = fixed; }
+  for (const k of all) { if (k === show.place || !free(k) && !S.only) continue; const n = 2 * hits(WORDS[k], story.headline) + hits(WORDS[k], story.description); if (n > top) { top = n; if (!fixed) best = k; } }
+  if (!best) { if (!free(S.default) && !S.only) return { taken: S.default }; best = S.default; }
+  const own = CATALOG.sets[best].outfit;
   return { place: best, light: S.light || "night", outfit: SUIT.includes(best) || CATALOG.sets[best].group === "sports" && !S.only ? own : S.outfit || (S.only ? "" : own), show: show.place || "", shots: show.shots || [], organ: (S.organ || {})[got.organ] || "", only: S.only || "", words: top };
 }
+
+const KIND = { space: "science", nature: "science", science: "science", tech: "tech", money: "money", health: "health", world: "world" };
+const FEED = { sports: "sports", finance: "money", geopolitics: "world" };
+/** What a video is, for "different every time": its template, category and main
+ *  sets. A sports story or a sports template is always "sports". The general
+ *  templates (scale, crowd) take the category of the set their story needs. */
+export function aboutOf(t, story, cast, pitch = "") {
+  const group = cast && CATALOG.sets[cast.place] && CATALOG.sets[cast.place].group, category = t.group === "sports" || story.category === "sports" || group === "sports" ? "sports" : t.group !== "universal" ? t.group : (cast && cast.words && KIND[group]) || FEED[story.category] || "world";
+  return { template: t.id, category, sets: cast && !cast.only ? [cast.place, cast.show].filter(Boolean) : [pitch || "pitch"] };
+}
+/** Why a video can't be shown on the same day as those in `not`, or "". */
+export const clash = (a, not) => (not.templates.includes(a.template) ? "the template " + a.template : not.categories.includes(a.category) ? "the category " + a.category : a.sets.find((s) => not.sets.includes(s)) ? "the set " + a.sets.find((s) => not.sets.includes(s)) : "");
 
 /** What a people shot does in a set: a movement that belongs there. */
 export function moveFor(place, was, n, line = {}) {
