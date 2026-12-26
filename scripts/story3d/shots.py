@@ -64,6 +64,14 @@ def camera(kind, var, u, c):
 
 
 BIG = ("flight", "cash", "versus", "daze", "rise", "many", "above", "compare", "around", "flow")       # already moving a lot
+def beside(kind, u, head, mid):
+    """The shots with a card on them. The card never covers his head:
+    figures: close, head at the top, the card goes across his chest;
+    recovery: from behind, the injured part between the card and the captions,
+    so near that his head is above the card or outside the picture."""
+    if kind == "figures": px, y, at, way_, lens = 980., 455., np.array(head, float), V(.95 - .85 * u, -2.35, .22), 45
+    else: z = head[2] - .13 - mid[2]; px, y, at, way_, lens = max(820., 730. / z if z > .3 else 0., 820. + 1900. * (.6 - mid[2])), 1010. if z > .3 else 1055., np.array(mid, float), V(-1.75 + .9 * u, 2.7, -.05), 45
+    d = 1920. / px * lens / 36; aim = at - V(0, 0, (960. - y) / px); return aim + way_ / np.linalg.norm(way_) * d, aim, lens
 def framed(pos, aim, lens, who, whole):
     """Turns the camera just enough that he stays in the picture: who is where
     he stands (x, y), whole whether his feet must be seen too."""

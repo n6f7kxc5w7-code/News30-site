@@ -53,7 +53,8 @@
 #                           voice. Has no Gemini and no Fish key, never uploads
 # To read a script before spending half an hour on the render, start a run with
 # script_only, then a second one with script_from = the id of the first. To
-# redo only the last step, pass frames_from.
+# redo only the last step, pass frames_from. To put a finished video on YouTube
+# as a private draft without calling Gemini again, pass video_from.
 
 name: 3D story behind the headline
 
@@ -104,6 +105,10 @@ on:
         description: "Multiplies the speaking speed of every line (1.0 = as designed)"
         type: string
         default: "1.0"
+      video_from:
+        description: "Nothing new: print the finished video of this run id in the log and, with upload on, put exactly that file on YouTube as a private draft. No Gemini, so look at it yourself first"
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -123,11 +128,11 @@ env:
   DAYS: ${{ inputs.days || '5' }}
 
 # One video at a time; a run that only writes a script, or a test render, waits for nobody.
-concurrency: { group: "${{ (inputs.script_only || inputs.make == 'test render') && github.run_id || 'story3d' }}", cancel-in-progress: false }
+concurrency: { group: "${{ (inputs.script_only || inputs.video_from || inputs.make == 'test render') && github.run_id || 'story3d' }}", cancel-in-progress: false }
 
 jobs:
   slot:
-    if: vars.PIPELINE_ENABLED != 'false'
+    if: vars.PIPELINE_ENABLED != 'false' && !inputs.video_from
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -298,6 +303,28 @@ jobs:
       - if: ${{ !cancelled() && steps.upload.outputs.slot && needs.prepare.outputs.template }}
         uses: actions/upload-artifact@v4
         with: { name: "template-${{ needs.prepare.outputs.template }}", path: slot.txt, retention-days: 7 }
+
+  # The finished video of an earlier run, as it is.
+  draft:
+    if: ${{ inputs.video_from }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - run: npm install @supabase/supabase-js ffmpeg-static --no-save
+      - uses: actions/download-artifact@v4
+        with: { pattern: "{prep,story3d-video}", run-id: "${{ inputs.video_from }}", github-token: "${{ github.token }}" }
+      - name: The video in the log (base64 MP4, smaller file, same picture size)
+        run: |
+          FF=$(node -p "require('ffmpeg-static')")
+          "$FF" -loglevel error -i story3d-video/story3d.mp4 -c:v libx264 -preset slow -crf 22 -maxrate 6M -bufsize 12M -pix_fmt yuv420p -c:a copy -movflags +faststart small.mp4; sha256sum story3d-video/story3d.mp4; ls -l small.mp4
+          echo "VIDEO-BEGIN"; base64 -w 8000 small.mp4; echo "VIDEO-END"
+      - name: Upload (private draft, no publish date)
+        if: inputs.upload
+        env: { DRAFT: "true", YOUTUBE_CLIENT_ID: "${{ secrets.YOUTUBE_CLIENT_ID }}", YOUTUBE_CLIENT_SECRET: "${{ secrets.YOUTUBE_CLIENT_SECRET }}", YOUTUBE_REFRESH_TOKEN: "${{ secrets.YOUTUBE_REFRESH_TOKEN }}" }
+        run: node scripts/story3d/upload.mjs prep story3d-video/story3d.mp4
 
   # Failed tries are counted, so a broken step is not paid for again and again
   # (slots.mjs). Waiting for Gemini is not a failure.

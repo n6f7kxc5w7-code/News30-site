@@ -52,6 +52,16 @@ const $=(s)=>document.querySelector(s), T=window.DATA.tl, TR=window.DATA.track, 
 const clamp=(x)=>Math.max(0,Math.min(1,x)), ease=(x)=>1-Math.pow(1-clamp(x),3), show=(e,on)=>{e.style.display=on?"":"none"}, esc=(x)=>x.replace(/&/g,"&amp;").replace(/</g,"&lt;");
 const back=(x)=>{x=clamp(x);return 1+2.4*Math.pow(x-1,3)+1.4*Math.pow(x-1,2)}; // overshoots a little
 $("#head p").textContent=T.headline.text; $("#head .note").textContent=T.headline.by; const C=T.card,figs=!!C.big,U=T.subject||{};$("#card .kick").textContent=C.kick;$("#card h1").textContent=C.title;$("#card .note").textContent=C.note;$("#rows").className=figs?"big":"";
+// The card never covers his head: it goes below it, or above it, for as long
+// as the card is up, and gets smaller if there is too little room. Where his
+// head is comes from the 3D scene (track.json, 4th value: x, y, radius).
+let cardSet=false;
+function clearOfFace(){
+  if(cardSet)return;cardSet=true;const c=$("#card"),top=318,low=1150,gap=22,heads=T.shots.filter(s=>s.run).flatMap(s=>Array.from({length:s.frames},(_,i)=>(TR[s.frame0+i]||[])[3])).filter(h=>h&&h[1]+h[2]>top/1920&&h[1]-h[2]<low/1920);
+  let a=top,b=low;if(heads.length){const t=Math.min(...heads.map(h=>h[1]-h[2]))*1920-gap,e=Math.max(...heads.map(h=>h[1]+h[2]))*1920+gap;if(low-e>=t-top)a=e;else b=t}
+  c.style.top=a+"px";const k=Math.min(1,(b-a)/c.offsetHeight);c.style.transformOrigin="0 0";c.dataset.k=k;
+  window.card={top:a,bottom:a+c.offsetHeight*k,size:k,heads:heads.length};
+}
 // Captions: 1-3 words at a time, big; each word turns amber as it is said.
 // Key words are bigger, stay amber and pop.
 const groups=[],bare=(x)=>x.toLowerCase().replace(/[^a-z0-9%$]/g,"");
@@ -117,7 +127,7 @@ window.render=(f)=>{
   const mk=$("#marks");mk.innerHTML="";const pts=(p&&p[2])||[];
   if(pts.length&&!s.headline&&(s.kind==="compare"||(s.kind==="rise"&&s.k1>.99&&u>.72*dur))){const a=clamp((u-(s.kind==="rise"?.72*dur:.1))/.2);
     const put=[];pts.forEach(([n,q],i)=>{if(!q||(s.kind==="rise"&&i))return;const e=document.createElement("div");e.className="mk"+(i?"":" main");e.textContent=n||T.label;e.style.opacity=a;mk.append(e);const w=e.offsetWidth/2;let x=Math.max(40+w,Math.min(930-w,q[0]*1080)),y=Math.max(480,Math.min(1080,q[1]*1920-30));for(const o of put)if(Math.abs(o.x-x)<o.w+w+10&&Math.abs(o.y-y)<74)y=o.y+(i===1?82:-82);put.push({x,y,w});e.style.left=x+"px";e.style.top=y+"px"})}
-  show($("#card"),rec);if(rec){const a=s.run[0]?1:ease(u/.25);$("#card").style.opacity=a;$("#card").style.transform="translateY("+(-24*(1-a))+"px)";rows.forEach((e,i)=>{const a=t-rowAt[i];e.style.opacity=.25+.75*clamp(a/.2);e.querySelectorAll("i").forEach((c,j)=>{c.style.background=j<Math.max(1,Math.round(30*C.rows[i].weeks/max))*ease(a/.7)?COL[i]:"#2d4a50"})})}
+  show($("#card"),rec);if(rec){const a=s.run[0]?1:ease(u/.25);$("#card").style.opacity=a;clearOfFace();$("#card").style.transform="translateY("+(-24*(1-a))+"px) scale("+($("#card").dataset.k||1)+")";rows.forEach((e,i)=>{const a=t-rowAt[i];e.style.opacity=.25+.75*clamp(a/.2);e.querySelectorAll("i").forEach((c,j)=>{c.style.background=j<Math.max(1,Math.round(30*C.rows[i].weeks/max))*ease(a/.7)?COL[i]:"#2d4a50"})})}
   show($("#head"),!!s.headline);if(s.headline){$("#head").style.opacity=clamp(u/.2);$("#head").style.transform="translateX("+(-50*(1-ease(u/.35)))+"px)"}
   show($("#end"),end);if(end){const a=clamp(u/.2),n=Math.round(30*clamp(u/(dur-.5)));$("#end").style.opacity=.35+.65*a;$("#end .t").style.transform="translateY("+(30*(1-ease(u/.35)))+"px)";const w=back((u-.25)/.35);$("#end .u").style.transform="scale("+Math.max(0,w)+")";$("#end .u").style.transformOrigin="0 60%";document.querySelectorAll("#end i").forEach((c,j)=>c.style.background=j<n?"#f2a93b":"#2d4a50")}
   show($(".il"),!end);show($(".wm"),!end);

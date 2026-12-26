@@ -352,6 +352,10 @@ def build(tl, only=None, place=None):
                 if sh.get("was") == "organ" and hasattr(lib, "focus"): mid = np.array(lib.focus, float)
                 # Room for the headline card: his head in the middle of the picture, nothing cut off.
                 if sh.get("headline"): st_ = np.array([ys0[i][0], ys0[i][1], hd[2]]); pos, aim, lens = lib.view(0, .3 + .5 * u, f["root"], fr[1]["root"]); d_ = np.array(pos) - st_; d_[2] *= .5; r_ = float(np.linalg.norm(d_)); pos = st_ + d_ * max(1., 3.1 / r_) + [0, 0, .05]; aim = st_ + [0, 0, .06]; lens = min(lens, 34)
+            if kind in ("figures", "recovery"):
+                face = lambda g: g["fk"]["head"][1] + g["root"] + [0, 0, .11]
+                if i == 0: face_ = np.mean([face(g) for g in fr], axis=0)
+                pos, aim, lens = shots.beside(kind, u, face_, mid)
             pos, aim, lens, roll = shots.alive(sh, t, sh["frames"] / fps, pos, aim, lens, mid)
             if lib and kind in ("scene", "meet") and not (sh.get("whip") and t < .4): pos, aim = shots.framed(pos, aim, lens, f["root"], kind == "scene" and var % 3 == 2)
             F_ = b0 + i; cam.location = pos; q = (Vector(aim) - Vector(pos)).to_track_quat("-Z", "Y") @ Matrix.Rotation(math.radians(roll), 3, "Z").to_quaternion()
@@ -360,7 +364,8 @@ def build(tl, only=None, place=None):
             if 1 <= i <= sh["frames"] - sh.get("freeze", 0):
                 c = q.conjugated() @ (Vector(mid) - Vector(pos)); z_ = lens / 36 / max(1e-6, -c.z); g = sh["frame0"] + i - 1; jobs.append((g, F_))
                 track[g] = [round(.5 + c.x * z_ * tl["height"] / tl["width"], 4), round(.5 - c.y * z_, 4)]   # where the label points
-                if C.get("marks") is not None:      # size comparison: names of the things
+                if kind in ("figures", "recovery"): h_ = q.conjugated() @ (Vector(face(f)) - Vector(pos)); k_ = lens / 36 / max(1e-6, -h_.z); track[g] += [None, [round(.5 + h_.x * k_ * tl["height"] / tl["width"], 4), round(.5 - h_.y * k_, 4), round(.21 * k_, 4)]]      # his head, which the card stays off
+                elif C.get("marks") is not None:      # size comparison: names of the things
                     def spot_(p3): w_ = q.conjugated() @ (Vector(p3) - Vector(pos)); k_ = lens / 36 / max(1e-6, -w_.z); return [round(.5 + w_.x * k_ * tl["height"] / tl["width"], 4), round(.5 - w_.y * k_, 4)] if w_.z < -.01 else None
                     track[g].append([[nm, spot_(p3)] for nm, p3 in [("", C["tip"]), ("You", (0, ysm[i], 1.92)), *C["marks"]]])
             x = 0. if kind not in ("xray", "injury", "recovery", "scan", "organ", "trouble", *acts.XRAY) else .27 + .73 * S(.02, .55, t) if sh.get("wipe") else 1.
