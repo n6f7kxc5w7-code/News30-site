@@ -1,0 +1,33 @@
+# Quality work on the 3D videos: long, slow renders on the working branch.
+# No Gemini, no Fish, no upload, no secrets. It starts when run.json changes:
+#   {"job": "prep", "run": "<run id>"}      prints that run's timeline and voice
+#   {"job": "render", "video": "ankle", …}  draws hq/<video>/, split over many jobs
+name: 3D quality render
+on:
+  push:
+    branches: ["claude/gracious-dijkstra-ead7df"]
+    paths: ["scripts/story3d/hq/run.json"]
+permissions: { contents: read, actions: read }
+
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs: { job: "${{ steps.r.outputs.job }}", run: "${{ steps.r.outputs.run }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - id: r
+        run: node -e 'const r=JSON.parse(require("fs").readFileSync("scripts/story3d/hq/run.json"));console.log("job="+String(r.job||"").replace(/\W/g,""));console.log("run="+String(r.run||"").replace(/\D/g,""))' >> "$GITHUB_OUTPUT"
+
+  prep:
+    needs: read
+    if: needs.read.outputs.job == 'prep'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: prep, path: prep, run-id: "${{ needs.read.outputs.run }}", github-token: "${{ github.token }}" }
+      - run: |
+          find prep -type f | xargs ls -l
+          cd prep; tar czf ../p.tgz --exclude='*.jpg' --exclude='*.png' .; cd ..; ls -l p.tgz
+          echo "PREP-BEGIN"; base64 -w 8000 p.tgz; echo "PREP-END"
