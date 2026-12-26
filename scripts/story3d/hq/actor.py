@@ -138,7 +138,7 @@ def drape(X, X1, neck, torso):
 class Runner(Figure):
     """The mannequin with his hair and clothes from scene.figure: same shapes, same colours."""
     def __init__(s, sc, look, rival=False, fine=1):
-        super().__init__(D["bones"], D["sole"]); s.names = D["weights"]["names"]; s.heads = np.array([D["bones"][n]["head"] for n in s.names]); rest = {n: (np.eye(3), np.array(b["head"], float)) for n, b in D["bones"].items()}
+        super().__init__(D["bones"], D["sole"]); s.look = look; s.names = D["weights"]["names"]; s.heads = np.array([D["bones"][n]["head"] for n in s.names]); rest = {n: (np.eye(3), np.array(b["head"], float)) for n, b in D["bones"].items()}
         for o in scene.figure(sc, D, [{"fk": rest, "root": np.zeros(3)}], look, rival=rival):
             n = o.name.split(".")[0]; arm = next(m.object for m in o.modifiers if m.type == "ARMATURE"); soft = any(m.type == "CORRECTIVE_SMOOTH" for m in o.modifiers); o.modifiers.clear(); o.shape_key_clear(); garment = "hem" in o.data.attributes and n not in ("socks", "under", "belt", "collar", "skirt")
             if soft: q = o.modifiers.new("fine", "SUBSURF"); q.levels = q.render_levels = 1; apply(o, "fine")
@@ -149,9 +149,10 @@ class Runner(Figure):
                 if n in ("jersey", "tee", "overall", "shirt", "coat", "gown", "suit"):       # cloth spans the chest instead of tracing it
                     X1 = X; L = Smooth(edges(o), len(X), 1).L; m = (np.exp(-((X[:, 2] - .38) / .13) ** 4) * np.exp(-(X[:, 0] / .19) ** 6) * (X[:, 1] < .0))[:, None]          # the body under it has knots of tiny faces: even them out
                     for _ in range(400): X1 = X1 + .6 * m * (L @ X1 - X1)
-                    X = drape(X, X1, step(.02, .06, attr(o, "neck")), 1 - sum((ww * (wi == k)).sum(1) for k, q in enumerate(s.names) if q.startswith(("upperarm", "shoulder", "lowerarm"))))
+                    X = X1 if look == "astronaut" else drape(X, X1, step(.02, .06, attr(o, "neck")), 1 - sum((ww * (wi == k)).sum(1) for k, q in enumerate(s.names) if q.startswith(("upperarm", "shoulder", "lowerarm"))))
+                    if n == "overall" and look == "astronaut": zz = X[:, 2]; X = X - normals(X, tris(o), len(X)) * (.010 * step(.02, .10, zz) * step(.34, .22, zz) * (np.abs(X[:, 0]) < .19))[:, None]
                     if n == "jersey": X = X - normals(X, tris(o), len(X)) * (.010 * step(.135, .095, X[:, 2]))[:, None]        # tucked in
-                    ed = edges(o); Xo = coords(o); le = np.linalg.norm(Xo[ed[:, 0]] - Xo[ed[:, 1]], axis=1); le = np.bincount(ed.ravel(), np.repeat(le, 2), len(X)) / np.maximum(np.bincount(ed.ravel(), minlength=len(X)), 1); q = np.where((Xo[:, 1] < -.03) & (np.abs(Xo[:, 0] - .09) < .06) & (np.abs(Xo[:, 2] - .38) < .09))[0]; k = q[np.argsort(le[q])[:6]]; s.knot = X[k].mean(0)
+                    ed = edges(o); Xo = coords(o); le = np.linalg.norm(Xo[ed[:, 0]] - Xo[ed[:, 1]], axis=1); le = np.bincount(ed.ravel(), np.repeat(le, 2), len(X)) / np.maximum(np.bincount(ed.ravel(), minlength=len(X)), 1); q = np.where((Xo[:, 1] < -.03) & (np.abs(Xo[:, 0] - .09) < .06) & (np.abs(Xo[:, 2] - .38) < .09))[0]; k = q[np.argsort(le[q])[:6]]; s.knot = X[k].mean(0) if look != "astronaut" else None
                 o.data.vertices.foreach_set("co", X.astype(np.float32).ravel()); o.data.update(); sim = s.cloth(o, n)
             elif n == "neck": X = coords(o); k = step(.612, .575, X[:, 2])[:, None]; X = np.concatenate([X[:, :2] * (1 - .42 * k) + [[0, .002]] * k, X[:, 2:] - .012 * k], 1); o.data.vertices.foreach_set("co", X.astype(np.float32).ravel()); o.data.update()
             elif n == "belt": X = coords(o); r = X.reshape(4, -1, 3); c = r[0].mean(0); d = r[0] - c; d[:, 2] = 0; d /= np.linalg.norm(d, axis=1, keepdims=True); r[1] = r[0] + d * .0075; r[2] = r[0] + d * .0075 + (r[2] - r[1]) * [0, 0, 1]; o.data.vertices.foreach_set("co", X.astype(np.float32).ravel()); o.data.update()
@@ -179,7 +180,9 @@ class Runner(Figure):
                 done.add(m); nt = m.node_tree; b = next((x for x in nt.nodes if x.type == "BSDF_PRINCIPLED"), None)
                 if not b: continue
                 n = m.name.split(".")[0]; P = M.pos(nt, "object") if not o.data.attributes.get("rest") else add(nt, "ShaderNodeAttribute", attribute_name="rest").outputs["Vector"]; nl = b.inputs["Normal"].links; before = nl[0].from_socket if nl else None
-                if n == "grey": r = M.plus(nt, .30, M.mul(nt, M.noise(nt, P, 14, 5, .6), .14)); M.put(nt, b.inputs["Roughness"], r)
+                if n in ("overall", "trousers") and "astronaut" in str(s.look):          # quilted cloth: weave, stitched lines, creases, a little dust at the knees
+                    x_, y_, z_ = M.xyz(nt, P); st = lambda v, k: M.math_(nt, "ABSOLUTE", M.math_(nt, "SUBTRACT", M.math_(nt, "FRACT", M.mul(nt, v, k)), .5)); wa = M.mul(nt, M.math_(nt, "SUBTRACT", M.noise(nt, P, 5, 3), .5), .05); ln = M.math_(nt, "MINIMUM", st(M.plus(nt, z_, wa), 9.5), st(M.plus(nt, x_, y_, wa), 8.)); q_ = M.ramp(nt, ln, 0., .13); wv = M.noise(nt, P, 420, 2); cr = M.noise(nt, P, 13, 7, .62, 1.6, (1, 1, 2.2)); h_ = M.plus(nt, M.mul(nt, q_, .55), M.mul(nt, cr, .85), M.mul(nt, wv, .05)); bc = b.inputs["Base Color"]; src = bc.links[0].from_socket if bc.links else tuple(bc.default_value); dm = M.mul(nt, M.ramp(nt, M.noise(nt, P, 4, 7, .7), .46, .74), M.ramp(nt, z_, .2, -.75, .25, .75)); src = M.mix(nt, M.mul(nt, M.inv(nt, q_), .30), src, (.16, .15, .13, 1)); M.put(nt, bc, M.mix(nt, dm, src, (.20, .175, .14, 1))); M.put(nt, b.inputs["Roughness"], M.plus(nt, .62, M.mul(nt, cr, .25))); b.inputs["Sheen Weight"].default_value = .25; nt.links.new(M.bump(nt, h_, .011, .8, before), b.inputs["Normal"])
+                elif n == "grey": r = M.plus(nt, .30, M.mul(nt, M.noise(nt, P, 14, 5, .6), .14)); M.put(nt, b.inputs["Roughness"], r)
                 elif n.startswith("hair"): b.inputs["Coat Weight"].default_value = .05; b.inputs["Coat Roughness"].default_value = .4; b.inputs["Roughness"].default_value = .46; b.inputs["Specular IOR Level"].default_value = .35
                 elif n == "shoes":        # the same shoe: knit on top, a rubber sole, a seam, a little dirt from the field
                     c0 = tuple(b.inputs["Base Color"].default_value); h = math_(nt, "SUBTRACT", M.xyz(nt, P)[2], float(D["sole"])); sole = M.inv(nt, M.ramp(nt, h, .0135, .0150)); seam = M.mul(nt, M.ramp(nt, h, .0135, .0150), M.inv(nt, M.ramp(nt, h, .0165, .0180))); knit = M.voronoi(nt, P, 520); dirt = M.mul(nt, M.ramp(nt, M.plus(nt, M.noise(nt, P, 26, 5, .65), M.mul(nt, h, -5)), .30, .55), .5)
@@ -199,7 +202,7 @@ class Person(Figure):
             if q["diffuse"].startswith("outfit") and q.get("dye") and k < len(dye): col = dye[k]; k += 1
             if q["diffuse"].startswith("hair") and hair: col = hair
             me.materials.append(person_mat(q, col))
-        me.update(); o = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(o); s.part(o, z["wi"].astype(np.int32), z["ww"].astype(float) / 255, 0); h = s.heads[names.index("head")]; s.trunk(z["v"].astype(float), z["wi"].astype(np.int32), z["ww"].astype(float) / 255, h + [0, -.01, .10], np.array([.075, .095, .115]))
+        me.update(); o = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(o); s.raw = (z["wi"].astype(np.int32), z["ww"].astype(float) / 255); s.part(o, *s.raw, 0); h = s.heads[names.index("head")]; s.trunk(z["v"].astype(float), z["wi"].astype(np.int32), z["ww"].astype(float) / 255, h + [0, -.01, .10], np.array([.075, .095, .115]))
         if fine: q = o.modifiers.new("sub", "SUBSURF"); q.levels = q.render_levels = fine
 _pm = {}
 # What a crowd wears: mostly dark and muted, some teal and cream for the home side.

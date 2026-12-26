@@ -73,11 +73,11 @@ def bsdf(nt, col, rough, metal=0., spec=.5, normal=None, coat=0., sheen=0., sss=
 
 # name: (texture, metres one tile covers, relief in metres, saturation, metal, base roughness scale)
 SCAN = {"concrete": ("concrete", 2.4, .006, .28, 0, 1.), "plaster": ("plaster", 2.6, .003, .7, 0, 1.), "slab": ("slab", 4., .012, .6, 0, 1.), "brick": ("brick", 1.6, .010, .8, 0, 1.), "leather": ("leather", .35, .0012, 1, 0, .8), "linen": ("linen", .22, .0003, 0, 0, 1.), "wool": ("wool", .4, .0005, .3, 0, 1.), "terrazzo": ("terrazzo", 2., 0, .5, 0, .5), "oak": ("oak", 1.6, .0006, .9, 0, .8), "planks": ("planks", 1.6, .012, .8, 0, 1.), "rock": ("rock", 3., .06, .6, 0, 1.), "soil": ("soil", 1.8, .02, 1, 0, 1.), "moss": ("mossground", 4., .05, .7, 0, 1.), "brushed": ("brushed", .8, .0002, 0, 1, .8), "worn": ("worn", 1.2, 0, 0, 1, 1.)}
-def surf(kind, tint=None, size=1., space="world", dirt=.35, wear=0., wet=0., rough=1., low=None, key=None, amount=.0, metal=None, relief=1., value_=1., rust=0., extra=None):
+def surf(kind, tint=None, size=1., space="world", dirt=.35, wear=0., wet=0., rough=1., low=None, key=None, amount=.0, metal=None, relief=1., value_=1., rust=0., extra=None, pool=.42):
     """kind: a scan. tint: paints it that colour and keeps the texture's light
     and dark. wear: bare metal or pale edges. wet: puddles on flat ground.
     low: height (m) under which grime gathers. rust: 0-1."""
-    k = ("surf", kind, tint, size, space, dirt, wear, wet, rough, low, key, metal, relief, value_, rust)
+    k = ("surf", pool, kind, tint, size, space, dirt, wear, wet, rough, low, key, metal, relief, value_, rust)
     if k in _mats: return _mats[k]
     f, t, d, sat, mt, rs = SCAN[kind]; m, nt = new("hq_" + kind); P = pos(nt, space); W = pos(nt); c = untile(nt, f, P, t * size) if kind not in ("brick", "planks", "slab", "terrazzo", "oak") else tex(nt, f, P, t * size); c = hsv(nt, c, .5, sat, value_)
     if tint:
@@ -99,7 +99,7 @@ def surf(kind, tint=None, size=1., space="world", dirt=.35, wear=0., wet=0., rou
         e = mul(nt, ramp(nt, plus(nt, mul(nt, inv(nt, e), 6), mul(nt, math_(nt, "SUBTRACT", mid, .5), .9)), .25, .55), min(1, wear * 1.5)); c = mix(nt, e, c, (.42, .42, .40) if tint else mix(nt, .5, c, (.6, .6, .58))); r = mix(nt, e, r, .38); mt = plus(nt, mul(nt, e, .8), mt) if tint and kind in ("brushed", "worn") else mt
         nrm = bump(nt, h, d * relief, .9, bv) if h is not None and relief else bv
     if wet:
-        q = ramp(nt, plus(nt, mul(nt, noise(nt, W, .42, 4, .5, .8), .8), mul(nt, h, .2) if h is not None else .1), .56 - .14 * wet, .50 - .14 * wet, 0, 1); damp = ramp(nt, plus(nt, mul(nt, noise(nt, W, .42, 4, .5, .8), .8), .1), .62 - .1 * wet, .46 - .1 * wet)
+        q = ramp(nt, plus(nt, mul(nt, noise(nt, W, pool, 4, .5, .8), .8), mul(nt, h, .2) if h is not None else .1), .56 - .14 * wet, .50 - .14 * wet, 0, 1); damp = ramp(nt, plus(nt, mul(nt, noise(nt, W, pool, 4, .5, .8), .8), .1), .62 - .1 * wet, .46 - .1 * wet)
         c = mix(nt, mul(nt, damp, .62), c, (.006, .008, .009)); r = mix(nt, q, mix(nt, mul(nt, damp, .6), r, .32), .035)
         if nrm is not None:
             n = nt.nodes.new("ShaderNodeMix"); n.data_type = "VECTOR"; put(nt, n.inputs[0], q); nt.links.new(nrm, n.inputs[4]); nt.links.new(add(nt, "ShaderNodeNewGeometry").outputs["Normal"], n.inputs[5]); nrm = add(nt, "ShaderNodeVectorMath", {0: n.outputs[1]}, operation="NORMALIZE").outputs[0]
@@ -127,10 +127,12 @@ def glass(tint=(.9, .95, .96), rough=.02):
     k = ("glass", tint, rough)
     if k in _mats: return _mats[k]
     m, nt = new("hq_glass"); f = add(nt, "ShaderNodeFresnel", {0: 1.45}).outputs[0]; g = add(nt, "ShaderNodeBsdfGlossy", {"Color": (1, 1, 1, 1), "Roughness": rough}).outputs[0]; t = add(nt, "ShaderNodeBsdfTransparent", {0: (*tint, 1)}).outputs[0]; out(nt, add(nt, "ShaderNodeMixShader", {0: f, 1: t, 2: g}).outputs[0]); _mats[k] = m; return m
-def sky(ev=1., turn=0., cam=1., top=None):
+def sky(ev=1., turn=0., cam=1., top=None, warm=False):
     """Dusk: a real sky for light, reflections and view."""
     w = bpy.data.worlds.new("dusk"); bpy.context.scene.world = w; w.use_nodes = True; nt = w.node_tree; nt.nodes.clear(); v = add(nt, "ShaderNodeTexCoord").outputs["Generated"]; v = add(nt, "ShaderNodeMapping", {0: v, "Rotation": (0, 0, math.radians(turn))}).outputs[0]; H = os.path.join(PBR, "..", "hdri")
     e = nt.nodes.new("ShaderNodeTexEnvironment"); e.image = image(os.path.join(H, "dusk.exr"), True); e.image.colorspace_settings.name = "Linear Rec.709"; nt.links.new(v, e.inputs[0])
     # The sharp picture covers the upper half: u from the bearing, v from the height.
     p = xyz(nt, v); u = plus(nt, mul(nt, math_(nt, "ARCTAN2", p[1], p[0]), -1 / (2 * math.pi)), .5); up = mul(nt, math_(nt, "ARCSINE", math_(nt, "MAXIMUM", p[2], .012)), 2 / math.pi); im = nt.nodes.new("ShaderNodeTexImage"); im.image = image(os.path.join(H, "dusk-sky.jpg")); im.interpolation = "Cubic"; nt.links.new(vec(nt, u, up, 0), im.inputs[0])
-    c = im.outputs[0]; bg = add(nt, "ShaderNodeBackground", {0: c, 1: cam}); li = add(nt, "ShaderNodeBackground", {0: e.outputs[0], 1: ev}); lp = add(nt, "ShaderNodeLightPath").outputs["Is Camera Ray"]; o = add(nt, "ShaderNodeMixShader", {0: lp, 1: li.outputs[0], 2: bg.outputs[0]}); add(nt, "ShaderNodeOutputWorld", {0: o.outputs[0]}); return w
+    c = im.outputs[0]
+    if warm: s_ = add(nt, "ShaderNodeSeparateColor", {0: c}).outputs; c = add(nt, "ShaderNodeCombineColor", {0: s_[0], 1: math_(nt, "MINIMUM", s_[1], plus(nt, mul(nt, s_[0], .50), mul(nt, s_[2], .40))), 2: s_[2]}).outputs[0]          # no green in this evening
+    bg = add(nt, "ShaderNodeBackground", {0: c, 1: cam}); li = add(nt, "ShaderNodeBackground", {0: e.outputs[0], 1: ev}); lp = add(nt, "ShaderNodeLightPath").outputs["Is Camera Ray"]; o = add(nt, "ShaderNodeMixShader", {0: lp, 1: li.outputs[0], 2: bg.outputs[0]}); add(nt, "ShaderNodeOutputWorld", {0: o.outputs[0]}); return w

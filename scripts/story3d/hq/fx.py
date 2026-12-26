@@ -46,3 +46,23 @@ def put(o, poses, start=0):
     last = None
     for i, (p, R) in enumerate(poses):
         q = Matrix(np.asarray(R).tolist()).to_quaternion(); q = -q if last is not None and last.dot(q) < 0 else q; last = q; o.location = p; o.rotation_quaternion = q; o.keyframe_insert("location", frame=start - 1 + i); o.keyframe_insert("rotation_quaternion", frame=start - 1 + i)
+
+def steam(n, fps, eye, sources, t0=0., seed=1, look=(.85, .87, .9), light=.085, name="steam", bank=1.):
+    """Clouds of lit steam: soft cards that always face the camera, each with the
+    shading of a round puff. eye(frame): where the camera is. sources: dicts with
+    at, push (m/s), spread, size (from, to), life, n, dense."""
+    r = np.random.default_rng(seed); P, V, S, L, O, D, Q = [], [], [], [], [], [], []
+    for s in sources:
+        k = s.get("n", 30); P.append(np.asarray(s["at"], float) + r.normal(0, 1, (k, 3)) * s.get("box", .3)); V.append(np.asarray(s["push"], float) * r.uniform(.6, 1.3, (k, 1)) + r.normal(0, 1, (k, 3)) * s.get("spread", .4)); a, b = s.get("size", (.5, 3)); S.append(np.stack([a * r.uniform(.7, 1.3, k), b * r.uniform(.7, 1.3, k)], 1)); L.append(np.full(k, s.get("life", 4.))); O.append((np.arange(k) + r.uniform(0, 1, k)) / k); D.append(np.full(k, s.get("dense", .5))); Q.append(np.full(k, s.get("rise", 0.)))
+    P, V, S, L, O, D, Q = (np.concatenate(x) for x in (P, V, S, L, O, D, Q)); k = len(P); spin = r.uniform(-.25, .25, k); turn = r.uniform(0, 6.28, k); X = np.empty((n + 2, k * 4, 3), np.float32); w = np.array([[-1, -1], [1, -1], [1, 1], [-1, 1]], float)
+    for i in range(-1, n + 1):
+        t = t0 + i / fps; u = (t / L + O) % 1; sec = u * L; p = P + V * ((1 - np.exp(-.32 * sec)) / .32)[:, None]; p[:, 2] += Q * sec ** 1.3; p[:, 0] += .35 * sec * np.sin(.7 * O * 40); z = S[:, 0] + (S[:, 1] - S[:, 0]) * u ** .85; e = np.asarray(eye(i), float); d = e - p; d /= np.linalg.norm(d, axis=1)[:, None]; a = np.cross([0, 0, 1.], d); a /= np.linalg.norm(a, axis=1)[:, None] + 1e-9; b = np.cross(d, a); g = turn + spin * sec; A_ = a * np.cos(g)[:, None] + b * np.sin(g)[:, None]; B_ = -a * np.sin(g)[:, None] + b * np.cos(g)[:, None]
+        X[i + 1] = (p[:, None] + (A_[:, None] * w[None, :, :1] + B_[:, None] * w[None, :, 1:]) * z[:, None, None]).reshape(-1, 3)
+    me = bpy.data.meshes.new(name); me.from_pydata(X[0].tolist(), [], [tuple(range(4 * i, 4 * i + 4)) for i in range(k)]); uv = me.uv_layers.new(name="UVMap"); uv.data.foreach_set("uv", np.tile([0, 0, 1, 0, 1, 1, 0, 1], k).astype(np.float32))
+    for nm, v in (("off", O), ("life", L), ("dense", D), ("id", np.arange(k) * 1.37)): me.attributes.new(nm, "FLOAT", "POINT").data.foreach_set("value", np.repeat(v, 4).astype(np.float32))
+    m, nt = M.new(name); F = M.math_; at = lambda q: add(nt, "ShaderNodeAttribute", attribute_name=q).outputs["Fac"]; from lab import clock; T = clock(nt, n, fps, t0); age = F(nt, "FRACT", M.plus(nt, F(nt, "DIVIDE", T, at("life")), at("off"))); q = M.xyz(nt, M.pos(nt, "uv")); x, y = (F(nt, "SUBTRACT", M.mul(nt, q[i], 2), 1) for i in (0, 1)); idv = at("id"); N1 = add(nt, "ShaderNodeTexNoise", {"Vector": M.vec(nt, x, y, M.plus(nt, idv, M.mul(nt, age, .8))), "Scale": 2.4, "Detail": 11, "Roughness": .62, "Distortion": .55}); n1 = N1.outputs[0]
+    rr = M.plus(nt, F(nt, "SQRT", M.plus(nt, M.mul(nt, x, x), M.mul(nt, y, y))), M.mul(nt, F(nt, "SUBTRACT", n1, .5), 1.1)); al = M.mul(nt, M.ramp(nt, rr, 1.0, .0), M.ramp(nt, n1, .34, .74), M.ramp(nt, age, 0, .10), M.math_(nt, "POWER", M.inv(nt, age), 1.5), at("dense"))
+    c3 = M.xyz(nt, N1.outputs[1]); g = lambda a, b: M.plus(nt, M.mul(nt, a, .5 * .75), M.mul(nt, F(nt, "SUBTRACT", b, .5), 1.0), .5); nr = add(nt, "ShaderNodeNormalMap", {"Color": M.vec(nt, g(x, c3[0]), g(y, c3[1]), .80), "Strength": 1.}).outputs[0]
+    sh = add(nt, "ShaderNodeAddShader", {0: add(nt, "ShaderNodeBsdfDiffuse", {"Color": (*(q * .26 for q in look), 1), "Normal": nr}).outputs[0], 1: add(nt, "ShaderNodeBsdfTranslucent", {"Color": (*(q * .20 for q in look), 1), "Normal": nr}).outputs[0]}).outputs[0]
+    if light: sh = add(nt, "ShaderNodeAddShader", {0: sh, 1: add(nt, "ShaderNodeEmission", {0: (*look, 1), 1: light}).outputs[0]}).outputs[0]
+    M.out(nt, add(nt, "ShaderNodeMixShader", {0: al, 1: add(nt, "ShaderNodeBsdfTransparent").outputs[0], 2: sh}).outputs[0]); me.materials.append(m); o = link(bpy.data.objects.new(name, me)); actor.cached(o, X, -1); o.visible_shadow = False; return o

@@ -9,7 +9,7 @@ def ease(keys, t):
 def camera(n, fps, eye, aim, lens=40, focus=None, fstop=2.8, hand=1., start=0, seed=1, roll=0., shake=None):
     """eye, aim: {second: (x, y, z)} or functions of the frame. hand: how much a
     person holding the camera shows. shake: {second: strength} for a blow."""
-    cd = bpy.data.cameras.new("cam"); o = link(bpy.data.objects.new("cam", cd)); bpy.context.scene.camera = o; cd.sensor_fit = "VERTICAL"; cd.sensor_height = 36; cd.clip_start, cd.clip_end = .02, 900; F = np.arange(-1, n + 1); t = F / fps
+    cd = bpy.data.cameras.new("cam"); o = link(bpy.data.objects.new("cam", cd)); bpy.context.scene.camera = o; cd.sensor_fit = "VERTICAL"; cd.sensor_height = 36; cd.clip_start, cd.clip_end = .02, 7000; F = np.arange(-1, n + 1); t = F / fps
     get = lambda q: np.stack([np.asarray(q(i), float) for i in F]) if callable(q) else ease(q, t)
     E, T = get(eye), get(aim); lens = {0: lens} if not isinstance(lens, dict) else lens; Ln = ease(lens, t)[:, 0]; d = np.linalg.norm(T - E, axis=1, keepdims=True); w = lambda j, hz: wander(t, seed * 17 + j, hz); k = hand * d[:, 0] * 35 / np.maximum(Ln, 10)
     T = T + np.stack([w(1, .7) * .0060 * k, w(2, .8) * .0060 * k, w(3, .9) * .0065 * k], 1); E = E + np.stack([w(4, .5) * .006, w(5, .6) * .006, w(6, .9) * .005], 1) * hand; rl = roll + w(7, .6) * .35 * hand
@@ -49,6 +49,7 @@ def where(got, k):
     if got.get("head"):
         c, r = got["head"](k); p = see(sc, cam, Vector(c)); up = cam.matrix_world.to_3x3() @ Vector((0, 1, 0)); q = see(sc, cam, Vector(c) + up * r)
         if p.z > 0: out += [None, [round(p.x, 4), round(1 - p.y, 4), round(abs(q.y - p.y), 4)]]
+    if got.get("marks"): out = out[:2] + [[[nm, [round((q := see(sc, cam, Vector(p))).x, 4), round(1 - q.y, 4)]] for nm, p in got["marks"](k)]] + out[3:]
     return out
 def curves_of(idb):
     """All curves of something that has just been keyed."""

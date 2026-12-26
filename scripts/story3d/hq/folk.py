@@ -39,9 +39,9 @@ def gaze(p, r, dur): p.key(-1, look=(r.uniform(-.6, .6), -5, 5.5, .9), rc=(0, -5
 ACTS = dict(cheer=cheer, clap=clap, phone=phone, shock=shock, point=point, shout=shout, crossed=crossed, hips=hips, talk=talk, kneel=kneel, tablet=tablet, sit=sit, watch=watch, gaze=gaze)
 def perf(act, dur, seed): r = np.random.default_rng(seed); p = Perf(dur, base_stand(r), live=1.3, seed=seed % 97 + 1); ACTS[act](p, r, dur); return p
 NAMES = ["m1", "m2", "m3", "m4", "m5", "m6", "f1", "f2", "f3", "f4"]
-def person(name, act, n, fps=24, seed=0, dye=None, hair=None, start=0, col=None, fine=1, high=1.75):
+def person(name, act, n, fps=24, seed=0, dye=None, hair=None, start=0, col=None, fine=1, high=1.75, wear=None):
     """One person for n frames."""
-    who = actor.Person(name, dye=dye, hair=hair, fine=fine); p = perf(act, n / fps, seed); who.act(lambda T: who.pup.play(p, T), (np.arange(-1, n + 1)) / fps, start, pre=0)
+    who = actor.Person(name, dye=dye, hair=hair, fine=fine); [w(who) for w in wear or ()]; p = perf(act, n / fps, seed); who.act(lambda T: who.pup.play(p, T), (np.arange(-1, n + 1)) / fps, start, pre=0)
     if col: [(bpy.context.scene.collection.objects.unlink(o), col.objects.link(o)) for o in who.objs]
     return who
 def kinds(n, mix, count=30, fps=24, seed=0, step=1, dye="crowd"):
@@ -49,3 +49,35 @@ def kinds(n, mix, count=30, fps=24, seed=0, step=1, dye="crowd"):
     r = np.random.default_rng(seed); a, w = list(mix), np.array(list(mix.values()), float); out = []; w = w / w.sum(); want = [x for x, k in zip(a, np.maximum(1, np.round(w * count)).astype(int)) for _ in range(k)]; names = [NAMES[i % len(NAMES)] for i in range(len(want))]; r.shuffle(want)
     for i, (nm, ac) in enumerate(zip(names, want)): c = build.hidden("fan%d" % i); q = person(nm, ac, n, fps, seed * 1000 + i * 17 + 3, dye=[dye, dye, dye], col=c, fine=0); [setattr(o.cycles, "use_motion_blur", False) for o in q.objs]; out.append(q.objs[0])
     return out
+
+def _on(who, V, F, col, bone="head", wi=None, ww=None, rough=.35, coat=.4, fine=1, mat=None):
+    import mat as M
+    me = bpy.data.meshes.new("wear"); me.from_pydata(np.asarray(V).tolist(), [], F); me.polygons.foreach_set("use_smooth", [True] * len(F)); me.materials.append(mat or M.paint(col, rough, .35, 0, rust=0, coat=coat, space="object")); o = bpy.data.objects.new("wear", me); bpy.context.scene.collection.objects.link(o); n = len(V)
+    if wi is None: wi, ww = np.full((n, 1), who.names.index(bone)), np.ones((n, 1))
+    who.part(o, wi, ww, 0)
+    if fine: q = o.modifiers.new("sub", "SUBSURF"); q.levels = q.render_levels = fine
+    return o
+def hat(who, col="#d9d2c2", ears=False):
+    """A hard hat: shell with three ribs, a peak, a band; before act()."""
+    c = who.heads[who.names.index("head")] + np.array([0, -.004, .128]); n, k = 36, 9; V, F = [], []
+    for i in range(k):
+        a = i / (k - 1) * math_pi2
+        for j in range(n): t = 2 * np.pi * j / n; rib = 1 + .035 * np.exp(-(np.sin(t) * np.sin(a) / .13) ** 2) + .02 * np.exp(-((np.abs(np.sin(t) * np.sin(a)) - .42) / .09) ** 2); V.append(c + np.array([.096 * np.sin(t) * np.sin(a) * rib, -.121 * np.cos(t) * np.sin(a) * rib, .104 * np.cos(a) * rib + .006]))
+    b = len(V)
+    for j in range(n): t = 2 * np.pi * j / n; f = max(0, np.cos(t)) ** 2; V.append(c + np.array([(.108 + .004 * f) * np.sin(t), -(.133 + .040 * f) * np.cos(t), -.004 - .010 * f]))
+    for j in range(n): t = 2 * np.pi * j / n; V.append(c + np.array([.092 * np.sin(t), -.117 * np.cos(t), -.004]))
+    F = [(i * n + j, (i + 1) * n + j, (i + 1) * n + (j + 1) % n, i * n + (j + 1) % n) for i in range(k + 1) for j in range(n)]; _on(who, V, F, col)
+    if ears:
+        for s in (-1, 1): e = c + np.array([s * .098, .018, -.075]); W = [e + np.array([s * h, r_ * np.cos(q), 1.25 * r_ * np.sin(q)]) for h, r_ in ((0, .038), (.026, .036), (.032, .020)) for q in np.arange(20) * np.pi / 10]; _on(who, W, [(i * 20 + j, i * 20 + (j + 1) % 20, (i + 1) * 20 + (j + 1) % 20, (i + 1) * 20 + j) for i in range(2) for j in range(20)] + [tuple(range(40, 60))], "#15191b", coat=0)
+    return who
+math_pi2 = np.pi / 2
+def vest(who, col="#c9541c"):
+    """A high-visibility vest over whatever they wear, with pale bands."""
+    import mat as M
+    from bl import add
+    p = who.parts[0]; o = p["o"]; X = actor.coords(o); sk = p["skin"]; me = o.data; wi, ww = who.raw; nm = np.array([q.startswith(("spine", "breast", "clavicle", "shoulder", "root", "pelvis")) for q in who.names]); arm = np.array([q.startswith(("upperarm", "lowerarm", "neck", "head")) for q in who.names]); tot = np.maximum(ww.sum(1), 1e-9); trunk, away = (ww * nm[wi]).sum(1) / tot, (ww * arm[wi]).sum(1) / tot
+    hip = who.heads[who.names.index("upperleg01.L")][2]; nk = who.heads[who.names.index("neck01")][2]; N = np.zeros((len(X), 3)); me.vertices.foreach_get("normal", (q := np.empty(len(X) * 3, np.float32))); N = q.reshape(-1, 3); ok = (trunk > .55) & (away < .4) & (X[:, 2] > hip + .02) & (X[:, 2] < nk + .012); cl = np.array([m_.name.startswith("person") for m_ in me.materials]); F = [tuple(f.vertices) for f in me.polygons if all(ok[v] for v in f.vertices)]
+    use = np.unique([v for f in F for v in f]); ix = {v: i for i, v in enumerate(use)}; V = X[use] + N[use] * .016; V[:, 1] += np.where((V[:, 1] < 0) & (np.abs(V[:, 0]) < .012), .004, 0); F = [tuple(ix[v] for v in f) for f in F]; k = ("vest", col)
+    if k not in M._mats:
+        m, nt = M.new("vest"); P = add(nt, "ShaderNodeAttribute", attribute_name="rest").outputs["Vector"]; x, y, z = M.xyz(nt, P); u = add(nt, "ShaderNodeAttribute", attribute_name="up").outputs["Fac"]; ne = lambda q, a, w: M.math_(nt, "LESS_THAN", M.math_(nt, "ABSOLUTE", M.math_(nt, "SUBTRACT", q, a)), w); band = M.math_(nt, "MAXIMUM", M.math_(nt, "MAXIMUM", ne(u, .22, .045), ne(u, .47, .045)), M.mul(nt, ne(M.math_(nt, "ABSOLUTE", x), .095, .020), M.math_(nt, "GREATER_THAN", u, .47))); fr = M.mul(nt, ne(x, 0, .006), M.math_(nt, "LESS_THAN", y, 0)); c = M.mix(nt, M.noise(nt, P, 9, 5), M.rgba(col), tuple(q * .7 for q in M.rgba(col)[:3])); c = M.mix(nt, band, c, (.58, .60, .58)); c = M.mix(nt, fr, c, (.02, .02, .02)); wv = M.noise(nt, P, 260, 2); M.out(nt, M.bsdf(nt, c, M.mix(nt, band, .8, .32), 0, .3, M.bump(nt, M.plus(nt, M.mul(nt, wv, .2), M.noise(nt, P, 16, 4)), .010, .7), sheen=.2)); M._mats[k] = m
+    q = _on(who, V, F, col, wi=wi[use], ww=ww[use], mat=M._mats[k]); a = q.data.attributes.new("rest", "FLOAT_VECTOR", "POINT"); a.data.foreach_set("vector", V.astype(np.float32).ravel()); a = q.data.attributes.new("up", "FLOAT", "POINT"); a.data.foreach_set("value", ((V[:, 2] - hip) / (nk - hip)).astype(np.float32)); so = q.modifiers.new("so", "SOLIDIFY"); so.thickness = .004; so.offset = 1; return who
