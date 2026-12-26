@@ -1,0 +1,100 @@
+"""Performances for the high-quality videos: hand-keyed, in real time (seconds).
+
+A shot shows a stretch of a performance, at its own speed (slow motion is more
+frames, never stretched ones). Everything starts from gait(): a run or walk with
+feet that stay where they land."""
+import numpy as np
+from rig import *
+from motion import HIP, KNEE, ANKLE, TOE_OFF, WHIP, WKNEE, WANK
+
+sm = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((np.asarray(x, float) - a) / (b - a), 0, 1))
+def heading(F, yaw, at=(0, 0, 0)):
+    """Turns a take around the origin and puts it somewhere."""
+    R, p = rz(yaw), A(*at); return [{k: (R @ r, R @ q + p) for k, (r, q) in f.items()} for f in F]
+
+def gait(body, t, kind="sprint", freq=1.9, v=7.6, ph0=0., ball=None, seed=0, lean=10., x=0., wide=.075, arms=1.):
+    """Channels of a run at the moments t; at t = 0 he is at y = 0, right foot at stride phase ph0."""
+    t = np.asarray(t, float); run = kind == "sprint"; to = TOE_OFF + (.03 if v < 6 else 0) if run else .60; H, K, N = (HIP, KNEE, ANKLE) if run else (WHIP, WKNEE, WANK); ph = freq * t + ph0; y = -v * t; T = t.copy(); n = len(t); L1, L2 = body.L["thighR"], body.L["shankR"]; o = {}
+    grid = np.linspace(0, 1, 97)[:-1]; hipx = abs(body.b["upperleg01.L"]["h"][0]); ah = body.b["foot.L"]["h"][2] - body.floor
+    # The path of one ankle under the hips (forward, up) and the pitch of the foot, over a stride.
+    hp, kn, an = (np.array([c(q) for q in grid]) for c in (H, K, N)); th, sh = np.radians(hp), np.radians(hp - kn); fwd = L1 * np.sin(th) + L2 * np.sin(sh); up = -L1 * np.cos(th) - L2 * np.cos(sh); pit = -(hp - kn + an) if run else np.interp(grid, [0, .10, .40, .60, .75, .92, 1], [-20, 0, 6, 46, 20, -16, -20])
+    if run: pit = np.interp(grid, [0, .05, .13, .22, .30, .42, .55, .68, .82, .93, 1], [-3, 2, 14, 52, 66, 58, 38, 14, -8, -10, -3])
+    st = grid <= to; dur = to / freq; mid = .42 * to; line = v / freq * (mid - grid)     # while it is down the foot goes back at exactly his speed
+    line = line + float(np.interp(mid, grid, fwd)); e0, e1 = np.interp(to, grid, line) - np.interp(to, grid, fwd), line[0] - fwd[0]; w = sm(to, 1, grid); fwd = np.where(st, line, fwd + e0 * (1 - w) + e1 * w)
+    # Height of the hips: over the standing foot; between steps he flies.
+    c = A(0, body.b["toes.L"]["h"][1] - body.b["foot.L"]["h"][1], body.floor - body.b["foot.L"]["h"][2]); lift = np.array([(rx(p) @ c)[2] - c[2] if p > 0 else (rx(p) @ A(0, .055, c[2]))[2] - c[2] for p in pit]); lift = np.maximum(0, -lift)
+    reach = np.hypot(fwd, 0) ; top = np.sqrt(np.maximum((.985 * (L1 + L2)) ** 2 - fwd ** 2, .1)); want = np.interp(grid, [0, .4 * to, to], [.965, .925, .975]) * (L1 + L2); hz = np.sqrt(np.maximum(want ** 2 - fwd ** 2, .1)) + ah + lift; S_ = np.linspace(0, .5, 49); gap = .5 - to; zs = []
+    for s_ in S_:
+        if s_ <= to: a = float(np.interp(s_, grid, hz)); b = float(np.interp(s_ + .5, grid, hz)) if s_ + .5 <= to else None; q = sm(0, to - .5, s_) if b is not None and to > .5 else 0; zs.append(a if b is None else a * q + b * (1 - q))
+        else: k = (s_ - to) / gap; zs.append(hz[0] * k + float(np.interp(to, grid, hz)) * (1 - k) + 9.81 * (gap / freq) ** 2 / 2 * k * (1 - k))
+    zs = np.array(zs); zs = np.convolve(np.concatenate([zs[-7:-1], zs, zs[1:7]]), np.hanning(9) / np.hanning(9).sum(), "same")[6:-6]; hipz = np.interp(ph % .5, S_, zs); sw = lambda q, k=1: np.sin(2 * np.pi * k * (ph + q))
+    al = np.interp(grid, [0, to, 1], [0, 0, 0]); up_ = up.copy()
+    o["pel"] = np.stack([x + (.012 if run else .022) * sw(.02 if run else -.14), y + .018 * np.sin(4 * np.pi * ph), hipz], 1); pyaw = (8 if run else 5) * sw(.06 if run else .22)
+    o["rp"] = np.stack([pyaw, lean * .55 + 2.2 * np.sin(4 * np.pi * (ph + .08)), (4.2 if run else 3.) * sw(.10), 0 * t], 1); o["rc"] = np.stack([-(21 if run else 9) * sw(.03 if run else .19), lean * .45 + 1.8 * np.sin(4 * np.pi * (ph + .16)), -(5. if run else 3) * sw(.07)], 1); o["rh"] = np.stack([(12 if run else 4) * sw(.0), 0 * t - lean * .55 + 1.6 * np.sin(4 * np.pi * (ph + .30)), 2.2 * sw(-.05)], 1)
+    for S, m, d in (("R", -1, 0), ("L", 1, .5)):
+        q = (ph + d) % 1; base = np.floor(ph + d); f_, p_ = np.interp(q, grid, fwd, period=1), np.interp(q, grid, pit, period=1); z_hip = hipz; ank = np.zeros((n, 3)); down = q <= to
+        # Down: at one place for the whole step. In the air: along the path, under the hips.
+        t0 = (base + mid - ph0 - d) / freq; yf = -v * t0 - float(np.interp(mid, grid, fwd)); air = y - f_; ay = np.where(down, yf, air); hz_air = np.interp(q, grid, up + 0 * up, period=1) + z_hip; lf = np.interp(q, grid, lift, period=1) + ah
+        clear = np.maximum(hz_air, lf); k = sm(to, to + .07, q) * (1 - sm(.93, 1., q)); az = np.where(down, lf, lf * (1 - k) + np.maximum(clear, ah + .05 * k) * k); pi = np.where(down, p_, p_)
+        F = np.stack([body.stand(A(x + m * (wide + (hipx - wide) * .35 * np.sin(np.pi * np.clip((qq - to) / (1 - to), 0, 1))), a_, b_), -m * (4 if run else 7), c_, S) for a_, b_, c_, qq in zip(ay, az, pi, q)]); o["f" + S] = F; o["k" + S] = np.stack([0 * t + 3, 0 * t + .5], 1)
+        # Arms: from the shoulder, elbow opening on the way back; hand to the chin, then past the hip.
+        a = np.cos(2 * np.pi * (ph + d + .5 - (.72 if run else 0))); late = np.cos(2 * np.pi * (ph + d + .5 - (.72 if run else 0) - .05)); o["a" + S] = np.stack([(-4 + 47 * a if run else 1 + 17 * a) * arms, 10 + 5 * np.maximum(0, -a) + (2 if run else 0), 26 + 10 * late if run else 20 + 6 * a, (94 + 20 * late) if run else (20 + 10 * late)], 1)
+        o["w" + S] = np.stack([(4 if run else 6) - (13 if run else 7) * np.cos(2 * np.pi * (ph + d + .5 - (.72 if run else 0) - .12)), 4 * late, 0 * a], 1); o["c" + S] = np.stack([22 + 4 * late] + [(30 if run else 18) + 6 * i + 5 * late for i in range(4)] + [0 * a + 1], 1); o["s" + S] = np.stack([3 + 3 * a, 7 * a], 1)
+    if ball:         # the ball is tucked against the ribs; that arm only rides along
+        S = ball; b = np.sin(4 * np.pi * ph); o["a" + S] = np.stack([-6 + 5 * sw(.0) + 1.5 * b, 0 * t + 13, 0 * t + 42, 108 + 4 * sw(.1) + 2 * b], 1); o["w" + S] = np.stack([0 * t + 26, 0 * t + 4, 0 * t + 8], 1); o["c" + S] = np.stack([0 * t + 8, 0 * t + 12, 0 * t + 13, 0 * t + 14, 0 * t + 15, 0 * t + 9], 1); o["s" + S] = np.stack([0 * t + 5, 0 * t + 6], 1)
+    return o
+def follow(body, w, **kw):
+    """For Perf.fn: the gait, as far as w(t) says (1 = only the gait)."""
+    def f(t, o):
+        g = gait(body, t, **kw)
+        for c in g: k = np.asarray(w(t, c) if w.__code__.co_argcount > 1 else w(t), float)[:, None]; o[c] = g[c] * k + o[c] * (1 - k)
+    return f
+def runner_take(body, dur, look=(0, -14, 1.5), **kw):
+    p = Perf(dur, live=.25, seed=3); p.fn(follow(body, lambda t: np.ones_like(t), **kw))
+    def eyes(t, o): o["look"] = np.stack([0 * t + look[0], o["pel"][:, 1] + look[1], 0 * t + look[2], 0 * t + .8], 1)
+    return p.fn(eyes)
+
+# ── the diving tackle: two bodies, one clock ──
+HIT = 1.075          # the right foot is down and the shoulder arrives
+RUN_A = dict(freq=1.9, v=7.6, ph0=0., ball="R", lean=11)
+def tackled(body):
+    """He runs, plants the right foot to cut, is hit from the left at the shin,
+    falls over the trapped foot, slides, rolls and grabs the ankle."""
+    p = Perf(4.2, live=.5, seed=5); g = {c: v[0] for c, v in gait(body, np.array([HIT]), **RUN_A).items()}; X, Y = g["fR"][0], g["fR"][1]; p.XY = (X, Y); py = g["pel"][1]
+    w = lambda t, c: 1 - (sm(HIT - .05, HIT + .03, t) if c in ("pel", "rp", "rc", "rh") else sm(HIT - .02, HIT + .10, t) if c[0] in "awcs" else sm(HIT + .0, HIT + .02, t) if c == "fR" else sm(HIT, HIT + .09, t))
+    foot = lambda S, x, y, z, yaw, pit: body.stand(A(x, y, z), yaw, pit, S)
+    k = lambda dt, **ch: p.key(HIT + dt, **ch)
+    k(-.06, pel=g["pel"] + A(0, .44, 0), rp=g["rp"], rc=g["rc"], rh=g["rh"], aL=g["aL"], aR=g["aR"], look=(X, Y - 9, 1.2, .8), kL=(3, .5), kR=(3, .5), hL=(X + .5, Y - 1., .5, 0), hR=(X - .3, Y - .2, .3, 0), eL=(40,), eR=(40,), cL=(22, 34, 40, 46, 52, 1), cR=(8, 12, 13, 14, 15, 9), wL=g["wL"], wR=g["wR"], sL=(3, 0), sR=(5, 6))
+    # The hit: the foot stays, the shin is swept to his right, the trunk goes on.
+    k(0, pel=(X * .5, py, g["pel"][2]), rp=(4, 9, 3, 0), rc=(-10, 6, -4), rh=(0, -8, 0), aL=(40, 24, 20, 80), fL=g["fL"], fR=(X, Y, 0, 4, 0, 0))
+    k(.07, pel=(X * .5 - .03, py - .42, .90), rp=(8, 20, -4, 0), rc=(-14, 14, 4), rh=(6, -20, -6), aL=(62, 44, 10, 62), aR=(6, 26, 30, 96), fR=(X, Y, 0, 4, 10, 8), fL=foot("L", .16, py + .22, .42, -6, 40), look=(X + .3, Y - 3, .2, .8), cL=(6, 8, 10, 12, 14, 9))
+    k(.16, pel=(X * .5 - .10, py - .86, .78), rp=(14, 44, -8, 8), rc=(-8, 16, 8), rh=(6, -26, -6), aL=(96, 48, 0, 40), aR=(24, 40, 20, 88), fR=(X, Y, 0, 0, 26, 24), fL=foot("L", .24, py + .16, .66, -8, 70), hL=(X + .42, Y - 1.62, .30, .3), cL=(2, 2, 4, 6, 8, 12))
+    k(.26, pel=(X * .5 - .14, py - 1.22, .56), rp=(16, 68, -8, 20), rc=(0, 10, 6), rh=(8, -34, -4), hL=(X + .40, Y - 1.74, .045, 1), aR=(48, 34, 10, 84), fR=(X - .02, Y - .06, .02, -6, 48, 30), fL=foot("L", .28, py - .16, .86, -10, 96), kL=(4, 0), kR=(4, .2), pL=(.2, -1, 0, 0, 0, -1, 1), eL=(60,))
+    k(.38, pel=(X * .5 - .16, py - 1.62, .30), rp=(18, 84, -6, 38), rc=(6, -4, 4), rh=(12, -36, 8), hL=(X + .36, Y - 1.84, .035, 1), aR=(70, 26, 0, 86), fR=foot("R", X - .06, Y - .44, .30, -8, 84), fL=foot("L", .20, py - .66, .92, -8, 120), kR=(4, 0))
+    k(.50, pel=(X * .5 - .18, py - 1.92, .145), rp=(20, 90, -4, 56), rc=(8, -10, 0), rh=(14, -24, 14), hL=(X + .20, Y - 1.98, .04, .85), aL=(110, 40, 0, 70), aR=(70, 20, 0, 100), fR=foot("R", X - .16, Y - .92, .34, -8, 92), fL=foot("L", .10, py - 1.12, .52, -6, 110))
+    k(.62, pel=(X * .5 - .20, py - 2.16, .150), rp=(22, 90, -4, 74), rc=(10, 2, 0), rh=(12, -6, 14), hL=(X + .1, Y - 2.1, .10, .3), aL=(100, 34, 0, 90), aR=(66, 18, 0, 108), fR=foot("R", X - .24, Y - 1.16, .22, -10, 80), fL=foot("L", .06, py - 1.42, .16, 0, 84), wL=(20, 0, 0), pL=(.2, -1, 0, 0, 0, -1, 0))
+    # Slides, and turns onto his back while the knee comes up: the hands find the ankle.
+    k(.86, pel=(X * .5 - .24, py - 2.46, .135), rp=(26, 90, -2, 122), rc=(14, 22, 0), rh=(4, 14, 10), hL=(X + .0, Y - 2.0, .4, 0), aL=(80, 24, 0, 100), aR=(58, 26, 0, 92), fR=foot("R", X - .16, Y - 1.72, .34, -14, 40), fL=foot("L", .16, py - 1.62, .14, 4, 60), hR=(X - .1, Y - 1.8, .45, 0), look=(X - .2, Y - 1.7, .4, .5))
+    a = lambda dx, dy, z: (X - .10 + dx, Y - 2.02 + dy, .60 + z)      # the ankle, held above him
+    for dt, dz, lean, hd in ((1.14, 0, 34, 20), (1.42, .05, 40, 26), (1.72, -.03, 30, -14), (2.05, .05, 42, 22), (2.36, -.02, 31, -20), (2.7, .04, 40, 18), (3.05, 0, 33, -10)):
+        an = A(*a(0, .015 * dt, dz)); k(dt, pel=(X * .5 - .26, py - 2.54, .135), rp=(30, 90 - .25 * lean, 3 * np.sin(5 * dt), 176 + 6 * np.sin(3.1 * dt)), rc=(3 * np.sin(4 * dt), lean, 0), rh=(6 * np.sin(4 * dt), hd, 5), fR=foot("R", *an, -16, -28), fL=foot("L", .28 + .02 * np.sin(6 * dt), py - 2.02 + .03 * np.sin(4 * dt), .085, 10, -4), hR=(*(an + A(-.055, -.02, -.03)), sm(.9, 1.2, dt)), hL=(*(an + A(.060, -.05, .0)), sm(.9, 1.2, dt)), pR=(.3, .55, .5, 1, 0, .1, .8), pL=(-.3, .55, .5, -1, 0, .1, .8), cL=(34, 36, 38, 40, 42, 5), cR=(34, 36, 38, 40, 42, 5), eL=(55,), eR=(55,), look=(X, Y, 1, 0), aL=(80, 24, 0, 60), aR=(80, 24, 0, 60), kR=(6, 0), kL=(4, .2))
+    p.fn(follow(body, w, **RUN_A)); p.floor = True; return p
+def tackler(body, foot):
+    """Local track, along -Y; foot: where his shoulder must arrive (0, y) at HIT."""
+    kw = dict(freq=1.95, v=7.0, ph0=.55, lean=14); p = Perf(4.2, live=.5, seed=9); g0 = {c: v[0] for c, v in gait(body, np.array([HIT - .36]), **kw).items()}; y0 = g0["pel"][1]; q = 0; yh = y0 - 7.0 * .36; k = lambda dt, **ch: p.key(HIT + dt, **ch)
+    f = lambda S, x, y, z, yaw, pit: body.stand(A(x, y, z), yaw, pit, S); sh = A(0, yh - .70, 0); p.shoulder = sh[1] - .05
+    k(-.40, **{c: g0[c] for c in ("rp", "rc", "rh", "aL", "aR", "wL", "wR", "cL", "cR", "sL", "sR")}, pel=g0["pel"] + A(0, .28, 0), look=(0, sh[1], .3, .7))
+    k(-.30, pel=(0, y0 - .50, .70), rp=(0, 38, 0, 0), rc=(-6, 22, 0), rh=(0, -30, 0), aL=(-46, 14, 10, 70), aR=(-46, 14, 10, 70), fR=(-.09, y0 - .78, 0, 0, 0, 0), fL=f("L", .12, y0 + .20, .40, 0, 66), hL=(.3, sh[1] - .1, .3, 0), hR=(-.3, sh[1] - .1, .3, 0))
+    k(-.18, pel=(0, y0 - 1.18, .66), rp=(0, 62, 0, 0), rc=(4, 16, 0), rh=(0, -40, 0), aL=(70, 26, 0, 40), aR=(74, 26, 0, 40), fR=(-.09, y0 - .78, 0, 0, 58, 0), fL=f("L", .13, y0 - .55, .46, 0, 90), kL=(4, 0), kR=(4, .2))
+    k(-.06, pel=(0, yh + .42, .58), rp=(0, 80, 2, -8), rc=(0, 4, 0), rh=(4, -40, -8), aL=(118, 24, 0, 24), aR=(122, 30, 0, 24), fR=f("R", -.12, yh + 1.22, .52, 0, 112), fL=f("L", .14, yh + 1.20, .66, 0, 118), kR=(4, 0))
+    k(.03, pel=(0, yh - .04, .44), rp=(0, 86, 2, -14), rc=(0, 0, 0), rh=(16, -26, -16), hL=(.20, sh[1] - .30, .30, .8), hR=(-.16, sh[1] - .34, .30, .8), fR=f("R", -.13, yh + .78, .60, 0, 118), fL=f("L", .15, yh + .80, .74, 0, 124), eL=(80,), eR=(80,), look=(0, sh[1], .3, 0))
+    k(.14, pel=(.02, yh - .38, .26), rp=(2, 88, 0, -18), rc=(0, -6, 0), rh=(20, -16, -14), hL=(.12, sh[1] - .52, .22, 1), hR=(-.16, sh[1] - .54, .22, 1), fR=f("R", -.14, yh + .46, .66, 0, 124), fL=f("L", .17, yh + .50, .84, 0, 130), cL=(36, 44, 48, 50, 52, 2), cR=(36, 44, 48, 50, 52, 2))
+    k(.27, pel=(.03, yh - .66, .125), rp=(4, 90, 0, -18), rc=(0, -9, 0), rh=(20, -12, -12), hL=(.10, sh[1] - .74, .14, .9), hR=(-.18, sh[1] - .76, .14, .9), fR=f("R", -.16, yh + .18, .46, 0, 110), fL=f("L", .20, yh + .22, .62, 0, 118))
+    k(.42, pel=(.04, yh - .84, .120), rp=(5, 90, 0, -14), rc=(0, -4, 0), rh=(18, -8, -8), hL=(.14, sh[1] - .92, .08, .6), hR=(-.24, sh[1] - .94, .07, .6), fR=f("R", -.18, yh + .02, .10, 0, 84), fL=f("L", .22, yh + .02, .16, 4, 86))
+    k(.70, pel=(.05, yh - .95, .118), rp=(6, 90, 0, -10), rc=(0, 0, 0), rh=(8, 0, 0), hL=(.34, sh[1] - .86, .04, .9), hR=(-.34, sh[1] - .84, .04, .9), fR=f("R", -.20, yh - .08, .085, 4, 82), fL=f("L", .24, yh - .08, .085, 8, 82), pL=(.2, -1, 0, 0, 0, -1, .9), pR=(-.2, -1, 0, 0, 0, -1, .9), cL=(10, 10, 12, 14, 16, 6), cR=(10, 10, 12, 14, 16, 6))
+    k(1.3, pel=(.05, yh - .95, .16), rp=(4, 78, 0, -4), rc=(0, -26, 0), rh=(20, -24, 0), hL=(.34, sh[1] - .86, .04, 1), hR=(-.34, sh[1] - .84, .04, 1), fR=f("R", -.20, yh - .08, .085, 4, 82), fL=f("L", .24, yh - .08, .085, 8, 82))
+    k(2.6, pel=(.05, yh - .90, .30), rp=(0, 66, 0, 0), rc=(0, -30, 0), rh=(-14, -20, 0), hL=(.34, sh[1] - .86, .04, 1), hR=(-.34, sh[1] - .84, .04, 1), fR=f("R", -.20, yh - .10, .085, 4, 80), fL=f("L", .24, yh - .10, .085, 8, 80))
+    p.fn(follow(body, lambda t, c: 1 - sm(HIT - .40, HIT - .30, t), **kw)); p.floor = True; return p
+def crash(body, at=None, turn=118., high=0.):
+    """Both, in one world, his run along -Y. → frames of him, frames of the other"""
+    a = tackled(body); b = tackler(body, None); X, Y = a.XY; Fa = body.play(a, at); R = rz(turn); off = A(X, Y + .10, 0) - R @ A(0, b.shoulder, 0) - R @ A(0, -1, 0) * .10; return Fa, heading(body.play(b, at), turn, off), (X, Y)
