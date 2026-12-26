@@ -95,7 +95,7 @@ def s0(n):
     film.camera(n, FPS, eye, lambda i: A(.15, -36.5 + 14 * q(i), 1.25 + 6.3 * q(i)), {0: 26, n / FPS: 22}, lambda i: r.bone("head", i)[1], 4., 1.3, seed=1, roll=-1.5); return dict(n=n, head=head_of(r))
 def s1(n):
     """Along the faces; he throws an arm up."""
-    q = q_(n); eye = lambda i: A(-1.7 + 1.35 * q(i), -31.9, 1.28); pad.Pad(n); r = runner(points(), TIME(n, .12), 180, (.55, -35.6, 0)); crew(n, [(-1.45, -36.3, "gaze"), (-2.0, -35.3, "phone"), (-2.7, -35.2, "gaze"), (1.7, -36.4, "shock"), (2.7, -35.7, "gaze"), (-3.8, -36.3, "point"), (-.2, -37.4, "gaze"), (1.0, -38.0, "watch"), (-2.1, -37.9, "gaze"), (3.8, -37.2, "phone"), (-4.9, -35.6, "gaze")], 4)
+    q = q_(n); eye = lambda i: A(-1.7 + 1.35 * q(i), -31.9, 1.28); pad.Pad(n); r = runner(points(), TIME(n, .12), 180, (.55, -35.6, 0)); crew(n, [(-.45, -36.5, "gaze"), (-1.35, -35.5, "phone"), (-2.2, -36.0, "gaze"), (1.55, -35.9, "gaze"), (2.3, -36.6, "shock"), (.95, -37.3, "point"), (.15, -38.2, "gaze"), (-1.0, -37.7, "gaze"), (-1.9, -38.4, "watch"), (1.8, -38.6, "phone"), (-3.0, -37.2, "gaze"), (-.35, -40.0, "gaze"), (.9, -41.2, "talk", 70), (3.2, -38.4, "gaze")], 4)
     keyed(n, (0, -35.6, 1.4), (0, 1, 0), (1, 0, 0), 1.1); fx.steam(n, FPS, eye, [dict(at=(-9, -40, .4), push=(1.2, 0, .1), size=(.8, 3), life=7, n=40, dense=.18, box=2.5)], 2.); film.camera(n, FPS, eye, lambda i: A(-.65 + .95 * q(i), -36, 1.50), 27, lambda i: A(.55, -35.6, 1.5), 2.2, 1.4, seed=3); return dict(n=n, head=head_of(r))
 def s2(n):
     """His visor, close: the whole thing is in it."""
@@ -123,7 +123,7 @@ def s7(n):
     film.camera(n, FPS, eye, lambda i: A(0, 0, 13.4 + 27 * q(i)), {0: 27, n / FPS: 27}, lambda i: A(0, -4.8, 13 + 26 * q(i)), 8., 1.5, seed=13, roll=2.); return dict(n=n)
 def s8(n):
     """Faster, past the lamps of the tower, over the top: the whole land."""
-    q = q_(n, 1.35); a = lambda i: math.radians(-96 - 52 * q(i)); R = lambda i: 14.5 + 15.5 * q(i); eye = lambda i: A(R(i) * math.cos(a(i)), R(i) * math.sin(a(i)), 56 + 86 * q(i)); pad.Pad(n); bpy.context.scene.render.motion_blur_shutter = .3; at = TIME(n, 4.); flakes(n, at, 62, 3, 160); vents(n, eye, 9., low=False); birds(n, (-20, -20, 118), 5)
+    q = q_(n, 1.35); a = lambda i: math.radians(-96 - 52 * q(i)); R = lambda i: 14.5 + 15.5 * q(i); eye = lambda i: A(R(i) * math.cos(a(i)), R(i) * math.sin(a(i)), 56 + 86 * q(i)); pad.Pad(n, key=.62); bpy.context.scene.render.motion_blur_shutter = .3; at = TIME(n, 4.); flakes(n, at, 62, 3, 160); vents(n, eye, 9., low=False); birds(n, (-20, -20, 118), 5)
     film.camera(n, FPS, eye, lambda i: A(3.5 * q(i), 0, 58 + 62 * q(i)), {0: 20, n / FPS: 23}, lambda i: A(0, -4, 60 + 66 * q(i)), 11., 1.7, seed=14, roll=-4); return dict(n=n)
 def s9(n):
     """All of it, once: the hall you know as a ten-storey house beside it, and him."""

@@ -35,7 +35,7 @@ def head_of(r): return lambda i: (r.bone("head", i)[1] + r.bone("head", i)[0] @ 
 def night(n, focus, mood="tense", key=.8, sky=1., haze=None, shafts=.05, **kw):
     st = stadium.Stadium(n, focus, mood=mood, **kw); stadium.flood(st, focus, key); stadium.shafts(st, focus, shafts); film.lens(**(dict(haze=haze) if haze else {})); return st
 def rim(p, to, e, size=1.2, col=(1, .95, .86), follow=None):
-    L = bpy.data.lights.new("rim", "AREA"); L.energy = e; L.size = size; L.color = col; o = link(bpy.data.objects.new("rim", L)); o.location = p; o.rotation_euler = (Vector(to) - Vector(p)).to_track_quat("-Z", "Y").to_euler(); o.visible_camera = False; return o
+    L = bpy.data.lights.new("rim", "AREA"); L.shape = "DISK"; L.energy = e; L.size = size; L.color = col; o = link(bpy.data.objects.new("rim", L)); o.location = p; o.rotation_euler = (Vector(to) - Vector(p)).to_track_quat("-Z", "Y").to_euler(); o.visible_camera = False; return o
 def glued(n, p, to, e, size=1.4, col=(1, .93, .84)):
     """A lamp carried along with him, so he always stands out from what is behind."""
     o = rim((0, 0, 3), (0, 0, 0), e, size, col); o.rotation_mode = "QUATERNION"; last = None
