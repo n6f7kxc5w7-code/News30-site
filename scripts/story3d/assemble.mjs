@@ -49,7 +49,7 @@ try {
     await fs.writeFile(path.join(work, String(f).padStart(5, "0") + ".jpg"), Buffer.from(img.data, "base64"));
   }
   if (errors.length) throw new Error("overlay errors: " + errors.join("; "));
-  const card = await page.evaluate(() => window.card || null); if (card) { console.log("[story3d] card: from", Math.round(card.top), "to", Math.round(card.bottom), "px, size", card.size.toFixed(2) + (card.heads ? "" : ", his head is out of its way")); if (card.size < .7) console.log("::warning::3D story: the card had to become small to stay off his face"); }
+  const card = await page.evaluate(() => window.cardAt || null); if (card) { console.log("[story3d] card: from", Math.round(card.top), "to", Math.round(card.bottom), "px, size", card.size.toFixed(2) + (card.heads ? "" : ", his head is out of its way")); if (card.size < .7) console.log("::warning::3D story: the card had to become small to stay off his face"); }
 } finally { await browser.close(); }
 console.log("[story3d] overlay:", (only || { length: total }).length, "frames in", ((Date.now() - t0) / 1000).toFixed(0) + "s");
 if (only) process.exit(0);

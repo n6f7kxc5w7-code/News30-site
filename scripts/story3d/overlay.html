@@ -60,7 +60,7 @@ function clearOfFace(){
   if(cardSet)return;cardSet=true;const c=$("#card"),top=318,low=1150,gap=22,heads=T.shots.filter(s=>s.run).flatMap(s=>Array.from({length:s.frames},(_,i)=>(TR[s.frame0+i]||[])[3])).filter(h=>h&&h[1]+h[2]>top/1920&&h[1]-h[2]<low/1920);
   let a=top,b=low;if(heads.length){const t=Math.min(...heads.map(h=>h[1]-h[2]))*1920-gap,e=Math.max(...heads.map(h=>h[1]+h[2]))*1920+gap;if(low-e>=t-top)a=e;else b=t}
   c.style.top=a+"px";const k=Math.min(1,(b-a)/c.offsetHeight);c.style.transformOrigin="0 0";c.dataset.k=k;
-  window.card={top:a,bottom:a+c.offsetHeight*k,size:k,heads:heads.length};
+  window.cardAt={top:a,bottom:a+c.offsetHeight*k,size:k,heads:heads.length};
 }
 // Captions: 1-3 words at a time, big; each word turns amber as it is said.
 // Key words are bigger, stay amber and pop.
