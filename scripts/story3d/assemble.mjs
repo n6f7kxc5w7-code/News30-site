@@ -61,7 +61,9 @@ await exec(ffmpeg, ["-hide_banner", "-loglevel", "error", "-y", "-framerate", St
 const info = await probe(outFile); const { size } = await fs.stat(outFile);
 if (!info.hasAudio || Math.abs(info.seconds - tl.seconds) > 0.5) throw new Error("bad output: " + JSON.stringify(info));
 // Six stills for the quality check (qc.mjs), and to look at afterwards.
-const L = tl.lines, S = tl.shots, cut = (s, k) => s && Math.min(s.frame0 + s.frames - 1, Math.round(s.frame0 + s.frames * k)), slow = L.findIndex((l) => l.delivery === "slow"), twist = L.findIndex((l, i) => i > tl.impact && l.delivery === "punch"), hitShot = S.find((s) => s.impact);
+// Never while a label is still opening (.3 s): half a word looks like a fault.
+const opened = (f) => { const t = f / tl.fps, o = (tl.overlays || []).find((o) => o.type === "label" && t >= o.from && t < o.from + .35); return o ? Math.min(Math.ceil((o.from + .35) * tl.fps), Math.floor((o.to - .12) * tl.fps)) : f; };
+const L = tl.lines, S = tl.shots, cut = (s, k) => s && Math.min(s.frame0 + s.frames - 1, opened(Math.round(s.frame0 + s.frames * k))), slow = L.findIndex((l) => l.delivery === "slow"), twist = L.findIndex((l, i) => i > tl.impact && l.delivery === "punch"), hitShot = S.find((s) => s.impact);
 const stills = { "1-hook": cut(S[0], .7), "2-slow": cut(S.find((s) => s.line === slow), .5), "3-impact": hitShot && Math.min(hitShot.frame0 + hitShot.frames - 1, Math.round(hitShot.frame0 + (hitShot.shakeat + .55) * tl.fps)), "4-inside": cut(S.find((s) => ["xray", "organ", "figures", "around", "many", "spin", "engine", "versus"].includes(s.kind) && s.line > slow && !s.wipe), .6), "5-twist": cut(S.find((s) => s.line === twist), .6), "6-end": cut(S.at(-1), .8) };
 const dir = path.join(path.dirname(outFile), "stills"); await fs.mkdir(dir, { recursive: true }); for (const [n, f] of Object.entries(stills)) if (f != null) await fs.copyFile(path.join(work, String(f).padStart(5, "0") + ".jpg"), path.join(dir, n + ".jpg"));
 await fs.rm(work, { recursive: true, force: true });

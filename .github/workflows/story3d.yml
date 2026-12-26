@@ -309,9 +309,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with: { name: "slot-${{ steps.upload.outputs.slot }}", path: slot.txt, retention-days: 30 }
       # Its template, category and sets, so the next videos get others.
-      - if: ${{ !cancelled() && steps.upload.outputs.slot && needs.prepare.outputs.about }}
+      - if: ${{ !cancelled() && steps.upload.outputs.about }}
         uses: actions/upload-artifact@v4
-        with: { name: "${{ needs.prepare.outputs.about }}", path: slot.txt, retention-days: 30 }
+        with: { name: "${{ steps.upload.outputs.about }}", path: slot.txt, retention-days: 30 }
 
   # The finished video of an earlier run, as it is.
   draft:

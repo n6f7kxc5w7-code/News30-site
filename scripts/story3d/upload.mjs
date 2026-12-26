@@ -10,13 +10,14 @@
 import fs from "fs/promises";
 import path from "path";
 import { getAccessToken, uploadPrivate } from "../showcase/youtube.js";
-import { nextSlot, avoidFor, readAbout, nameOf, osloTime, LEAD_HOURS } from "./slots.mjs";
-import { clash } from "./cast.mjs";
+import { nextSlot, avoidFor, readAbout, aboutName, nameOf, osloTime, LEAD_HOURS } from "./slots.mjs";
+import { clash, aboutOf } from "./cast.mjs";
 import { templateOf } from "./library.mjs";
 import { fill } from "./registry.mjs";
 import { buildTags, storyUrl } from "../youtube-metadata.js";
 const [prep, file] = process.argv.slice(2); const DRAFT = process.env.DRAFT !== "false";
 const tl = JSON.parse(await fs.readFile(path.join(prep, "timeline.json"), "utf8")); const { story } = tl;
+const ABOUT = process.env.ABOUT || tl.about || aboutName(aboutOf(templateOf(tl.topic), story, null, tl.place || tl.look));
 const clean = (s) => String(s).replace(/[<>]/g, "");
 const description = clean([
   "Watch the day's news in 30 seconds at https://www.news30.live", "",
@@ -30,15 +31,15 @@ let publishAt = null;
 if (!DRAFT) {
   const at = Date.parse(process.env.PUBLISH_AT || ""); if (!at) throw new Error("PUBLISH_AT is missing");
   publishAt = new Date(at).toISOString();
-  if (at - Date.now() < LEAD_HOURS * 36e5) { const about = readAbout(process.env.ABOUT), s = await nextSlot({ ok: async (at) => !about || !clash(about, await avoidFor(at)) }); if (!s) throw new Error("less than " + LEAD_HOURS + " hours to the publish time, and no later time is free for it"); console.log("::warning::The render took too long for " + osloTime(at) + "; moved to " + osloTime(s.at)); publishAt = s.at; }
+  if (at - Date.now() < LEAD_HOURS * 36e5) { const about = readAbout(ABOUT), s = await nextSlot({ ok: async (at) => !about || !clash(about, await avoidFor(at)) }); if (!s) throw new Error("less than " + LEAD_HOURS + " hours to the publish time, and no later time is free for it"); console.log("::warning::The render took too long for " + osloTime(at) + "; moved to " + osloTime(s.at)); publishAt = s.at; }
 }
 const id = await uploadPrivate(await fs.readFile(file), { title, description, tags: buildTags(story), categoryId: templateOf(tl.topic).youtube.category, defaultLanguage: "en", defaultAudioLanguage: "en" }, publishAt, await getAccessToken());
 console.log("[story3d] uploaded (private): https://studio.youtube.com/video/" + id + "/edit"); console.log("[story3d]", publishAt ? "publishes automatically " + osloTime(publishAt) + " (" + publishAt + ")" : "draft: no publish date, stays private until you change it");
 const cost = JSON.parse(await fs.readFile(path.join(prep, "cost.json"), "utf8").catch(() => "null")); if (cost) console.log("[story3d] COST of this video: Gemini $" + (cost.gemini.tokensUsd + cost.gemini.searchUsd).toFixed(4) + ", Fish $" + cost.fish.usd.toFixed(4) + ", YouTube 1600 quota units");
 if (!DRAFT) {
   // One line for the daily review list (daily-list.mjs).
-  const about = readAbout(process.env.ABOUT) || {}; console.log("[list] " + JSON.stringify({ link: "https://studio.youtube.com/video/" + id + "/edit", at: publishAt, title: tl.title, headline: story.headline, source: story.source, article: story.article_url, ...about, seconds: tl.seconds, gemini: cost ? cost.gemini.tokensUsd + cost.gemini.searchUsd : null, lines: tl.lines.map((l) => l.text) }));
-  if (process.env.GITHUB_OUTPUT) await fs.appendFile(process.env.GITHUB_OUTPUT, "slot=" + nameOf(publishAt) + "\n");
+  const about = readAbout(ABOUT) || {}; console.log("[list] " + JSON.stringify({ link: "https://studio.youtube.com/video/" + id + "/edit", at: publishAt, title: tl.title, headline: story.headline, source: story.source, article: story.article_url, ...about, seconds: tl.seconds, gemini: cost ? cost.gemini.tokensUsd + cost.gemini.searchUsd : null, lines: tl.lines.map((l) => l.text) }));
+  if (process.env.GITHUB_OUTPUT) await fs.appendFile(process.env.GITHUB_OUTPUT, "slot=" + nameOf(publishAt) + "\nabout=" + ABOUT + "\n");
   console.log("::notice::Uploaded (private), publishes " + osloTime(publishAt) + ": https://studio.youtube.com/video/" + id + "/edit");
   const { createClient } = await import("@supabase/supabase-js");
   const { error } = await createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY).from("published_stories").update({ showcased_at: new Date().toISOString() }).eq("id", story.id);

@@ -38,7 +38,7 @@ The site makes and publishes its own videos; YouTube gets other ones. Everything
 - **Quality first:** no strong story (7/10 and every check passed) = no video at that time. Never lower a score to fill it. At most per-day + 2 new scripts are started a day.
 - **All videos of a day are uploaded 12 hours before its first one goes public.** A day opens 37.5 hours ahead. A run that booked a video starts the next run (job `again`), because GitHub starts far fewer scheduled runs than planned.
 - **Daily list:** a scheduled Claude session runs `node scripts/story3d/daily-list.mjs` at 07:44 Oslo time and sends the owner the links, scripts, failures and the "in a row" count.
-- **Errors are red.** A failed try is repeated by the next run; after 2 failed tries that time stays empty.
+- **Errors are red.** A failed try is repeated by the next run; after 2 failed tries that time stays empty. If only the last step failed (picture check, upload), run by hand with `publish` and `frames_from` = that run: the finished frames are reused and it does not count as a try.
 - Booked times and tries are workflow artifacts (`slot-<time>`, `try-<time>`), not database rows. Deleting a `slot-…` artifact frees its time.
 - Quota: Google now counts uploads in their own bucket, 100 a day by default. Even at the old price of 1,600 units, 3 a day = 4,800 of 10,000.
 

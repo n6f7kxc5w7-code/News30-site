@@ -105,11 +105,12 @@ export function fallbackFormats(iso) {
 
 if (import.meta.url === "file://" + process.argv[1]) {
   const out = async (o) => { for (const [k, v] of Object.entries(o)) { console.log("[slots]", k + "=" + v); if (process.env.GITHUB_OUTPUT) await fs.appendFile(process.env.GITHUB_OUTPUT, k + "=" + v + "\n"); } };
-  const showcase = process.env.SHOWCASE_FALLBACK === "true", s = await nextSlot({ lead: LEAD_HOURS + WORK_HOURS, closed: showcase });
+  const showcase = process.env.SHOWCASE_FALLBACK === "true", redo = !!process.env.FRAMES_FROM; // a finished video, only its last step again: short, and not one more try
+  const s = await nextSlot({ lead: LEAD_HOURS + (redo ? .7 : WORK_HOURS), closed: showcase || redo });
   if (!s) { console.log("::notice::3D story: " + (perDay() ? "nothing to fill: every publish time that is open now has a video or failed twice." : "STORY_SHORTS_PER_DAY is 0, nothing to do.")); await out({ go: "false" }); }
   else {
     const name = nameOf(s.at); console.log("::notice::This run makes the video for " + osloTime(s.at) + (s.tries ? " (try " + (s.tries + 1) + ")" : ""));
     const not = await avoidFor(s.at); for (const k in not) if (not[k].length) console.log("[slots] not again, " + k + ":", not[k].join(", "));
-    await out({ go: "true", at: s.at, name, not: JSON.stringify(not), mode: s.tries >= MAX_TRIES ? "fallback" : "story", showcase, formats: fallbackFormats(s.at).join(",") });
+    await out({ go: "true", at: s.at, name, not: JSON.stringify(not), mode: s.tries >= MAX_TRIES && !redo ? "fallback" : "story", showcase, formats: fallbackFormats(s.at).join(",") });
   }
 }

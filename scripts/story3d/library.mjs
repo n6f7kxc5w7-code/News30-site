@@ -377,7 +377,7 @@ export function planShots(lines, total, words = [], topic = "injury", script = {
 
   // What is written on the picture. Everything here was fact-checked.
   const overlays = [], end = (s) => at(s) + dur(s); let named = false;
-  for (const s of shots) { const l = lines[s.line]; if (!BLOCKS[s.kind].label) continue; const text = l.label || (!named ? label : ""); if (!text) continue; named = true; overlays.push({ type: "label", text, from: at(s) + (s.emerge || s.wipe ? .4 : .12), to: end(s), line: s.line }); }
+  for (const s of shots) { const l = lines[s.line]; if (!BLOCKS[s.kind].label) continue; const text = l.label || (!named ? label : ""); if (!text) continue; named = true; overlays.push({ type: "label", text, from: at(s) + (s.emerge || s.wipe ? Math.min(.4, .2 * dur(s)) : .12), to: end(s), line: s.line }); }
   if (own("speed") && script.speed && script.speed.value) { const s = shots.find((q) => q.set === "place" && /\b(miles?|kilomet\w+|mph|km)\b/i.test(lines[q.line].text)) || shots.find((q) => q.kind === "sprint"); if (s) overlays.push({ type: "speed", value: Number(script.speed.value), unit: script.speed.unit, from: at(s) + .1, to: end(s) }); }
   if (own("meter") && script.meter && script.meter.value) { const q = shots.filter((s) => ["flight", "engine"].includes(s.kind) && !s.insert); if (q[0]) overlays.push({ type: "meter", name: script.meter.name, value: Number(script.meter.value), unit: script.meter.unit, from: at(q[0]) + .15, to: end(q.reduce((l, x) => (Math.abs(at(x) - end(l)) < .01 ? x : l), q[0])) }); }
   if (own("double")) for (const s of shots) if (s.kind === "daze") overlays.push({ type: "double", from: at(s), to: end(s) });
