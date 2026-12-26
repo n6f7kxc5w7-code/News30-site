@@ -24,4 +24,29 @@ def look(samples=128, exposure=0., res=(1080, 1920), bounces=6, blur=.5, noise=.
     try: c.denoising_quality = "HIGH"
     except Exception: pass
     c.max_bounces = bounces; c.diffuse_bounces = min(3, bounces); c.glossy_bounces = min(4, bounces); c.transmission_bounces = bounces; c.transparent_max_bounces = 24; c.volume_bounces = 0; c.sample_clamp_indirect = 6; c.sample_clamp_direct = 0; c.blur_glossy = .6; c.caustics_reflective = c.caustics_refractive = False; c.use_light_tree = True
-    r.resolution_x, r.resolution_y = res; r.resolution_percentage = 100; r.use_motion_blur = blur > 0; r.motion_blur_shutter = blur; r.use_persistent_data = True; sc.view_settings.view_transform = "AgX"; sc.view_settings.look = "AgX - Medium High Contrast"; sc.view_settings.exposure = exposure; r.image_settings.file_format = "PNG"
+    r.resolution_x, r.resolution_y = res; r.resolution_percentage = 100; r.use_motion_blur = blur > 0; r.motion_blur_shutter = blur; r.use_persistent_data = True; sc.view_settings.view_transform = "AgX"; sc.view_settings.look = "AgX - High Contrast"; sc.view_settings.exposure = exposure; r.image_settings.file_format = "PNG"
+
+def lens(haze=(12, 200, .27, (.030, .078, .095)), bloom=.45, ghosts=.05, fringe=.004, streaks=0.):
+    """Haze that grows with distance, glow around lamps, lens ghosts."""
+    from bl import add
+    sc = bpy.context.scene; r = sc.render; vl = sc.view_layers[0]; vl.use_pass_mist = True; ms = sc.world.mist_settings; ms.falloff = "LINEAR"; ms.start, ms.depth = haze[0], haze[1]
+    g = bpy.data.node_groups.new("lens", "CompositorNodeTree"); g.interface.new_socket("Image", in_out="OUTPUT", socket_type="NodeSocketColor"); sc.compositing_node_group = g; r.compositor_device = "CPU"; r.use_compositing = True; r.compositor_denoise_final_quality = "HIGH"
+    rl = add(g, "CompositorNodeRLayers"); mx = add(g, "ShaderNodeMix", data_type="RGBA"); far = add(g, "ShaderNodeMath", {0: rl.outputs["Mist"], 1: haze[2]}, operation="MULTIPLY"); g.links.new(far.outputs[0], mx.inputs[0]); g.links.new(rl.outputs["Image"], mx.inputs[6]); mx.inputs[7].default_value = (*haze[3], 1); src = mx.outputs[2]
+    def glare(kind, src, **kw):
+        n = add(g, "CompositorNodeGlare"); n.inputs["Type"].default_value = kind; n.inputs["Quality"].default_value = "High"; g.links.new(src, n.inputs["Image"])
+        for k, v in kw.items(): n.inputs[k].default_value = v
+        return n.outputs[0]
+    if ghosts: src = glare("Ghosts", src, Threshold=14., Strength=ghosts)
+    if streaks: src = glare("Streaks", src, Threshold=10., Strength=streaks, Streaks=2)
+    if bloom: src = glare("Bloom", src, Threshold=1.2, Strength=bloom, Size=.6)
+    if fringe: q = add(g, "CompositorNodeLensdist"); q.inputs["Dispersion"].default_value = fringe; g.links.new(src, q.inputs["Image"]); src = q.outputs[0]
+    g.links.new(src, add(g, "NodeGroupOutput").inputs[0])
+def where(got, k):
+    """What the overlay needs: the label's point, and his head (x, y, radius), as fractions of the picture."""
+    from bpy_extras.object_utils import world_to_camera_view as see
+    sc = bpy.context.scene; cam = sc.camera; out = [.5, .5]
+    if got.get("label"): p = see(sc, cam, Vector(got["label"](k))); out = [round(p.x, 4), round(1 - p.y, 4)]
+    if got.get("head"):
+        c, r = got["head"](k); p = see(sc, cam, Vector(c)); up = cam.matrix_world.to_3x3() @ Vector((0, 1, 0)); q = see(sc, cam, Vector(c) + up * r)
+        if p.z > 0: out += [None, [round(p.x, 4), round(1 - p.y, 4), round(abs(q.y - p.y), 4)]]
+    return out

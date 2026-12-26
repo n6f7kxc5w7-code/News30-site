@@ -19,20 +19,23 @@ def lines(nt, x, y):
 def grass_colour(nt, W):
     """Mowing stripes, tired patches, paint. → colour, how much paint, how bare"""
     x, y, _ = M.xyz(nt, W); yd = .9144; st = math_(nt, "GREATER_THAN", math_(nt, "PINGPONG", y, 5 * yd), 2.5 * yd); big, mid, fine = M.noise(nt, W, .22, 4, .6), M.noise(nt, W, 1.7, 5, .62, .4), M.noise(nt, W, 19, 3)
-    g = M.mix(nt, st, (.020, .052, .014, 1), (.034, .078, .020, 1)); g = M.mix(nt, M.mul(nt, M.ramp(nt, mid, .45, .75), .55), g, (.070, .088, .022, 1)); g = M.mix(nt, M.mul(nt, M.ramp(nt, fine, .4, .7), .35), g, (.012, .035, .010, 1))
+    g = M.mix(nt, st, (.020, .052, .014, 1), (.034, .078, .020, 1)); g = M.mix(nt, M.mul(nt, M.ramp(nt, mid, .48, .78), .40), g, (.050, .074, .018, 1)); g = M.mix(nt, M.mul(nt, M.ramp(nt, fine, .4, .7), .35), g, (.012, .035, .010, 1))
     bare = M.mul(nt, M.ramp(nt, M.plus(nt, M.mul(nt, mid, .7), M.mul(nt, big, .5)), .69, .80), .85); L = M.mul(nt, lines(nt, x, y), M.ramp(nt, M.plus(nt, M.mul(nt, fine, .5), M.mul(nt, mid, .5)), .30, .46)); return g, L, bare
+FX = [0, 0, 0]          # where the real blades are
+x_ = lambda nt, W, i: M.xyz(nt, W)[i]
+fine_ = lambda nt, W: M.noise(nt, W, 90, 3, .7)
 def ground():
-    m, nt = M.new("turfbed"); W = M.pos(nt); g, L, bare = grass_colour(nt, W); s = M.untile(nt, "soil", W, 1.1); c = M.mix(nt, bare, M.mix(nt, .35, g, s), M.hsv(nt, s, .5, .9, .8)); far = M.ramp(nt, add(nt, "ShaderNodeCameraData").outputs["View Distance"], 14, 30); c = M.mix(nt, M.mul(nt, far, .5), M.mix(nt, .45, c, (.01, .02, .007, 1)), g); c = M.mix(nt, M.mul(nt, L, .92), c, (.62, .63, .60, 1))
+    m, nt = M.new("turfbed"); W = M.pos(nt); g, L, bare = grass_colour(nt, W); s = M.untile(nt, "soil", W, 1.1); s = M.mix(nt, M.mul(nt, M.ramp(nt, fine_(nt, W), .35, .65), .6), M.mix(nt, 1., s, (.10, .085, .07, 1), "MULTIPLY"), (.012, .024, .007, 1)); tips = M.mix(nt, 1., g, (.72, .78, .72, 1), "MULTIPLY"); hum = M.mix(nt, M.mul(nt, M.ramp(nt, M.noise(nt, W, 34, 4, .75), .35, .7), .55), tips, g); near = M.math_(nt, "LESS_THAN", M.math_(nt, "MAXIMUM", M.math_(nt, "ABSOLUTE", M.math_(nt, "SUBTRACT", x_(nt, W, 0), FX[0])), M.math_(nt, "ABSOLUTE", M.math_(nt, "SUBTRACT", x_(nt, W, 1), FX[1]))), FX[2]); c = M.mix(nt, near, hum, M.mix(nt, .6, g, s)); c = M.mix(nt, M.mul(nt, bare, .35), c, M.mix(nt, .5, g, s)); c = M.mix(nt, M.mul(nt, L, .92), c, (.62, .63, .60, 1))
     h = M.plus(nt, M.noise(nt, W, 60, 3, .7), M.mul(nt, M.noise(nt, W, 7, 5, .65), 2)); M.out(nt, M.bsdf(nt, c, .82, 0, .25, M.bump(nt, h, .012, .8), sheen=.1)); return m
 def blade_mat():
     m, nt = M.new("blade"); W = M.pos(nt); inst = add(nt, "ShaderNodeObjectInfo"); g, L, bare = grass_colour(nt, W); up = add(nt, "ShaderNodeAttribute", attribute_name="up").outputs["Fac"]; r = add(nt, "ShaderNodeAttribute", attribute_name="tone").outputs["Fac"]
-    c = M.mix(nt, r, M.mix(nt, 1., g, (1.9, 1.9, 1.7, 1), "MULTIPLY"), M.mix(nt, 1., g, (3.4, 2.9, 1.9, 1), "MULTIPLY")); c = M.mix(nt, math_(nt, "GREATER_THAN", r, .93), c, (.20, .16, .06, 1)); c = M.mix(nt, M.mul(nt, M.math_(nt, "SUBTRACT", 1, up), .75), c, (.006, .012, .004, 1)); c = M.mix(nt, M.mul(nt, L, M.ramp(nt, up, .15, .5)), c, (.66, .67, .64, 1))
+    c = M.mix(nt, r, M.mix(nt, 1., g, (1.5, 1.6, 1.5, 1), "MULTIPLY"), M.mix(nt, 1., g, (2.7, 2.5, 1.8, 1), "MULTIPLY")); c = M.mix(nt, math_(nt, "GREATER_THAN", r, .95), c, (.13, .11, .04, 1)); c = M.mix(nt, M.mul(nt, M.math_(nt, "SUBTRACT", 1, up), .75), c, (.006, .012, .004, 1)); c = M.mix(nt, M.mul(nt, L, M.ramp(nt, up, .15, .5)), c, (.66, .67, .64, 1))
     b = M.bsdf(nt, c, .48, 0, .35); t = add(nt, "ShaderNodeBsdfTranslucent", {"Color": c}).outputs[0]; M.out(nt, add(nt, "ShaderNodeMixShader", {0: .28, 1: b, 2: t}).outputs[0]); return m
 def blades(area, near=1., seed=0, flat=(), lift=1.):
     """Real grass over a rectangle (x0, y0, x1, y1), thickest where near. flat: (x, y, r) places where it is trodden down."""
     r = np.random.default_rng(seed); mt = blade_mat(); src = []
     for k in range(4):
-        n = 5200; P = r.uniform(-.5, .5, (n, 2)); H = r.gamma(9, .0036, n) * lift; a = r.uniform(0, 2 * np.pi, n); lean = r.gamma(2, .16, n); w = r.uniform(.0011, .0021, n); d = np.stack([np.cos(a), np.sin(a)], 1); s = np.stack([-d[:, 1], d[:, 0]], 1); V, U, T = [], [], []; tone = r.random(n)
+        n = int(7800 * near); P = r.uniform(-.5, .5, (n, 2)) + r.normal(0, .07, (n, 2)); H = r.gamma(9, .0041, n) * lift; a = r.uniform(0, 2 * np.pi, n); lean = r.gamma(2, .16, n); w = r.uniform(.0011, .0021, n); d = np.stack([np.cos(a), np.sin(a)], 1); s = np.stack([-d[:, 1], d[:, 0]], 1); V, U, T = [], [], []; tone = r.random(n)
         for u, wd in ((0, 1.), (.4, .95), (.75, .62), (1, .06)): b = lean * u * u; c = P + d * (H * b * .9)[:, None]; z = H * (u - .32 * b * u); V += [np.c_[c - s * (w * wd)[:, None], z], np.c_[c + s * (w * wd)[:, None], z]]; U += [np.full(n, u)] * 2; T += [tone] * 2
         V = np.concatenate(V); i = np.arange(n); F = np.concatenate([np.stack([i + 2 * q * n, i + (2 * q + 1) * n, i + (2 * q + 3) * n, i + (2 * q + 2) * n], 1) for q in range(3)]); me = bpy.data.meshes.new("blades"); me.from_pydata(V.tolist(), [], F.tolist()); me.polygons.foreach_set("use_smooth", [True] * len(F)); me.materials.append(mt)
         for nm, x in (("up", np.concatenate(U)), ("tone", np.concatenate(T))): me.attributes.new(nm, "FLOAT", "POINT").data.foreach_set("value", x.astype(np.float32))
@@ -44,11 +47,11 @@ def led(name, words, power=2.2, speed=.6):
     m, nt = M.new(name); uv = M.pos(nt, "uv"); x, y, _ = M.xyz(nt, uv); d = M.mul(nt, math_(nt, "SINE", M.mul(nt, x, 900)), math_(nt, "SINE", M.mul(nt, y, 160))); M.out(nt, add(nt, "ShaderNodeEmission", {0: words, 1: M.plus(nt, power * .85, M.mul(nt, d, power * .15))}).outputs[0]); return m
 
 class Stadium:
-    def __init__(s, frames, focus=(18, 0), seed=3, crowd=1., mood="tense", near=True, grass=7.5, fps=24):
+    def __init__(s, frames, focus=(18, 0), seed=3, crowd=1., mood="tense", near=True, grass=9., fps=24, cast=True):
         """focus: where on the field the camera is busy: the grass is real there."""
         s.n, s.r, s.fps = frames, np.random.default_rng(seed), fps; fx, fy = focus; s.f = focus; s.near = near
         m = dict(conc=M.surf("concrete", "#6d7678", 1.2, dirt=.6, wear=.3), dark=M.surf("concrete", "#3a4448", 1.6, dirt=.7), step=M.surf("concrete", "#59646a", 1., dirt=.7, wear=.5), steel=M.paint("#5b666b", .38, .5, .5, .6), black=M.paint("#15191b", .45, .3, .35), white=M.paint("#d9d6cc", .4, .5, .35), teal=M.paint("#1f5a63", .42, .45, .4), seat=M.paint("#1c4b54", .36, .35, .2, rust=0), seat2=M.paint("#b98a34", .36, .35, .2, rust=0), amber=M.paint("#F2A93B", .4, .35, .4), orange=M.paint("#d9571f", .5, .3, .2, rust=0), rubber=M.paint("#1b1d1f", .75, .4, 0, rust=0), track=M.surf("concrete", "#4b4f50", .8, dirt=.5, wet=.55), red=M.paint("#8c4a35", .45, .4, .4), cloth=M.surf("linen", "#e9e4d8", 1, dirt=.3), wood=M.surf("oak", None, 1), pad=M.paint("#1f5a63", .55, .35, 0, rust=0), glassy=M.glass(), cream=M.paint("#cfc9b8", .5, .5, .3), lamp=M.glow((1, .93, .80), 60), lampsoft=M.glow((1, .90, .74), 9), screen=M.glow((.35, .8, .9), 2.5), bottle=M.paint("#e8e6df", .3, .1, 0, rust=0))
-        s.m = m; s.b = Build("stad", m); s.ground(grass); s.bowl(); s.sideline() if near else None; s.crowd(crowd, mood); s.roof(); s.b.done()
+        s.m = m; s.b = Build("stad", m); FX[:] = [fx, fy, grass]; s.cast = cast; s.ground(grass); s.bowl(); s.sideline() if near else None; s.crowd(crowd, mood); s.roof(); s.b.done()
     def ground(s, g):
         me = bpy.data.meshes.new("field"); me.from_pydata([(-HW - 6, -58, 0), (HW + 2.6, -58, 0), (HW + 2.6, 58, 0), (-HW - 6, 58, 0)], [], [(0, 1, 2, 3)]); me.materials.append(ground()); link(bpy.data.objects.new("field", me)); s.b.box("track", (STAND - 3.4, 0, -.06), (6.9, 130, .10)); s.b.box("track", (-STAND + 1, 0, -.06), (4, 130, .10)); s.b.box("track", (0, -61, -.06), (80, 6, .10)); s.b.box("track", (0, 61, -.06), (80, 6, .10))
         if g: fx, fy = s.f; s.lawn = blades((max(-HW - 5, fx - g), fy - g, min(HW + 2.5, fx + g), fy + g))
@@ -69,6 +72,13 @@ class Stadium:
             for x0, z0, n, ri, ru in ((STAND, 1.35, 20, .40, .82), (STAND + 15, 12.6, 17, .56, .80)): tier((0, 0, 0), turn, side, x0, z0, n, ri, ru)
         for sy, turn in ((1, 90), (-1, -90)):
             for x0, z0, n, ri, ru in ((66, 1.35, 18, .40, .82), (80, 12.4, 14, .56, .80)): tier((0, 0, 0), turn, 58, x0, z0, n, ri, ru)
+        for sx in (1, -1):          # the corners, so the bowl closes
+            for sy in (1, -1):
+                for k, (n, ri, ru, x0, z0, ln) in enumerate(((16, .40, .82, 4, 1.35, 21), (14, .56, .80, 19, 12.5, 33))): t = math.degrees(math.atan2(sy, sx)); tier((sx * 34, sy * 53, 0), t, ln, x0, z0, n, ri, ru)
+                b.place((sx * 34, sy * 53, 0), (0, 0, math.degrees(math.atan2(sy, sx)))); b.box("dark", (3.9, 0, .62), (.24, 21, 1.24)); b.box("conc", (18.7, 0, 11.6), (.45, 33, 2.1), bevel=.04); b.box("dark", (34, 0, 14), (.5, 46, 26)); b.box(M.glow((.02, .10, .12), .9, "led1"), (18.44, 0, 11.6), (.05, 33, 1.25), bevel=0); b.pipe("steel", [(33, 0, 0), (33, 0, 34)], .35, 16); b.box("black", (31.6, 0, 35), (.5, 7.4, 4.2), (0, -28, 0), .05)
+                for i in range(6):
+                    for j in range(3): b.cyl("lamp", (31.25 + .5 * (j - 1), -3 + i * 1.2, 35 - (j - 1) * 1.25), .42, .05, rot=(0, -118, 0), seg=20)
+                b.place()
         # The wall in front, padded, with a lit ribbon; fronts of the upper tier.
         for sx in (1, -1):
             b.box("dark", (sx * (STAND - .10), 0, .62), (.22, side, 1.24)); [b.box("pad", (sx * (STAND - .27), y, .50), (.14, 2.30, .92), bevel=.045) for y in np.arange(-side / 2 + 1.2, side / 2, 2.36)]; b.box("steel", (sx * (STAND - .10), 0, 1.27), (.34, side, .06)); b.pipe("steel", [(sx * (STAND - .05), -side / 2, 1.72), (sx * (STAND - .05), side / 2, 1.72)], .028); [b.pipe("steel", [(sx * (STAND - .05), y, 1.28), (sx * (STAND - .05), y, 1.72)], .02) for y in np.arange(-side / 2, side / 2 + 1, 2.)]
@@ -82,7 +92,7 @@ class Stadium:
         for sx in (1, -1):
             for x, z, h, step, size in ((STAND - .36, .62, .62, 7.4, .40), (STAND + 14.44, 11.6, 1.25, 13, .82)):
                 for i, y in enumerate(np.arange(-48, 48, step)):
-                    k = (i * 3 + (sx > 0) + int(z)) % len(BOARDS); amber = k % 3 == 1; bg = M.glow(((.9, .42, .06) if amber else (.02, .10, .12) if k % 3 else (.10, .30, .34)), 1.15 if amber else .9, "led%d" % (k % 3)); fg = M.glow((.02, .05, .06) if amber else (1, .86, .62), .5 if amber else 2.6, "ledt"); s.b.box(bg, (sx * x, y + step / 2, z), (.05, step - .12, h), bevel=0); text(BOARDS[k], fg, (sx * (x - .035), y + step / 2, z - .02), size, (90, 0, -90 * sx), 0, space=1.05)
+                    k = (i * 3 + (sx > 0) + int(z)) % len(BOARDS); amber = k % 3 == 1; bg = M.glow(((.95, .36, .035) if amber else (.02, .10, .12) if k % 3 else (.10, .30, .34)), 1.0 if amber else .9, "led%d" % (k % 3)); fg = M.glow((.012, .03, .035) if amber else (1, .86, .62), .4 if amber else 2.6, "ledt"); s.b.box(bg, (sx * x, y + step / 2, z), (.05, step - .12, h), bevel=0); text(BOARDS[k], fg, (sx * (x - .035), y + step / 2, z - .02), size, (90, 0, -90 * sx), 0, space=1.05)
     def crowd(s, share, mood):
         mix = dict(tense=dict(cheer=2, clap=3, phone=3, shock=2, point=2, shout=4, crossed=3, talk=4, watch=6, sit=5), wild=dict(cheer=8, clap=4, phone=4, point=2, shout=4, talk=1, watch=2), hush=dict(shock=8, phone=3, crossed=4, talk=3, watch=6, point=2, sit=4))[mood]; src = folk.kinds(s.n, mix, 30, s.fps, seed=11); r = s.r; P, R, S, K = [], [], [], []; fx, fy = s.f; seat = []
         for q, p, x, z, L in s.rows:
@@ -129,27 +139,57 @@ class Stadium:
         """A big lens in a photographer's hands."""
         c = Build("cam", s.m); c.box("black", (0, 0, 0), (.15, .09, .11), bevel=.015); c.box("black", (0, .01, .07), (.07, .07, .05), bevel=.012); c.cyl("black", (0, -.04, 0), .042, .20, .055, rot=(90, 0, 0)); c.cyl("cream", (0, -.24, 0), .058, .12, .068, rot=(90, 0, 0)); c.cyl("glassy", (0, -.355, 0), .060, .008, rot=(90, 0, 0)); e = link(bpy.data.objects.new("hold", None)); e.parent = o; [setattr(x, "parent", e) for x in c.done()]
         for i, f in enumerate(q.frames): h = f["head"]; p = h[1] + h[0] @ np.array([0, -.19, .055]); R = h[0]; e.location = p; e.rotation_mode = "QUATERNION"; e.rotation_quaternion = __import__("mathutils").Matrix(R.tolist()).to_quaternion(); e.keyframe_insert("location", frame=i - 1); e.keyframe_insert("rotation_quaternion", frame=i - 1)
+    # ── the scoreboard ──
+    def board(s, clock="1:10", score=("21", "21"), period="4TH", y=-79, z=21.5):
+        """Rows of diodes in a steel frame, on two legs behind the end stand."""
+        b = s.b; W, H = 21., 9.4; b.box("black", (0, y, z), (W, .9, H), bevel=.06); [b.box("steel", (0, y + .42, z + k * (H / 2 + .12)), (W + .5, 1.2, .26), bevel=.03) for k in (-1, 1)]; [b.box("steel", (k * (W / 2 + .12), y + .42, z), (.26, 1.2, H + .5), bevel=.03) for k in (-1, 1)]
+        for x in (-6.4, 6.4): b.truss("steel", (x, y - .9, 0), (x, y - .9, z + H / 2 + 1), 1.1, 16, .07)
+        b.box("steel", (0, y + 1.0, z - H / 2 - .7), (W, 1.3, .07)); [b.pipe("steel", [(-W / 2, y + 1.6, z - H / 2 - .7 + k), (W / 2, y + 1.6, z - H / 2 - .7 + k)], .03, 6) for k in (.55, 1.05)]; [b.pipe("steel", [(x, y + 1.6, z - H / 2 - .7), (x, y + 1.6, z - H / 2 + .35)], .03, 6) for x in np.arange(-W / 2, W / 2 + .1, 1.75)]
+        for x in np.arange(-8, 9, 4): b.box("lampsoft", (x, y + 1.5, z + H / 2 + .75), (.9, .26, .12), (25, 0, 0), 0); b.pipe("black", [(x, y + .5, z + H / 2 + .2), (x, y + 1.5, z + H / 2 + .78)], .03, 6)
+        m, nt = M.new("diodes"); W_ = M.pos(nt); x, _, zz = M.xyz(nt, W_); cell = lambda q: math_(nt, "ABSOLUTE", math_(nt, "SUBTRACT", math_(nt, "FRACT", M.mul(nt, q, 11.)), .5)); d = math_(nt, "LESS_THAN", math_(nt, "SQRT", M.plus(nt, math_(nt, "POWER", cell(x), 2), math_(nt, "POWER", cell(zz), 2))), .38); k = M.plus(nt, .10, M.mul(nt, d, .9))
+        def lit(col, p): q, t = M.new("diode"); W2 = M.pos(t); x, _, zz = M.xyz(t, W2); c_ = lambda v: math_(t, "ABSOLUTE", math_(t, "SUBTRACT", math_(t, "FRACT", M.mul(t, v, 11.)), .5)); d = math_(t, "LESS_THAN", math_(t, "SQRT", M.plus(t, math_(t, "POWER", c_(x), 2), math_(t, "POWER", c_(zz), 2))), .40); M.out(t, add(t, "ShaderNodeEmission", {0: M.rgba(col), 1: M.mul(t, M.plus(t, .16, d), p)}).outputs[0]); q.cycles.emission_sampling = "NONE"; return q
+        am, wh, dim = lit((1, .55, .12), 7.), lit((1, .95, .86), 5.), lit((.45, .9, .95), 2.2); f = y + .47; s.clock = []; put = lambda t, x, zz, sz, q: text(t, q, (x, f, zz), sz, (90, 0, 180), .0, space=1.06)
+        s.clock = [put(t, 0, z + 1.9, 4.0, am) for t in clock] if isinstance(clock, (list, tuple)) else [put(clock, 0, z + 1.9, 4.0, am)]
+        put("HOME", 7.0, z + 2.9, 1.25, dim); put("AWAY", -7.0, z + 2.9, 1.25, dim); put(score[0], 7.0, z - .6, 4.2, wh); put(score[1], -7.0, z - .6, 4.2, wh); put(period, 0, z - 2.1, 1.9, wh); [b.box("lampsoft" if k < 3 else "black", (-1.5 + k * 1., f, z - 3.7), (.5, .03, .5), bevel=0) for k in range(4)]; b.box("teal", (0, f - .02, z + .02), (W - 1, .02, .05), bevel=0)
+        L = bpy.data.lights.new("glow", "AREA"); L.shape = "RECTANGLE"; L.size, L.size_y = W, H; L.energy = 2600; L.color = (1, .72, .42); o = link(bpy.data.objects.new("glow", L)); o.location = (0, y + 1.2, z); o.rotation_euler = (math.radians(90), 0, math.radians(0)); o.visible_camera = False; o.location.y = y + .7
     # ── above ──
     def roof(s):
         b, r = s.b, s.r
         for sx in (1, -1):
             for y in np.arange(-48, 49, 12.): b.truss("steel", (sx * (STAND + 29), y, 25), (sx * (STAND + 7.5), y, 29.5), 1.3, 9, .06); b.pipe("steel", [(sx * (STAND + 29.5), y, 0), (sx * (STAND + 29), y, 25.5)], .30, 16)
-            b.truss("steel", (sx * (STAND + 8), -50, 29.3), (sx * (STAND + 8), 50, 29.3), 1.5, 40, .06); b.sheet("dark", [(sx * (STAND + 7), -51, 30.4), (sx * (STAND + 30), -51, 26.2), (sx * (STAND + 30), 51, 26.2), (sx * (STAND + 7), 51, 30.4)]); s.lamps = getattr(s, "lamps", [])
+            b.truss("steel", (sx * (STAND + 8), -50, 29.3), (sx * (STAND + 8), 50, 29.3), 1.5, 40, .06); b.sheet("dark", [(sx * (STAND + 7), -51, 30.4), (sx * (STAND + 30), -51, 26.2), (sx * (STAND + 30), 51, 26.2), (sx * (STAND + 7), 51, 30.4)]); s.lamps = getattr(s, "lamps", []); under = lambda q: 30.4 - (q - 7) * 4.2 / 23 - .06
+            for q in np.arange(9, 30, 2.6): b.beam("steel", (sx * (STAND + q), -51, under(q) - .12), (sx * (STAND + q), 51, under(q) - .12), .10, .24)
+            for y in np.arange(-48, 49, 6.): b.beam("conc", (sx * (STAND + 8), y, under(8) - .05), (sx * (STAND + 29), y, under(29) - .05), .14, .10)
+            for y in np.arange(-45, 46, 12.):
+                for q in (13., 22.): b.box("lampsoft", (sx * (STAND + q), y, under(q) - .30), (.30, 1.7, .07), bevel=0); b.pipe("black", [(sx * (STAND + q), y - 6, under(q) - .27), (sx * (STAND + q), y + 6, under(q) - .27)], .03, 6)
+            b.box("steel", (sx * (STAND + 9.2), 0, 27.0), (1.1, 98, .06)); [b.pipe("steel", [(sx * (STAND + 9.2 + k), -49, 28), (sx * (STAND + 9.2 + k), 49, 28)], .025, 6) for k in (-.55, .55)]; [b.box("black", (sx * (STAND + 9.2), y, 26.5), (.7, .7, 1.0), (0, 0, 0), .04) for y in np.arange(-36, 37, 12)]
             for y in (-40, -24, -8, 8, 24, 40):          # banks of floodlights that really light the field
                 for i in range(7):
                     for j in range(2): p = (sx * (STAND + 6.9 - .25 * j), y - 2.7 + i * .9, 28.3 - .85 * j); b.cyl("black", p, .34, .30, .30, rot=(0, sx * 48, 0), seg=20); d = Vector((-sx * .74, 0, -.67)); b.cyl("lamp", Vector(p) + d * .012, .27, .02, rot=(0, -sx * 132 if sx > 0 else 132, 0), seg=20)
                 s.lamps.append((sx * (STAND + 6.6), y, 27.8))
+        s.board()
         # Goal posts and flags at the far end.
         for sy in (1, -1):
             b.pipe("amber", [(0, sy * 57, 0), (0, sy * 57, 2.0), (0, sy * 56.3, 2.8), (0, sy * 55, 3.05)], .10, 20); b.pipe("amber", [(-2.82, sy * 55, 3.05), (2.82, sy * 55, 3.05)], .08, 16); [b.pipe("amber", [(x, sy * 55, 3.05), (x, sy * 55, 13.5)], .055, 14) for x in (-2.82, 2.82)]
         for i, x in enumerate(np.arange(-24, 25, 8.)): b.pipe("steel", [(x, -93, 21), (x, -93, 29)], .06, 10)
 
+def digits(txt, loc, size, mat, turn, col=None): return text(txt, mat, loc, size, (90, 0, turn), 0, space=1.02)
+def shafts(st, focus, strength=.05):
+    """Light you can see in the damp air: soft cones under each bank."""
+    m, nt = M.new("shaft"); t = add(nt, "ShaderNodeAttribute", attribute_name="fade").outputs["Fac"]; W = M.pos(nt); f = add(nt, "ShaderNodeLayerWeight", {"Blend": .5}).outputs["Facing"]; edge = math_(nt, "POWER", M.inv(nt, f), 2.2); n = M.ramp(nt, M.noise(nt, W, .16, 4, .6), .25, .8, .35, 1.); s = M.mul(nt, t, edge, n, strength); e = add(nt, "ShaderNodeEmission", {0: (.95, .93, .84, 1), 1: s}).outputs[0]; M.out(nt, add(nt, "ShaderNodeAddShader", {0: e, 1: add(nt, "ShaderNodeBsdfTransparent").outputs[0]}).outputs[0]); m.cycles.emission_sampling = "NONE"
+    for i, p in enumerate(st.lamps):
+        a = Vector(p); b = Vector((focus[0] * .5 - p[0] * .12, p[1] * .6 + focus[1] * .4, 0)); q = (b - a).to_track_quat("Z", "Y").to_matrix(); L = (b - a).length; v, f, w = [], [], []
+        for j, u in enumerate(np.linspace(0, 1, 9)):
+            for k in range(32): an = 2 * math.pi * k / 32; v.append(a + q @ Vector((math.cos(an) * (1.2 + 8.5 * u), math.sin(an) * (3.0 + 7.5 * u), L * u))); w.append((1 - u) ** 1.7)
+        f = [(j * 32 + k, j * 32 + (k + 1) % 32, (j + 1) * 32 + (k + 1) % 32, (j + 1) * 32 + k) for j in range(8) for k in range(32)]; me = bpy.data.meshes.new("shaft"); me.from_pydata([tuple(x) for x in v], [], f); me.attributes.new("fade", "FLOAT", "POINT").data.foreach_set("value", np.array(w, np.float32)); me.polygons.foreach_set("use_smooth", [True] * len(f)); me.materials.append(m); o = link(bpy.data.objects.new("shaft", me)); o.visible_shadow = o.visible_diffuse = o.visible_glossy = False
 def flood(st, focus, key=1., cam=(0, 0, 0), warm=1.):
     """The light: two sides of floodlights, one of them the key; plus a weak sky."""
     sc = bpy.context.scene; F = Vector((*focus, .9)); out = []
     for i, p in enumerate(st.lamps):
         if abs(p[1] - focus[1]) > 34: continue
         L = bpy.data.lights.new("flood", "SPOT"); L.energy = 52000 * key * (1.0 if p[0] > 0 else .8); L.shadow_soft_size = .9; L.spot_size = math.radians(74); L.spot_blend = .8; L.color = (1, .93, .82) if p[0] > 0 else (.86, .94, 1); o = link(bpy.data.objects.new("flood", L)); o.location = p; o.rotation_euler = (Vector((focus[0] * .6, p[1] * .55 + focus[1] * .45, 0)) - Vector(p)).to_track_quat("-Z", "Y").to_euler(); out.append(o)
+    for sy in (1, -1):
+        L = bpy.data.lights.new("spill", "AREA"); L.shape = "RECTANGLE"; L.size, L.size_y = 60, 4; L.energy = 13000; L.color = (1, .90, .76); o = link(bpy.data.objects.new("spill", L)); o.location = (0, sy * 48, 24); o.rotation_euler = (Vector((0, sy * 80, 6)) - o.location).to_track_quat("-Z", "Y").to_euler(); o.visible_camera = False; out.append(o)
     for sx in (1, -1):         # light that spills into the stands
-        L = bpy.data.lights.new("spill", "AREA"); L.shape = "RECTANGLE"; L.size, L.size_y = 4, 96; L.energy = 9000; L.color = (1, .90, .76); o = link(bpy.data.objects.new("spill", L)); o.location = (sx * 20, 0, 24); o.rotation_euler = (Vector((sx * 46, 0, 6)) - o.location).to_track_quat("-Z", "Y").to_euler(); o.visible_camera = False; out.append(o)
+        L = bpy.data.lights.new("spill", "AREA"); L.shape = "RECTANGLE"; L.size, L.size_y = 4, 96; L.energy = 15000; L.color = (1, .90, .76); o = link(bpy.data.objects.new("spill", L)); o.location = (sx * 20, 0, 24); o.rotation_euler = (Vector((sx * 46, 0, 6)) - o.location).to_track_quat("-Z", "Y").to_euler(); o.visible_camera = False; out.append(o)
     w = bpy.data.worlds.new("night"); sc.world = w; w.use_nodes = True; nt = w.node_tree; nt.nodes.clear(); d = add(nt, "ShaderNodeTexCoord").outputs["Generated"]; z = M.xyz(nt, d)[2]; n = M.noise(nt, d, 3.2, 7, .62, .5); c = M.mix(nt, M.ramp(nt, z, 0, .5), (.030, .045, .055, 1), (.004, .008, .013, 1)); c = M.mix(nt, M.mul(nt, M.ramp(nt, n, .46, .74), M.ramp(nt, z, .9, .05), .8), c, (.050, .052, .050, 1)); add(nt, "ShaderNodeOutputWorld", {"Surface": add(nt, "ShaderNodeBackground", {0: c, 1: 1.}).outputs[0]}); return out

@@ -9,6 +9,7 @@ frame and written to a cache, so everything on a figure can lag, swing and fold.
 import os, sys, json, gzip, struct, tempfile
 import numpy as np, bpy
 from scipy import sparse
+import scipy.sparse.linalg
 HERE = os.path.dirname(os.path.abspath(__file__)); UP = os.path.dirname(HERE); sys.path[:0] = [HERE, UP]
 import scene, outfits, mat as M
 from rig import Puppet, Skin, sparse as sparse_
@@ -99,7 +100,9 @@ class Figure:
                 if sim is not None and last is not None: Y = sim.go(last, X, max(T[i] - T[i - 1], 1e-4), rng)
                 else: Y = X
                 last = X
-                if i in ks: out.append(Y)
+                if i in ks:
+                    if p.get("heal"): i_, b_, lu, Ab = p["heal"]; Y = Y.copy(); Y[i_] = lu.solve(-(Ab @ Y[b_]))
+                    out.append(Y)
             if sim is not None: sim.x = None
             cached(p["o"], np.stack(out).astype(np.float32), first)
         return s
@@ -112,6 +115,20 @@ class Figure:
                 o.hide_render = h; o.keyframe_insert("hide_render", frame=f)
 
 FREE = {"jersey": .040, "tee": .034, "pants": .020, "shorts": .034, "trousers": .026, "overall": .026, "jacket": .018, "shirt": .012, "suit": .022, "coat": .04, "gown": .05}
+def drape(X, X1, neck, torso):
+    """A shirt spans the hollows of a chest and hangs from its highest parts: every
+    height is the taut outline round the body, and that outline changes slowly."""
+    from scipy.ndimage import gaussian_filter, maximum_filter1d
+    from scipy.interpolate import LinearNDInterpolator, RegularGridInterpolator
+    from scipy.spatial import ConvexHull
+    zc = np.linspace(X[:, 2].min(), X[:, 2].max(), 30); yc = lambda z: np.interp(z, zc, np.convolve(np.pad([np.mean(X[(np.abs(X[:, 2] - q) < .04) & (np.abs(X[:, 0]) < .12), 1]) for q in zc], 2, "edge"), np.ones(5) / 5, "valid"))
+    q = torso > .6; dx, dy = X[:, 0], X[:, 1] - yc(X[:, 2]); th, r = np.arctan2(dy, dx), np.hypot(dx, dy); TH = np.linspace(-np.pi, np.pi, 145)[:-1]; Z = np.linspace(X[q, 2].min(), X[q, 2].max(), 70); P = np.concatenate([np.stack([th[q] + k * 2 * np.pi, X[q, 2] * 6], 1) for k in (-1, 0, 1)]); f = LinearNDInterpolator(P, np.tile(r[q], 3)); G = f(*np.meshgrid(TH, Z * 6)); col = np.nanmean(G, 1, keepdims=True); G = np.where(np.isnan(G), col, G); R = G.copy()
+    for i in range(len(Z)):
+        p = np.stack([np.cos(TH), np.sin(TH)], 1) * G[i][:, None]; h = ConvexHull(p); n = h.equations; R[i] = np.min(np.where(np.stack([np.cos(TH), np.sin(TH)], 1) @ n[:, :2].T > 1e-6, -n[:, 2] / np.maximum(np.stack([np.cos(TH), np.sin(TH)], 1) @ n[:, :2].T, 1e-6), 9), 1)
+    pad = lambda g: np.concatenate([g[:, -30:], g, g[:, :30]], 1); gs = lambda g, a, b: gaussian_filter(pad(g), (a, b), mode="nearest")[:, 30:-30]
+    s_ = gs(R, 7.5, 7.)
+    for _ in range(5): s_ = s_ + gs(np.maximum(0, G - .003 - s_), 5., 5.) * 1.35
+    s_ = gs(s_, 2.5, 2.5); w = np.clip(step(.35, .95, torso) * neck, 0, 1); rn = RegularGridInterpolator((Z, np.concatenate([TH, [np.pi]])), np.concatenate([s_, s_[:, :1]], 1), bounds_error=False, fill_value=None)(np.stack([np.clip(X1[:, 2], Z[0], Z[-1]), np.arctan2(X1[:, 1] - yc(X1[:, 2]), X1[:, 0])], 1)); X = X1; dx, dy = X[:, 0], X[:, 1] - yc(X[:, 2]); r = np.hypot(dx, dy); k = 1 + w * (rn / np.maximum(r, 1e-6) - 1); return np.stack([dx * k, yc(X[:, 2]) + dy * k, X[:, 2]], 1)
 class Runner(Figure):
     """The mannequin with his hair and clothes from scene.figure: same shapes, same colours."""
     def __init__(s, sc, look, rival=False, fine=1):
@@ -122,25 +139,31 @@ class Runner(Figure):
             wi, ww = weights(o); sim = None
             if n.startswith("hair"): c, r = np.array(D["head"][0]), np.array(D["head"][1]); w = np.clip((np.linalg.norm((coords(o) - c) / r, axis=1) - 1.03) / .32, 0, 1) ** 1.2; sim = Swing(w)
             elif garment:
-                X = coords(o); z, y = X[:, 2], X[:, 1]; m = np.exp(-((z - .37) / .15) ** 4) * (np.abs(X[:, 0]) < .22) * (y < -.02) if n in ("jersey", "tee", "overall", "shirt", "coat", "gown", "suit") else 0 * z; L = Smooth(edges(o), len(X), 1).L
-                X0, N0 = X, normals(X, tris(o), len(X))
-                for _ in range(420): X = X + (.6 * m)[:, None] * (L @ X - X); X = X + N0 * np.maximum(0, -.005 - ((X - X0) * N0).sum(1))[:, None]      # cloth spans the chest instead of tracing it
+                X = coords(o)
+                if n in ("jersey", "tee", "overall", "shirt", "coat", "gown", "suit"):       # cloth spans the chest instead of tracing it
+                    X1 = X; L = Smooth(edges(o), len(X), 1).L; m = (np.exp(-((X[:, 2] - .38) / .13) ** 4) * np.exp(-(X[:, 0] / .19) ** 6) * (X[:, 1] < .0))[:, None]          # the body under it has knots of tiny faces: even them out
+                    for _ in range(400): X1 = X1 + .6 * m * (L @ X1 - X1)
+                    X = drape(X, X1, step(.02, .06, attr(o, "neck")), 1 - sum((ww * (wi == k)).sum(1) for k, q in enumerate(s.names) if q.startswith(("upperarm", "shoulder", "lowerarm"))))
+                    if n == "jersey": X = X - normals(X, tris(o), len(X)) * (.010 * step(.135, .095, X[:, 2]))[:, None]        # tucked in
+                    ed = edges(o); Xo = coords(o); le = np.linalg.norm(Xo[ed[:, 0]] - Xo[ed[:, 1]], axis=1); le = np.bincount(ed.ravel(), np.repeat(le, 2), len(X)) / np.maximum(np.bincount(ed.ravel(), minlength=len(X)), 1); q = np.where((Xo[:, 1] < -.03) & (np.abs(Xo[:, 0] - .09) < .06) & (np.abs(Xo[:, 2] - .38) < .09))[0]; k = q[np.argsort(le[q])[:6]]; s.knot = X[k].mean(0)
                 o.data.vertices.foreach_set("co", X.astype(np.float32).ravel()); o.data.update(); sim = s.cloth(o, n)
+            elif n == "neck": X = coords(o); k = step(.612, .575, X[:, 2])[:, None]; X = np.concatenate([X[:, :2] * (1 - .42 * k) + [[0, .002]] * k, X[:, 2:] - .012 * k], 1); o.data.vertices.foreach_set("co", X.astype(np.float32).ravel()); o.data.update()
             elif n == "belt": X = coords(o); r = X.reshape(4, -1, 3); c = r[0].mean(0); d = r[0] - c; d[:, 2] = 0; d /= np.linalg.norm(d, axis=1, keepdims=True); r[1] = r[0] + d * .0075; r[2] = r[0] + d * .0075 + (r[2] - r[1]) * [0, 0, 1]; o.data.vertices.foreach_set("co", X.astype(np.float32).ravel()); o.data.update()
-            s.part(o, wi, ww, 9 if soft else 0, sim)
+            s.part(o, wi, ww, 9 if soft else 0, sim); s.parts[-1]["heal"] = getattr(s, "heal", None) if garment else None; s.heal = None
             if fine and (soft or garment): q = o.modifiers.new("sub", "SUBSURF"); q.levels = q.render_levels = fine
-        # Shoulders under the collar, so nobody looks into an empty shirt.
-        v, f = [], []; ring = [(.600, .066), (.585, .077), (.570, .090), (.556, .102), (.540, .110), (.520, .112)]
-        for z, r in ring: v += [(r * np.cos(a) * 1.08, r * np.sin(a) * (.80 if np.sin(a) < 0 else .95) - .024, z - .10 * abs(np.cos(a)) * max(0, r - .09)) for a in np.linspace(0, 2 * np.pi, 48, endpoint=False)]
-        f = [(i * 48 + j, i * 48 + (j + 1) % 48, (i + 1) * 48 + (j + 1) % 48, (i + 1) * 48 + j) for i in range(len(ring) - 1) for j in range(48)]; grey = next(m for o in s.objs for m in o.data.materials if m.name.startswith("grey")); y = scene.mesh_obj("yoke", v, f, [grey]); n = len(v); wi, ww = np.zeros((n, 5), int), np.zeros((n, 5)); wi[:, 0], wi[:, 1] = s.names.index("spine01"), s.names.index("neck01"); ww[:, 1] = np.clip((np.array(v)[:, 2] - .55) / .05, 0, .5); ww[:, 0] = 1 - ww[:, 1]; s.part(y, wi, ww)
+        # His own chest and shoulders under the collar, so nobody looks into an empty shirt.
+        V = np.array(D["body"]["v"], float).reshape(-1, 3); BF = D["body"]["f"]; wb = sparse_(D["weights"]["body"]); T_ = np.array([(q[0], q[1], q[2]) for q in BF] + [(q[0], q[2], q[3]) for q in BF if len(q) > 3]); Nb = normals(V, T_, len(V)); deep = step(.545, .50, V[:, 2])[:, None]; Vi = V - Nb * (.0005 + .009 * deep); ok = (V[:, 2] > .40) & (V[:, 2] < .66) & (np.abs(V[:, 0]) < .185); keep = [q for q in BF if all(ok[i] for i in q)]; used = np.unique([i for q in keep for i in q]); at_ = -np.ones(len(V), int); at_[used] = np.arange(len(used)); grey = next(m for o in s.objs for m in o.data.materials if m.name.startswith("grey")); y = scene.mesh_obj("yoke", Vi[used].tolist(), [tuple(int(at_[i]) for i in q) for q in keep], [grey]); s.part(y, wb[0][used], wb[1][used], 0)
         bpy.data.objects.remove(arm); s.shade(); s.trunk(np.array(D["body"]["v"], float), *sparse_(D["weights"]["body"]), np.array(D["head"][0]), np.array(D["head"][1]))
     def cloth(s, o, n):
         X = coords(o); hem, neck, z = attr(o, "hem"), attr(o, "neck"), X[:, 2]; f = np.full(len(X), FREE.get(n, .02)); f *= step(.03, .10, neck)
         if n in ("jersey", "tee", "overall", "shirt"): f *= step(.115, .20, z) if n != "tee" else 1
         if n == "jersey": sh = D["bones"]["upperarm01.L"]["head"]; f *= 1 - .75 * np.exp(-((np.abs(X[:, 0]) - sh[0] * .95) / .075) ** 2 - ((z - sh[2] - .02) / .09) ** 2)
+        s.heal = None
+        if getattr(s, "knot", None) is not None:          # the patch over the knot is a smooth skin between its edges
+            I = np.min([np.linalg.norm((X - s.knot * [k, 1, 1]) * [1, .5, 1], axis=1) for k in (-1, 1)], 0) < .050; Q = Smooth(edges(o), len(X), 1).L - sparse.identity(len(X)); A_ = (Q.T @ Q).tocsr(); i, b = np.where(I)[0], np.where(~I)[0]; s.heal = (i, b, sparse.linalg.splu(A_[i][:, i].tocsc()), A_[i][:, b]); s.knot = None
         if n in ("pants", "shorts", "trousers"): f *= step(.075, .0, z); crotch = np.exp(-(X[:, 0] / .05) ** 2 - ((z + .09) / .08) ** 2); f *= 1 - .8 * crotch
         if n == "pants": f *= .25 + .75 * step(.0, .07, hem)
-        return Cloth(X, edges(o), tris(o), f)
+        return Cloth(X, edges(o), tris(o), f, inward=.0015 if n in ("jersey", "tee", "overall", "shirt") else .004)
     def shade(s):
         """Same colours; the surface gets the grain a camera would see up close."""
         done = set()
@@ -151,7 +174,10 @@ class Runner(Figure):
                 if not b: continue
                 n = m.name.split(".")[0]; P = M.pos(nt, "object") if not o.data.attributes.get("rest") else add(nt, "ShaderNodeAttribute", attribute_name="rest").outputs["Vector"]; nl = b.inputs["Normal"].links; before = nl[0].from_socket if nl else None
                 if n == "grey": r = M.plus(nt, .30, M.mul(nt, M.noise(nt, P, 14, 5, .6), .14)); M.put(nt, b.inputs["Roughness"], r)
-                elif n.startswith("hair") or n == "shoes": pass
+                elif n.startswith("hair"): b.inputs["Coat Weight"].default_value = .05; b.inputs["Coat Roughness"].default_value = .4; b.inputs["Roughness"].default_value = .46; b.inputs["Specular IOR Level"].default_value = .35
+                elif n == "shoes":        # the same shoe: knit on top, a rubber sole, a seam, a little dirt from the field
+                    c0 = tuple(b.inputs["Base Color"].default_value); h = math_(nt, "SUBTRACT", M.xyz(nt, P)[2], float(D["sole"])); sole = M.inv(nt, M.ramp(nt, h, .0135, .0150)); seam = M.mul(nt, M.ramp(nt, h, .0135, .0150), M.inv(nt, M.ramp(nt, h, .0165, .0180))); knit = M.voronoi(nt, P, 520); dirt = M.mul(nt, M.ramp(nt, M.plus(nt, M.noise(nt, P, 26, 5, .65), M.mul(nt, h, -5)), .30, .55), .5)
+                    c = M.mix(nt, sole, c0, tuple(x * 1.9 + .012 for x in c0[:3])); c = M.mix(nt, M.mul(nt, seam, .8), c, tuple(x * .3 for x in c0[:3])); c = M.mix(nt, dirt, c, (.055, .042, .024)); M.put(nt, b.inputs["Base Color"], c); M.put(nt, b.inputs["Roughness"], M.plus(nt, .52, M.mul(nt, sole, .1), M.mul(nt, dirt, .3))); tread = M.mul(nt, sole, math_(nt, "SINE", M.mul(nt, M.xyz(nt, P)[1], 900))); nt.links.new(M.bump(nt, M.plus(nt, M.mul(nt, knit, M.inv(nt, sole)), M.mul(nt, seam, -1.5), M.mul(nt, tread, .5)), .0009, .6), b.inputs["Normal"])
                 else:       # woven: two sets of threads, a little fluff
                     q = M.xyz(nt, P); w = M.mul(nt, M.noise(nt, P, 900, 1, .5, 0, (1, 1, .3)), M.noise(nt, P, 900, 1, .5, 0, (.3, .3, 1))); nm = M.bump(nt, w, .0008, .30, before); nt.links.new(nm, b.inputs["Normal"]); M.put(nt, b.inputs["Roughness"], M.plus(nt, .62, M.mul(nt, M.noise(nt, P, 7, 4), .3)))
                     if before is not None and before.node.type == "BUMP": before.node.inputs["Strength"].default_value = .25     # real folds now, fewer painted ones
