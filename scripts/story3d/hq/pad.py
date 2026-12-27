@@ -19,18 +19,19 @@ def skin(nt_only=False, frost=1.):
     m, nt = M.new("rocket"); P = M.pos(nt, "object"); x, y, z = M.xyz(nt, P); an = m_(nt, "ARCTAN2", y, x); u = M.mul(nt, an, 24 / (2 * math.pi)); v = M.mul(nt, z, 1 / 2.4); fr = lambda q: m_(nt, "FRACT", q); fl = lambda q: m_(nt, "FLOOR", q); lt = lambda a, b: m_(nt, "LESS_THAN", a, b); gt = lambda a, b: m_(nt, "GREATER_THAN", a, b); between = lambda a, b: M.mul(nt, gt(z, a), lt(z, b))
     cell = add(nt, "ShaderNodeTexWhiteNoise", {0: M.vec(nt, fl(u), fl(v), 0)}).outputs["Value"]; du = m_(nt, "ABSOLUTE", m_(nt, "SUBTRACT", fr(M.plus(nt, u, .5)), .5)); dv = m_(nt, "ABSOLUTE", m_(nt, "SUBTRACT", fr(M.plus(nt, v, .5)), .5)); mu, mv = M.mul(nt, du, 1.256), M.mul(nt, dv, 2.4); edge = m_(nt, "MINIMUM", mu, mv)
     W = P; big, mid, fine = M.noise(nt, W, .16, 5, .6), M.noise(nt, W, 1.3, 6, .65, .5), M.noise(nt, W, 14, 4, .6)
-    c = M.mix(nt, cell, tuple(q * .86 for q in CREAM), CREAM)
+    c = M.mix(nt, cell, tuple(q * f for q, f in zip(CREAM, (.74, .75, .77))), CREAM)          # no two plates came out of the same batch
     for a, b, col in ((25, 27.2, TEAL), (27.2, 27.9, AMB), (58, 59.2, TEAL), (91.5, 97.5, TEAL), (97.5, 98.3, AMB), (111, 112.4, TEAL)): c = M.mix(nt, between(a, b), c, col)
     # The roll pattern: quarters, so cameras can see it turn.
     ck = m_(nt, "MODULO", M.plus(nt, fl(M.mul(nt, u, 1 / 6)), fl(M.mul(nt, m_(nt, "SUBTRACT", z, 77), 1 / 3.2)), 40), 2); c = M.mix(nt, M.mul(nt, between(77, 83.4), gt(ck, .5)), c, TEAL)
     ro = M.plus(nt, .36, M.mul(nt, m_(nt, "SUBTRACT", fine, .5), .22), M.mul(nt, cell, .08))
     st = M.mul(nt, M.ramp(nt, M.noise(nt, W, 2.2, 5, .62, 0, (1, 1, .035)), .50, .76), .55); c = M.mix(nt, st, c, (.17, .145, .115)); q = M.mul(nt, M.ramp(nt, mid, .55, .75), .28); c = M.mix(nt, q, c, (.21, .185, .15))
+    run = M.mul(nt, M.ramp(nt, M.noise(nt, W, 7.5, 4, .6, 0, (1, 1, .018)), .56, .74), M.ramp(nt, big, .30, .62)); c = M.mix(nt, M.mul(nt, run, .42), c, (.20, .185, .165)); ro = M.mix(nt, run, ro, .22); scuff = M.mul(nt, M.ramp(nt, M.noise(nt, W, 5, 7, .8, 1.4), .60, .72), M.ramp(nt, cell, .45, .8), .45); c = M.mix(nt, scuff, c, (.30, .29, .27)); ro = M.mix(nt, scuff, ro, .62)
     soot = M.mul(nt, M.ramp(nt, M.plus(nt, z, M.mul(nt, m_(nt, "SUBTRACT", M.noise(nt, W, 1.1, 5, .7, 0, (1, 1, .12)), .5), 9)), 21, 13.5), .86); c = M.mix(nt, soot, c, SOOT); ro = M.mix(nt, soot, ro, .7)
     seam = M.ramp(nt, edge, .004, .016, 1, 0); c = M.mix(nt, M.mul(nt, seam, .8), c, (.03, .028, .025))
     near = M.mul(nt, lt(m_(nt, "ABSOLUTE", m_(nt, "SUBTRACT", edge, .055)), .012), 1.); sp = m_(nt, "MINIMUM", m_(nt, "ABSOLUTE", m_(nt, "SUBTRACT", fr(M.mul(nt, M.mix(nt, lt(mu, mv), M.mul(nt, u, 1.256), z), 9)), .5)), 1); rv = M.mul(nt, near, lt(sp, .13)); c = M.mix(nt, M.mul(nt, rv, .45), c, (.10, .095, .085))
     h = M.plus(nt, M.mul(nt, seam, -.8), M.mul(nt, rv, .5), M.mul(nt, fine, .05), M.mul(nt, big, .25)); nr = M.bump(nt, h, .018, .8)
     if frost:
-        f = M.mul(nt, m_(nt, "MAXIMUM", between(31, 56), m_(nt, "MAXIMUM", between(61, 75), between(100, 109))), frost); f = M.mul(nt, f, M.ramp(nt, M.plus(nt, M.mul(nt, big, .55), M.mul(nt, mid, .45)), .34, .50)); g = M.noise(nt, W, 7, 8, .75, .6); c = M.mix(nt, M.mul(nt, f, M.ramp(nt, g, .25, .6)), c, (.66, .72, .76)); ro = M.mix(nt, f, ro, .82); nr = M.bump(nt, M.mul(nt, f, g), .05, .7, nr)
+        f = M.mul(nt, m_(nt, "MAXIMUM", between(31, 56), m_(nt, "MAXIMUM", between(61, 75), between(100, 109))), frost); f = M.mul(nt, f, M.ramp(nt, M.plus(nt, M.mul(nt, big, .55), M.mul(nt, mid, .45)), .43, .57)); g = M.noise(nt, W, 7, 8, .78, .6); drip = M.noise(nt, W, 3.2, 6, .7, .3, (1, 1, .10)); f = M.mul(nt, f, M.ramp(nt, M.plus(nt, M.mul(nt, drip, .6), M.mul(nt, g, .4)), .40, .56)); c = M.mix(nt, M.mul(nt, f, M.ramp(nt, g, .25, .6), .95), c, (.50, .62, .70)); ro = M.mix(nt, f, ro, .82); nr = M.bump(nt, M.mul(nt, f, g), .05, .7, nr)
     M.out(nt, M.bsdf(nt, c, ro, .0, .5, nr, coat=.12)); M._mats[k] = m; return m
 def rings(m, prof, seg=128, name="hull", col=None):
     n = len(prof); v = [(r * math.cos(2 * math.pi * j / seg), r * math.sin(2 * math.pi * j / seg), z) for r, z in prof for j in range(seg)]; f = [(i * seg + j, i * seg + (j + 1) % seg, (i + 1) * seg + (j + 1) % seg, (i + 1) * seg + j) for i in range(n - 1) for j in range(seg)]; me = bpy.data.meshes.new(name); me.from_pydata(v, [], f); me.polygons.foreach_set("use_smooth", [True] * len(f)); me.materials.append(m); o = link(bpy.data.objects.new(name, me), col); e = o.modifiers.new("e", "EDGE_SPLIT"); e.split_angle = math.radians(28); return o
@@ -82,8 +83,21 @@ def rocket(col=None, legs=0., hot=0., fins=True, stage=False):
         b.place((0, 0, 0), (0, 0, q)); p = Vector((R1 + .25, 0, Z0 + 2.)); t = legs * math.radians(128); d = Vector((math.sin(t), 0, math.cos(t))); up = Vector((-math.cos(t), 0, math.sin(t))); L = 13.5; e = p + d * L
         b.beam("c", p, e, 1.5, .34, .10); b.beam("t", p + d * 1. - up * .20, e - d * 1.2 - up * .20, .9, .12, .03); b.beam("a", e - d * .9 - up * .02, e - d * .5 - up * .02, 1.56, .40, .03); b.cyl("s", e - Vector((0, 0, .25)), .95, .30, seg=32) if legs > .5 else b.box("d", e, (.5, 1.2, .5), bevel=.08)
         if legs > .1: b.pipe("s", [Vector((R1 + .1, 0, Z0 + 11.)), p + d * L * .72], .20, 16); b.pipe("d", [Vector((R1 + .1, 0, Z0 + 11.)), (Vector((R1 + .1, 0, Z0 + 11.)) + p + d * L * .72) / 2], .28, 16)
-    b.place(); out += b.done(col); out += bells(col, hot)
-    if col is None and not stage: pt = M.paint("#17454d", .5, .8, 1., rust=.0, space="object"); out += letters("N30", 70.6, -114, 5.6, pt, .96) + letters("N30", 70.6, 66, 5.6, pt, .96) + letters("news30.live", 53.6, -90, 2.0, pt, .98)
+    # What a crew paints and bolts on: access panels with screws and handles, sensors, warning labels.
+    b.place()
+    if not stage:
+        r = np.random.default_rng(11); lab_ = M.paint("#1b2326", .6, .7, .8, rust=0, space="object"); redp = M.paint("#a23a22", .55, .7, .8, rust=0, space="object"); words = ["NO STEP", "VENT", "COLD", "LIFT HERE", "TANK 2", "KEEP CLEAR", "P-14", "DO NOT PAINT", "FILL", "DRAIN", "A7", "TANK 1", "C-20"]
+        for k in range(120):
+            q = r.uniform(-165, -20) if k % 5 else r.uniform(0, 360); z = r.uniform(24, 90); a = math.radians(q); w, h = r.uniform(.5, 1.3), r.uniform(.4, 1.0)
+            if any(abs((q - c + 180) % 360 - 180) < 34 and lo < z < hi for c, lo, hi in ((-114, 56, 75), (66, 56, 75))) or any(abs((q - c + 180) % 360 - 180) < 11 for c in (-68, 112, 20, 200, -110, -30, 60, 150)) or (abs(q + 90) < 11 and 29 < z < 57): continue
+            P = lambda x, y, d=.0: ((R1 + d) * math.cos(a) - x * math.sin(a), (R1 + d) * math.sin(a) + x * math.cos(a), z + y); b.box("c", P(0, 0, .012), (.05, w, h), (0, 0, q), .02); b.pipe("d", [P(x, y, .040) for x, y in ((-w / 2, -h / 2), (w / 2, -h / 2), (w / 2, h / 2), (-w / 2, h / 2), (-w / 2, -h / 2))], .010, 6)
+            for x in np.linspace(-w / 2 + .06, w / 2 - .06, 5): [b.cyl("s", P(x, y, .045), .016, .012, rot=(0, 90, q), seg=8) for y in (-h / 2 + .06, h / 2 - .06)]
+            if k % 3 == 0: b.pipe("s", [P(-.10, 0, .04), P(-.10, 0, .10), P(.10, 0, .10), P(.10, 0, .04)], .014, 10)
+            t = text(words[k % len(words)], redp if k % 4 == 0 else lab_, (0, 0, 0), .20, (0, 0, 0)); t.data.offset = .003; t.matrix_world = Matrix.Translation(P(0, -h / 2 - .17, .022)) @ Matrix.Rotation(a + math.pi / 2, 4, "Z") @ Matrix.Rotation(math.pi / 2, 4, "X"); out.append(t)
+            if k % 6 == 1: b.cyl("s", P(w * .75, 0, .02), .10, .10, rot=(0, 90, q), seg=20); b.ball("r", P(w * .75, 0, .10), .035, seg=10)
+        b.place()
+    out += b.done(col); out += bells(col, hot)
+    if col is None and not stage: pt = M.paint("#17454d", .5, .8, 1., rust=.0, space="object"); out += letters("N30", 72.4, -114, 5.5, pt, .95) + letters("N30", 72.4, 66, 5.5, pt, .95) + letters("news30.live", 53.6, -90, 2.0, pt, .98)
     return out
 
 def letters(txt, z0, q, h, mat, step=1.12):
