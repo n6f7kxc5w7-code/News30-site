@@ -182,6 +182,7 @@ class Folds:
                 # The sleeve itself: loose cloth hangs in slanting folds from the top of the shoulder, and is dragged into long ones when the arm goes forward or up.
                 sl = step(.135, .185, x * m) * step(-.30, -.05, t) * step(1.0, .78, t); add_(.0040 * fold(t * 15 + 1.9 * an * m + w(7, an * .12, t * .25) * 1.5) * sl * (.6 + .4 * w(6, an * .1, t * .3)), None); add_(.0066 * fold(t * 8.5 - 2.6 * an * m + w(6, an * .12, t * .25) * 1.3 + 1.1) * sl * step(.95, .55, t), ("lift", S))
             g = np.exp(-((z - .135) / .055) ** 2) * tr; add_(.0050 * fold(th * 19 + w(5, th * .3, z) * 1.6) * g * step(.100, .135, z) * (.6 + .4 * w(6, th * .3, 0 * z)), None)
+            d_ = np.hypot(s_, (z - .60) * .92); add_(.0066 * fold(d_ * 86 + w(7, s_, z) * 1.6) * step(.13, .19, d_) * step(.40, .27, d_) * step(.0, .05, -y) * tr * (.55 + .45 * w(9, s_, z * .5)), ("swag",))          # folded over, the front of the shirt hangs in curves under the collar
             u = z + .10 * np.sin(th * 1.0 + .6); add_(.0058 * fold(u * 74 + w(7, s_, z) * 1.5) * np.exp(-((z - .24) / .075) ** 2) * tr * (.5 + .5 * w(7, s_, z * .4)), ("curl",)); u = z * .8 + s_ * .62; add_(.0064 * fold(u * 72 + w(8, s_, z)) * np.exp(-((z - .27) / .10) ** 2) * tr * (.55 + .45 * w(8, s_, z)), ("twist", 1)); u = z * .8 - s_ * .62; add_(.0064 * fold(u * 72 + w(8, s_, z) + 2) * np.exp(-((z - .27) / .10) ** 2) * tr * (.55 + .45 * w(8, s_, z)), ("twist", -1))
         else:
             for m, S in ((1, "L"), (-1, "R")):
@@ -193,6 +194,7 @@ class Folds:
         for f, k in s.P:
             if k is None: w = 1.
             elif k[0] == "twist": w = .25 + np.clip(k[1] * tw / 22, 0, 1.1)
+            elif k[0] == "swag": w = np.clip((abs(cu) - 6) / 24, 0, 1.2)
             elif k[0] == "curl": w = .25 + np.clip(abs(cu) / 24, 0, 1.9)
             elif k[0] == "lift": a = u(F["lowerarm01." + k[1]][1] - F["upperarm01." + k[1]][1]); w = .15 + .95 * np.clip(np.arccos(np.clip(-(F["spine01"][0].T @ a)[2], -1, 1)) / 1.2, 0, 1)
             elif k[0] == "fan": a = u(F["lowerarm01." + k[1]][1] - F["upperarm01." + k[1]][1]); w = .5 + 1.15 * np.clip(np.arccos(np.clip(-(F["spine01"][0].T @ a)[2], -1, 1)) / 1.5, 0, 1)
