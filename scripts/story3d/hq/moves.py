@@ -23,6 +23,7 @@ def gait(body, t, kind="sprint", freq=1.9, v=7.6, ph0=0., ball=None, seed=0, lea
     line = line + float(np.interp(mid, grid, fwd)); e0, e1 = np.interp(to, grid, line) - np.interp(to, grid, fwd), line[0] - fwd[0]; w = sm(to, 1, grid); fwd = np.where(st, line, fwd + e0 * (1 - w) + e1 * w)
     # Height of the hips: over the standing foot; between steps he flies.
     c = A(0, body.b["toes.L"]["h"][1] - body.b["foot.L"]["h"][1], body.floor - body.b["foot.L"]["h"][2]); lift = np.array([(rx(p) @ c)[2] - c[2] if p > 0 else (rx(p) @ A(0, .055, c[2]))[2] - c[2] for p in pit]); lift = np.maximum(0, -lift)
+    roll_ = np.array([(c - rx(p) @ c)[1] if p > 0 else (A(0, .055, c[2]) - rx(p) @ A(0, .055, c[2]))[1] for p in pit]); r_to = float(np.interp(to, grid, roll_)); r_1 = float(roll_[0])          # the heel comes up over the ball of the foot, and the ankle goes forward with it
     reach = np.hypot(fwd, 0) ; top = np.sqrt(np.maximum((.985 * (L1 + L2)) ** 2 - fwd ** 2, .1)); want = np.interp(grid, [0, .4 * to, to], [.965, .925, .975]) * (L1 + L2); hz = np.sqrt(np.maximum(want ** 2 - fwd ** 2, .1)) + ah + lift; S_ = np.linspace(0, .5, 49); gap = .5 - to; zs = []
     for s_ in S_:
         if s_ <= to: a = float(np.interp(s_, grid, hz)); b = float(np.interp(s_ + .5, grid, hz)) if s_ + .5 <= to else None; q = sm(0, to - .5, s_) if b is not None and to > .5 else 0; zs.append(a if b is None else a * q + b * (1 - q))
@@ -34,7 +35,7 @@ def gait(body, t, kind="sprint", freq=1.9, v=7.6, ph0=0., ball=None, seed=0, lea
     for S, m, d in (("R", -1, 0), ("L", 1, .5)):
         q = (ph + d) % 1; base = np.floor(ph + d); f_, p_ = np.interp(q, grid, fwd, period=1), np.interp(q, grid, pit, period=1); z_hip = hipz; ank = np.zeros((n, 3)); down = q <= to
         # Down: at one place for the whole step. In the air: along the path, under the hips.
-        t0 = (base + mid - ph0 - d) / freq; yf = -v * t0 - float(np.interp(mid, grid, fwd)); air = y - f_; ay = np.where(down, yf, air); hz_air = np.interp(q, grid, up + 0 * up, period=1) + z_hip; lf = np.interp(q, grid, lift, period=1) + ah
+        t0 = (base + mid - ph0 - d) / freq; yf = -v * t0 - float(np.interp(mid, grid, fwd)); air = y - f_; ay = np.where(down, yf + np.interp(q, grid, roll_, period=1), air + r_to * (1 - sm(to, to + .28, q)) + r_1 * sm(.88, 1., q)); hz_air = np.interp(q, grid, up + 0 * up, period=1) + z_hip; lf = np.interp(q, grid, lift, period=1) + ah
         clear = np.maximum(hz_air, lf); k = sm(to, to + .07, q) * (1 - sm(.93, 1., q)); az = np.where(down, lf, lf * (1 - k) + np.maximum(clear, ah + .05 * k) * k); pi = np.where(down, p_, p_)
         F = np.stack([body.stand(A(x + m * (wide + (hipx - wide) * .35 * np.sin(np.pi * np.clip((qq - to) / (1 - to), 0, 1))), a_, b_), -m * (4 if run else 7), c_, S) for a_, b_, c_, qq in zip(ay, az, pi, q)]); o["f" + S] = F; o["k" + S] = np.stack([0 * t + 3, 0 * t + .5], 1)
         # Arms: from the shoulder, elbow opening on the way back; hand to the chin, then past the hip.

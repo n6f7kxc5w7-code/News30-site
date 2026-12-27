@@ -23,7 +23,7 @@ Channels (metres, degrees; he looks towards -Y, his left is +X):
   cL cR (thumb, index, middle, ring, little, spread)     sL sR shoulder: up, forward
 """
 import os, sys
-import numpy as np
+import math, numpy as np
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from motion import rx, ry, rz, axis_rot, align, part_rot, Body
 
@@ -78,6 +78,11 @@ class Perf:
             if p and c in out and np.ptp(out[c], 0).max() > 1e-6: out[c] = spring(out[c], dt, *p)
         return {c: np.stack([np.interp(at, t, v[:, j]) for j in range(v.shape[1])], 1) for c, v in out.items()}
 
+def turn_about(ax, R, k):
+    """k times the part of the turn R that goes round the axis ax."""
+    q = np.array([R[2, 1] - R[1, 2], R[0, 2] - R[2, 0], R[1, 0] - R[0, 1]]) @ ax; a = 2 * math.atan2(q, 1 + np.trace(R)) if abs(1 + np.trace(R)) + abs(q) > 1e-9 else 0.
+    a = (a + math.pi) % (2 * math.pi) - math.pi; lim = math.radians(115); fade = 1 if abs(a) < lim else max(0., (math.pi - abs(a)) / (math.pi - lim)); return axis_rot(ax, math.degrees(a * k * fade))          # a hand that is turned the wrong way round cannot make the arm flip
+def perf_t(perf, at, fps, n): return np.arange(n) / fps if at is None else np.asarray(at, float)
 class Puppet(Body):
     def __init__(s, bones, sole):
         super().__init__(bones, sole); s.floor = sole; s.k = 1.; d = lambda a, b: s.b[b]["h"] - s.b[a]["h"]; u = lambda v: v / np.linalg.norm(v); s.L = {}
@@ -88,7 +93,8 @@ class Puppet(Body):
         s.hipc = (s.b["upperleg01.L"]["h"] + s.b["upperleg01.R"]["h"]) / 2
     def limb(s, p, q, l1, l2, pole):
         """Two bones from p to q, the joint towards pole. → frames of both, joint"""
-        d = q - p; D = np.linalg.norm(d); m = (l1 + l2) * .9985; D2 = min(D, m); d = d / max(D, 1e-9); x = pole - d * (pole @ d); x /= max(np.linalg.norm(x), 1e-9); c = np.clip((l1 * l1 + D2 * D2 - l2 * l2) / (2 * l1 * D2), -1, 1); j = p + d * l1 * c + x * l1 * np.sqrt(1 - c * c); e = p + d * D2; return j, e, x
+        d = q - p; D = np.linalg.norm(d); m = (l1 + l2) * .9985; so = .012 * m; D2 = D if D < m - so else m - so * math.exp(-(D - m + so) / so);          # the last bit of a stretch is soft: no knee ever snaps straight
+        d = d / max(D, 1e-9); x = pole - d * (pole @ d); x /= max(np.linalg.norm(x), 1e-9); c = np.clip((l1 * l1 + D2 * D2 - l2 * l2) / (2 * l1 * D2), -1, 1); j = p + d * l1 * c + x * l1 * np.sqrt(1 - c * c); e = p + d * D2; return j, e, x
     @staticmethod
     def hang(a, b, back):
         """The frame of a hanging bone from a to b, back = its +Y side."""
@@ -117,6 +123,7 @@ class Puppet(Body):
             if rol: piv = piv + Rf @ A(m * .035 * np.sign(rol), 0, 0)
             ankle = piv + W @ Rf.T @ (ankle0 - piv); toe = np.clip(pit, 0, 58) * np.clip(1.4 - f[2] / .05, 0, 1)
             kn, kw = c["k" + S]; up_ = 3 * max(0, kw - 1); kw = min(kw, 1); pole = Rp @ rz(m * kn) @ A(0, -1, 0) * (1 - kw) + rz(yaw + m * kn) @ A(0, -1, 0) * kw + A(0, 0, .15 + up_) * min(1, 2 * kw)
+            s.stretch = (s.stretch if S == "R" else []) + [(hp, ankle, f[2], S)]
             k, an, x = s.limb(hp, ankle, s.L["thigh" + S], s.L["shank" + S], pole); H1, H2 = s.hang(hp, k, -x), s.hang(k, an, -x); G["upperleg01." + S] = G["upperleg02." + S] = H1 @ s.al["thigh" + S]; G["lowerleg01." + S] = G["lowerleg02." + S] = H2 @ s.al["shank" + S]
             G["foot." + S] = W; G["toes." + S] = W @ rx(-toe); s.reach = np.linalg.norm(an - ankle); P["foot." + S] = an
             # Arms: the shoulder blade lifts and slides with the arm.
@@ -130,7 +137,8 @@ class Puppet(Body):
             G["upperarm01." + S] = G["upperarm02." + S] = F1 @ s.al["uarm" + S]; base = F2 @ rz(m * 70) @ s.al["farm" + S]; b, d, r = c["w" + S]; hb = s.b["hand" + S]; loc = hb @ rx(0) @ hb.T
             Rw = base @ axis_rot(s.b["fingeraxis" + S], (1 if S == "L" else -1) * b) @ axis_rot(hb[:, 1], m * d) @ axis_rot(hb[:, 0], m * r); pw = c["p" + S]
             if pw[6] > 0: fd = np.asarray(pw[:3], float); fd /= max(np.linalg.norm(fd), 1e-9); pn = np.asarray(pw[3:6], float); pn = pn - fd * (pn @ fd); pn /= max(np.linalg.norm(pn), 1e-9); T = np.stack([fd, pn, np.cross(fd, pn)], 1) @ hb.T; Rw = Rw @ part_rot(Rw.T @ T, min(1, pw[6]))
-            G["lowerarm01." + S] = base; G["lowerarm02." + S] = base @ part_rot(base.T @ Rw, .45); G["wrist." + S] = Rw
+            G["lowerarm01." + S] = base; G["lowerarm02." + S] = turn_about(-F2[:, 2], base @ Rw.T, -.5) @ base;          # only the twist of the hand goes up the forearm, never its bend
+            G["wrist." + S] = Rw
             cu = c["c" + S]; ax = s.b["fingeraxis" + S]
             for i in range(2, 6):
                 g = Rw @ axis_rot(hb[:, 1], m * (cu[5] - 5.5) * (i - 3.4)); 
@@ -140,10 +148,23 @@ class Puppet(Body):
             go(n)
             if n not in G: G[n] = G[s.b[n]["parent"]]
         return {n: (G[n], P[n]) for n in s.order}
+    sink, stretch = True, []
     def play(s, perf, at=None, fps=24):
         C = perf.channels(np.arange(-1, int(round(perf.dur * fps)) + 1) / fps if at is None else at); n = len(C["pel"])
         if s.k != 1:         # a shorter or taller person does the same thing
             for q in ("pel", "fL", "fR", "hL", "hR", "look"): C[q][:, :3] *= s.k
+        if s.sink and n > 1:          # a planted foot stays where it is: the hips come down when the leg gets too short
+            lie = np.clip(C["lie"][:, 0], 0, 1); tt = perf_t(perf, at, fps, n); st = max(1e-3, float(np.median(np.abs(np.diff(tt))))) ; w_ = int(np.clip(round(.09 / st), 1, 40)); ke = np.hanning(2 * w_ + 3)[1:-1]; ke /= ke.sum(); most = lambda v: np.max([np.roll(np.pad(v, w_, "edge"), j)[w_:-w_] for j in range(-w_, w_ + 1)], 0)
+            for _ in range(2):
+                need = np.zeros(n)
+                for i in range(n):
+                    if lie[i] > .1: continue
+                    s.fk({k: v[i] for k, v in C.items()})
+                    for h_, a_, z_, S in s.stretch:
+                        d_ = a_ - h_; D_ = np.linalg.norm(d_); lim = .984 * (s.L["thigh" + S] + s.L["shank" + S])
+                        if z_ < .012 and D_ > lim and d_[2] < -.3 * D_: need[i] = max(need[i], (D_ - lim) * D_ / -d_[2])
+                if need.max() < .001: break
+                C["pel"][:, 2] -= np.convolve(np.pad(np.minimum(most(np.minimum(need, .09)), .09), w_, "edge"), ke, "valid")
         F = [s.fk({k: v[i] for k, v in C.items()}) for i in range(n)]
         if perf.floor:       # no part of him below the ground: lift the hips, softly
             for _ in range(2):
