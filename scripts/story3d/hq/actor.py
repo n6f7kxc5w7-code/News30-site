@@ -21,6 +21,7 @@ CACHE = os.path.join(CACHE, "p%d" % os.getpid()); os.makedirs(CACHE, exist_ok=Tr
 import atexit, shutil; atexit.register(lambda: shutil.rmtree(CACHE, ignore_errors=True))
 def fresh():
     """Forget the figures of the last shot."""
+    MUD[0] = 0.
     [os.remove(os.path.join(CACHE, f)) for f in os.listdir(CACHE)]
 scene.secondary = lambda *a, **k: None                  # replaced by what is below
 outfits.Tailor.body_faces = lambda s: [f for f in s.F if min(s.covered[i] for i in f) < .05]      # more body under the edges: cloth moves now
@@ -65,6 +66,20 @@ def seal(bm, big=.22):
     if todo: bmesh.ops.holes_fill(bm, edges=todo, sides=0)
     f = [f for f in bm.faces if len(f.verts) > 4]
     if f: bmesh.ops.triangulate(bm, faces=f)
+def iron(bm, c=(0, .355), r=(.155, .115)):
+    """The front of a shirt is one sheet y(x, z): slits are closed, and every point of the middle laid on it."""
+    import bmesh
+    from scipy.interpolate import RBFInterpolator
+    e_ = lambda v: ((v.co.x - c[0]) / r[0]) ** 2 + ((v.co.z - c[1]) / r[1]) ** 2; mid = [v for v in bm.verts if v.co.y < -.02 and e_(v) < 1.1]; sl = [e for e in bm.edges if e.is_boundary and all(v.co.y < -.02 and e_(v) < 1.1 for v in e.verts)]
+    print("[hq] shirt: %d points on the chest, %d open edges" % (len(mid), len(sl)))
+    if sl: bmesh.ops.remove_doubles(bm, verts=list({v for e in sl for v in e.verts}), dist=.0045); seal(bm)
+    bm.normal_update(); mid = [v for v in bm.verts if v.co.y < -.02 and e_(v) < 1.1 and not v.is_boundary]; ring = np.array([v.co[:] for v in bm.verts if v.co.y < -.02 and 1. <= e_(v) < 1.8 and v.normal.y < -.25])
+    if len(ring) < 60 or not mid: return
+    q = ring[np.random.default_rng(1).permutation(len(ring))[:600]]; f = RBFInterpolator(q[:, [0, 2]], q[:, 1], kernel="thin_plate_spline", smoothing=1e-4)
+    for _ in range(40): bmesh.ops.smooth_vert(bm, verts=mid, factor=.5, use_axis_x=True, use_axis_y=False, use_axis_z=True)
+    w = np.clip((1.1 - np.array([e_(v) for v in mid])) / .35, 0, 1); w = w * w * (3 - 2 * w); y = f(np.array([(v.co.x, v.co.z) for v in mid]))
+    for v, a, b in zip(mid, w, y): v.co.y += a * (b - v.co.y)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
 def even_(o, faces, wi, ww, names):
     """New, even squares over the same cloth; everything the points knew is carried over. → its weights"""
     from mathutils.bvhtree import BVHTree
@@ -76,6 +91,7 @@ def even_(o, faces, wi, ww, names):
     import bmesh; bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=.0008); seal(bm); bm.to_mesh(o.data); bm.free()
     bpy.ops.object.quadriflow_remesh(use_mesh_symmetry=False, use_preserve_sharp=False, use_preserve_boundary=True, smooth_normals=True, mode="FACES", target_faces=faces, seed=1); import bmesh
     bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=.0012); seal(bm); bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    if o.name.split(".")[0] in ("jersey", "tee", "shirt"): iron(bm)
     for _ in range(3): bmesh.ops.smooth_vert(bm, verts=[v for v in bm.verts if not v.is_boundary], factor=.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
     bm.to_mesh(o.data); bm.free(); X = coords(o); T1 = tris(o); N0, N1 = normals(X0, T0, len(X0)), normals(X, T1, len(X)); near = [bv.find_nearest(p)[2] for p in X[::40]]
     if np.mean([N0[T0[f][0]] @ n for f, n in zip(near, N1[::40])]) < 0: o.data.flip_normals()
@@ -220,6 +236,7 @@ def drape(X, X1, neck, torso):
     s_ = gs(R, 7.5, 7.)
     for _ in range(5): s_ = s_ + gs(np.maximum(0, G - .003 - s_), 5., 5.) * 1.35
     s_ = gs(s_, 2.5, 2.5); w = np.clip(step(.35, .95, torso) * neck, 0, 1); rn = RegularGridInterpolator((Z, np.concatenate([TH, [np.pi]])), np.concatenate([s_, s_[:, :1]], 1), bounds_error=False, fill_value=None)(np.stack([np.clip(X1[:, 2], Z[0], Z[-1]), np.arctan2(X1[:, 1] - yc(X1[:, 2]), X1[:, 0])], 1)); X = X1; dx, dy = X[:, 0], X[:, 1] - yc(X[:, 2]); r = np.hypot(dx, dy); k = 1 + w * (rn / np.maximum(r, 1e-6) - 1); return np.stack([dx * k, yc(X[:, 2]) + dy * k, X[:, 2]], 1)
+MUD = [0.]          # how much of the field sticks to his clothes in this shot
 class Runner(Figure):
     """The mannequin with his hair and clothes from scene.figure: same shapes, same colours."""
     def __init__(s, sc, look, rival=False, fine=1):
@@ -236,6 +253,7 @@ class Runner(Figure):
                     for _ in range(400): X1 = X1 + .6 * m * (L @ X1 - X1)
                     X = X1 if look == "astronaut" else drape(X, X1, step(.02, .06, attr(o, "neck")), 1 - sum((ww * (wi == k)).sum(1) for k, q in enumerate(s.names) if q.startswith(("upperarm", "shoulder", "lowerarm"))))
                     if n == "overall" and look == "astronaut": zz = X[:, 2]; X = X - normals(X, tris(o), len(X)) * (.010 * step(.02, .10, zz) * step(.34, .22, zz) * (np.abs(X[:, 0]) < .19))[:, None]
+                    if n in ("jersey", "tee"): fr_ = step(-.03, -.09, X[:, 1]); X = X.copy(); X[:, 1] += fr_ * (.022 * np.exp(-((X[:, 2] - .355) / .075) ** 2) * np.exp(-(X[:, 0] / .17) ** 4) - .002 * np.exp(-((X[:, 2] - .20) / .07) ** 2) * np.exp(-(X[:, 0] / .14) ** 4))
                     if n == "jersey": X = X - normals(X, tris(o), len(X)) * (.005 * step(.125, .095, X[:, 2]))[:, None]        # tucked in
                     ed = edges(o); Xo = coords(o); le = np.linalg.norm(Xo[ed[:, 0]] - Xo[ed[:, 1]], axis=1); le = np.bincount(ed.ravel(), np.repeat(le, 2), len(X)) / np.maximum(np.bincount(ed.ravel(), minlength=len(X)), 1); q = np.where((Xo[:, 1] < -.03) & (np.abs(Xo[:, 0] - .09) < .06) & (np.abs(Xo[:, 2] - .38) < .09))[0]; k = q[np.argsort(le[q])[:6]]; s.knot = X[k].mean(0) if look != "astronaut" else None; s.raw0 = Xo; s.sleeve = sum((ww * (wi == k)).sum(1) for k, q in enumerate(s.names) if q.startswith(("upperarm", "lowerarm")))
                 o.data.vertices.foreach_set("co", X.astype(np.float32).ravel()); o.data.update()
@@ -247,7 +265,7 @@ class Runner(Figure):
             if garment and look != "astronaut": s.parts[-1]["folds"] = Folds(coords(o), D["bones"], "top" if n in ("jersey", "tee", "shirt", "overall") else "leg") if n in ("jersey", "tee", "shirt", "pants", "trousers") else None; s.parts[-1]["tri"] = tris(o)
             if fine and (soft or garment): q = o.modifiers.new("sub", "SUBSURF"); q.levels = q.render_levels = fine
         # His own chest and shoulders under the collar, so nobody looks into an empty shirt.
-        V = np.array(D["body"]["v"], float).reshape(-1, 3); BF = FACES; wb = sparse_(D["weights"]["body"]); T_ = np.array([(q[0], q[1], q[2]) for q in BF] + [(q[0], q[2], q[3]) for q in BF if len(q) > 3]); Nb = normals(V, T_, len(V)); deep = step(.545, .50, V[:, 2])[:, None]; Vi = V - Nb * (.0005 + .009 * deep); ok = (V[:, 2] > .40) & (V[:, 2] < .66) & (np.abs(V[:, 0]) < .185); keep = [q for q in BF if all(ok[i] for i in q)]; used = np.unique([i for q in keep for i in q]); at_ = -np.ones(len(V), int); at_[used] = np.arange(len(used)); grey = next(m for o in s.objs for m in o.data.materials if m.name.startswith("grey")); y = scene.mesh_obj("yoke", Vi[used].tolist(), [tuple(int(at_[i]) for i in q) for q in keep], [grey]); s.part(y, wb[0][used], wb[1][used], 0)
+        V = np.array(D["body"]["v"], float).reshape(-1, 3); BF = FACES; wb = sparse_(D["weights"]["body"]); T_ = np.array([(q[0], q[1], q[2]) for q in BF] + [(q[0], q[2], q[3]) for q in BF if len(q) > 3]); Nb = normals(V, T_, len(V)); deep = np.maximum(step(.545, .50, V[:, 2]), step(.085, .115, np.abs(V[:, 0])) * step(.60, .55, V[:, 2]))[:, None]; Vi = V - Nb * (.0005 + .020 * deep); ok = (V[:, 2] > .43) & (V[:, 2] < .66) & (np.abs(V[:, 0]) < .185); keep = [q for q in BF if all(ok[i] for i in q)]; used = np.unique([i for q in keep for i in q]); at_ = -np.ones(len(V), int); at_[used] = np.arange(len(used)); grey = next(m for o in s.objs for m in o.data.materials if m.name.startswith("grey")); y = scene.mesh_obj("yoke", Vi[used].tolist(), [tuple(int(at_[i]) for i in q) for q in keep], [grey]); s.part(y, wb[0][used], wb[1][used], 0)
         bpy.data.objects.remove(arm); s.shade(); s.trunk(np.array(D["body"]["v"], float), *sparse_(D["weights"]["body"]), np.array(D["head"][0]), np.array(D["head"][1]))
     def cloth(s, o, n):
         X = coords(o); hem, neck, z = attr(o, "hem"), attr(o, "neck"), X[:, 2]; f = np.full(len(X), FREE.get(n, .02)); f *= step(.03, .10, neck)
@@ -275,6 +293,21 @@ class Runner(Figure):
                 elif n == "shoes":        # the same shoe: knit on top, a rubber sole, a seam, a little dirt from the field
                     c0 = tuple(b.inputs["Base Color"].default_value); h = math_(nt, "SUBTRACT", M.xyz(nt, P)[2], float(D["sole"])); sole = M.inv(nt, M.ramp(nt, h, .0135, .0150)); seam = M.mul(nt, M.ramp(nt, h, .0135, .0150), M.inv(nt, M.ramp(nt, h, .0165, .0180))); knit = M.voronoi(nt, P, 520); dirt = M.mul(nt, M.ramp(nt, M.plus(nt, M.noise(nt, P, 26, 5, .65), M.mul(nt, h, -5)), .30, .55), .5)
                     c = M.mix(nt, sole, c0, tuple(x * 1.9 + .012 for x in c0[:3])); c = M.mix(nt, M.mul(nt, seam, .8), c, tuple(x * .3 for x in c0[:3])); c = M.mix(nt, dirt, c, (.055, .042, .024)); M.put(nt, b.inputs["Base Color"], c); M.put(nt, b.inputs["Roughness"], M.plus(nt, .52, M.mul(nt, sole, .1), M.mul(nt, dirt, .3))); tread = M.mul(nt, sole, math_(nt, "SINE", M.mul(nt, M.xyz(nt, P)[1], 900))); nt.links.new(M.bump(nt, M.plus(nt, M.mul(nt, knit, M.inv(nt, sole)), M.mul(nt, seam, -1.5), M.mul(nt, tread, .5)), .0009, .6), b.inputs["Normal"])
+                elif o.name.split(".")[0] in ("jersey", "tee", "pants", "shorts", "socks"):       # sports mesh: rows of little holes, threads, seams with stitches, sweat, and what the field leaves behind
+                    x, y, z = M.xyz(nt, P); top = o.name.split(".")[0] in ("jersey", "tee"); ab = lambda v: math_(nt, "ABSOLUTE", v); u = M.mul(nt, math_(nt, "ARCTAN2", y, x), .15) if top else M.plus(nt, x, y); fr = lambda v, k, o_=0.: math_(nt, "SUBTRACT", math_(nt, "FRACT", M.plus(nt, M.mul(nt, v, k), o_)), .5); k = 1 / .0034; row = M.mul(nt, math_(nt, "FLOOR", M.mul(nt, z, k)), .5)
+                    d = math_(nt, "SQRT", M.plus(nt, math_(nt, "POWER", fr(u, k, row), 2), math_(nt, "POWER", fr(z, k), 2))); sock = o.name.split(".")[0] == "socks"; hole = 0. if sock else M.ramp(nt, d, .30, .16); th = M.mul(nt, M.noise(nt, P, 900, 1, .5, 0, (1, 1, .3)), M.noise(nt, P, 900, 1, .5, 0, (.3, .3, 1))); bc = b.inputs["Base Color"]; src = bc.links[0].from_socket if bc.links else tuple(bc.default_value)
+                    wide = M.noise(nt, P, 9, 5, .65); src = M.mix(nt, M.mul(nt, hole, .34), src, M.mix(nt, .72, src, (.004, .006, .007, 1))); src = M.mix(nt, M.mul(nt, M.ramp(nt, wide, .38, .7), .14), src, (.02, .03, .03, 1)); hs = M.plus(nt, M.mul(nt, math_(nt, "SINE", M.mul(nt, math_(nt, "ARCTAN2", M.plus(nt, y, .02), math_(nt, "SUBTRACT", ab(x), .14)), 46)), .6), M.mul(nt, th, .6)) if sock else M.plus(nt, M.mul(nt, hole, -.9), M.mul(nt, th, .5))
+                    if top:       # a yoke seam over the chest and one down each side, double stitched
+                        wv = M.mul(nt, math_(nt, "SUBTRACT", M.noise(nt, P, 5, 2), .5), .004); s1 = M.plus(nt, z, M.mul(nt, ab(x), .10), wv, -.455); s2 = M.plus(nt, y, wv, -.004); on = M.ramp(nt, ab(x), .235, .225); bk = math_(nt, "GREATER_THAN", y, .0); f1, f2 = (M.ramp(nt, ab(q), .0026, .0010) for q in (s1, s2)); st = lambda q, a: M.mul(nt, M.ramp(nt, ab(math_(nt, "SUBTRACT", ab(q), .0052)), .0011, .0005), math_(nt, "GREATER_THAN", math_(nt, "FRACT", M.mul(nt, a, 240)), .35)); seam = M.mul(nt, math_(nt, "MAXIMUM", M.mul(nt, f1, bk), M.mul(nt, f2, M.ramp(nt, z, .44, .40))), on); sti = M.mul(nt, math_(nt, "MAXIMUM", M.mul(nt, st(s1, x), bk), M.mul(nt, st(s2, z), M.ramp(nt, z, .44, .40))), on)
+                        src = M.mix(nt, M.mul(nt, seam, .55), src, (.006, .02, .022, 1)); src = M.mix(nt, M.mul(nt, sti, .35), src, (.75, .78, .74, 1)); hs = M.plus(nt, hs, M.mul(nt, seam, -3.), M.mul(nt, sti, 1.2)); wet = M.mul(nt, M.ramp(nt, M.plus(nt, M.mul(nt, wide, .8), M.mul(nt, ab(x), -1.8), M.mul(nt, ab(M.plus(nt, z, -.40)), -1.6)), .24, .42), .42); src = M.mix(nt, wet, src, M.mix(nt, .55, src, (.004, .012, .013, 1)))
+                    ro = M.plus(nt, .66, M.mul(nt, M.noise(nt, P, 7, 4), .22))
+                    if MUD[0]:    # grass and earth where he hit the ground
+                        KZ = float(D["bones"]["lowerleg01.L"]["head"][2]); g_ = lambda c, r_: M.ramp(nt, math_(nt, "SQRT", M.plus(nt, *(math_(nt, "POWER", M.mul(nt, math_(nt, "SUBTRACT", a_, c_), 1 / q_), 2) for a_, c_, q_ in zip((x, y, z), c, r_)))), 1.15, .25)
+                        spots = [((-.17, 0, .30), (.10, .20, .16)), ((.02, -.12, .22), (.16, .10, .10))] if top else [((.10, -.10, KZ), (.10, .11, .13)), ((-.11, -.10, KZ - .02), (.10, .11, .15)), ((-.17, .02, -.06), (.08, .15, .17)), ((-.05, .13, -.03), (.16, .09, .10)), ((-.13, -.04, KZ - .27), (.09, .12, .16)), ((.13, .02, KZ - .20), (.08, .12, .20))]
+                        a = g_(*spots[0])
+                        for q in spots[1:]: a = math_(nt, "MAXIMUM", a, g_(*q))
+                        n1, n2 = M.noise(nt, P, 24, 8, .72, .8, (1.6, 1, .5)), M.noise(nt, P, 55, 6, .7, .5, (.5, 1, 2.2)); a1 = M.mul(nt, a, M.ramp(nt, n1, .44, .60), .80 * MUD[0]); a2 = M.mul(nt, a, M.ramp(nt, n2, .53, .66), .85 * MUD[0]); src = M.mix(nt, a1, src, (.060, .100, .022, 1)); src = M.mix(nt, a2, src, (.050, .034, .018, 1)); ro = M.plus(nt, ro, M.mul(nt, a2, .2)); hs = M.plus(nt, hs, M.mul(nt, a2, n2, 2.))
+                    M.put(nt, bc, src); M.put(nt, b.inputs["Roughness"], ro); b.inputs["Sheen Weight"].default_value = .18; b.inputs["Sheen Roughness"].default_value = .4; nt.links.new(M.bump(nt, hs, .0011, .55, before), b.inputs["Normal"])
                 else:       # woven: two sets of threads, a little fluff
                     q = M.xyz(nt, P); w = M.mul(nt, M.noise(nt, P, 900, 1, .5, 0, (1, 1, .3)), M.noise(nt, P, 900, 1, .5, 0, (.3, .3, 1))); nm = M.bump(nt, w, .0008, .30, before); nt.links.new(nm, b.inputs["Normal"]); M.put(nt, b.inputs["Roughness"], M.plus(nt, .62, M.mul(nt, M.noise(nt, P, 7, 4), .3)))
                     if before is not None and before.node.type == "BUMP": before.node.inputs["Strength"].default_value = .25     # real folds now, fewer painted ones

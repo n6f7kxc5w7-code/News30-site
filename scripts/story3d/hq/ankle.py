@@ -109,20 +109,27 @@ def ground_of(n, at, **kw):
     st, a, b = hit(n, at, mood="hush", **kw); R = rz(YAW); X, Y = a.pup.XY if hasattr(a.pup, "XY") else tackled(body()).XY; off = HERE - R @ A(X, Y, 0); P, u, r = tackled(body()).seat; return st, a, b, R @ P + off, R @ u, R @ r
 def s9(n):
     """He sits up, gets hold of the ankle, folds over it, and his head goes back; help is running in."""
+    actor.MUD[0] = 1.0
     at = HIT + .92 + np.arange(-1, n + 1) / FPS * .72; st, a, b, c, u, r = ground_of(n, at, grass=6); helper(n, at, c, u, r); q = lambda i: film.ease({0: 0, n: 1}, i)[0, 0]; an = lambda i: math.radians(62 - 30 * q(i))
     lit(n, lambda i: c, u, r, .55); film.camera(n, FPS, lambda i: c + (u * math.cos(an(i)) + r * math.sin(an(i))) * (2.55 - .55 * q(i)) + A(0, 0, .34 + .12 * q(i)), lambda i: c + u * .14 + A(0, 0, .47), 33, lambda i: a.bone("wrist.R", i)[1], 2.6, 1.4, seed=9, roll=-1.); return dict(n=n, head=head_of(a))
 def s10(n):
     """Closer: the hands tighten, he folds over them. Someone kneels down beside him."""
-    at = HIT + 2.42 + np.arange(-1, n + 1) / FPS * .66; st, a, b, c, u, r = ground_of(n, at, grass=5); w = actor.Person("m3", dye=["#17454d", "#24292c"], fine=1); w.pup.k = 1.; p0 = c - r * .62 + u * .30; yaw = math.degrees(math.atan2(*(r * .9 - u * .2)[:2] * A(1, -1))); w.act(lambda T: heading(w.pup.play(comfort(w.pup), T), yaw, p0), at - at[0] + .2, 0, pre=0)
+    actor.MUD[0] = 1.0
+    at = HIT + 2.42 + np.arange(-1, n + 1) / FPS * .66; st, a, b, c, u, r = ground_of(n, at, grass=5); w = actor.Person("m3", dye=["#17454d", "#24292c"], fine=1); folk.cap(w); w.pup.k = 1.; p0 = c - r * .62 + u * .30; yaw = math.degrees(math.atan2(*(r * .9 - u * .2)[:2] * A(1, -1))); back = rz(-yaw); sh = []          # where his shoulder is, seen from the one who kneels
+    for i in range(0, n, 4): v = back @ (a.bone("upperarm01.L", i)[1] - p0); sh.append((at[i + 1] - at[0] + .2, v))
+    w.act(lambda T: heading(w.pup.play(comfort(w.pup, sh), T), yaw, p0), at - at[0] + .2, 0, pre=0)
     q = lambda i: film.ease({0: 0, n: 1}, i)[0, 0]; an = lambda i: math.radians(24 + 14 * q(i)); lit(n, lambda i: c, u, r, .5); film.camera(n, FPS, lambda i: c + (u * math.cos(an(i)) + r * math.sin(an(i))) * (1.62 - .22 * q(i)) + A(0, 0, .46), lambda i: c + u * .12 + A(0, 0, .46), 36, lambda i: a.bone("wrist.R", i)[1], 2.4, 1.2, seed=10, roll=2.); return dict(n=n, head=head_of(a))
-def comfort(pup):
+def comfort(pup, sh=()):
     """On one knee, a hand on his shoulder, the other one towards the ankle, talking to him."""
     p = Perf(3, base=dict(pel=(0, .10, .46), rp=(0, 12, 0, 0), rc=(-8, 20, 0), fL=(.15, -.30, 0, 6, 0, 0), fR=(-.12, .48, 0, 0, 56, 0), kR=(6, .3), look=(.05, -.7, .4, .9), hR=(-.05, -.43, .675, 1), pR=(.2, -1, -.25, 0, .1, -1, .9), eR=(40,), hL=(.26, -.42, .34, 1), pL=(-.2, -.9, -.4, 0, .2, -1, .7), eL=(30,), cR=(14, 20, 24, 28, 32, 5), cL=(16, 22, 26, 30, 34, 6)), live=1., seed=21)
-    p.key(0, rh=(0, 0, 0), hL=(.26, -.42, .36, 1)).key(.45, rh=(4, 8, 2), hL=(.24, -.50, .30, 1)).key(.8, rh=(-3, 2, -2), rc=(-8, 24, 0)).key(1.3, rh=(5, 7, 2), hL=(.25, -.46, .33, 1)); return p
+    p.key(0, rh=(0, 0, 0), hL=(.26, -.42, .36, 1)).key(.45, rh=(4, 8, 2), hL=(.24, -.50, .30, 1)).key(.8, rh=(-3, 2, -2), rc=(-8, 24, 0))
+    p.key(1.3, rh=(5, 7, 2), hL=(.25, -.46, .33, 1))
+    for t, v in sh: p.key(t, hR=(v[0] - .01, v[1] + .045, v[2] + .100, 1), pR=(.25, -1, -.45, 0, .1, -1, .9))
+    return p
 def helper(n, at, c, u, r):
     """Two people from the staff come running from the far side, bag in hand."""
     for nm, dye, (f, s_), kw in (("m3", ["#17454d", "#24292c"], (-7.2, -4.4), dict(freq=1.6, v=4.3, ph0=.3, lean=9)), ("f1", ["#17454d", "#24292c"], (-9.4, -2.6), dict(freq=1.55, v=4.4, ph0=.75, lean=8))):
-        start = c + u * f + r * s_; to = c - start; yaw = math.degrees(math.atan2(to[0], -to[1])); w = actor.Person(nm, dye=dye, fine=1); p = runner_take(w.pup, 3, look=(0, -5, .6), **kw); w.act(lambda T, w=w, p=p, yaw=yaw, start=start: heading(w.pup.play(p, T), yaw, start), at - at[0], 0, pre=0)
+        start = c + u * f + r * s_; to = c - start; yaw = math.degrees(math.atan2(to[0], -to[1])); w = actor.Person(nm, dye=dye, fine=1); folk.cap(w) if nm == "m3" else None; p = runner_take(w.pup, 3, look=(0, -5, .6), **kw); w.act(lambda T, w=w, p=p, yaw=yaw, start=start: heading(w.pup.play(p, T), yaw, start), at - at[0], 0, pre=0)
 
 # ── inside the ankle ──
 def rolling(pup):
@@ -176,6 +183,7 @@ def physio(pup):
     return p.fn(wrap)
 def s13(n):
     """The locker room. Nobody says much."""
+    actor.MUD[0] = 0.8
     import locker
     at = .25 + np.arange(-1, n + 1) / FPS; locker.Locker(n); r = actor.Runner(bpy.context.scene, "football"); D = actor.D; V = np.array(D["body"]["v"], float); ok = (V[:, 0] < -.02) & (V[:, 2] < -.60); T_ = np.array([(q[0], q[1], q[2]) for q in actor.FACES] + [(q[0], q[2], q[3]) for q in actor.FACES if len(q) > 3]); N = actor.normals(V, T_, len(V)); toe = V[:, 1] < -.135; ok &= ~toe; F = [q for q in actor.FACES if all(ok[i] for i in q)]; used = np.unique([i for q in F for i in q]); w_ = -np.ones(len(V), int); w_[used] = np.arange(len(used)); wi, ww = actor.sparse_(D["weights"]["body"])
     m, nt = M.new("crepe"); Q = add(nt, "ShaderNodeAttribute", attribute_name="rest").outputs["Vector"]; x, y, z = M.xyz(nt, Q); wv = M.math_(nt, "FRACT", M.mul(nt, M.plus(nt, z, M.mul(nt, y, .45), M.mul(nt, x, .25)), 38)); th = M.noise(nt, Q, 700, 2, .5, 0, (1, 1, .25)); M.out(nt, M.bsdf(nt, M.mix(nt, M.ramp(nt, wv, 0, .10), (.30, .26, .20, 1), (.74, .69, .58, 1)), .85, 0, .2, M.bump(nt, M.plus(nt, M.mul(nt, wv, 1.6), M.mul(nt, th, .5)), .0022, .9))); o = link(bpy.data.objects.new("wrap", bpy.data.meshes.new("wrap"))); o.data.from_pydata((V + N * .0065)[used].tolist(), [], [tuple(int(w_[i]) for i in q) for q in F]); o.data.polygons.foreach_set("use_smooth", [True] * len(F)); o.data.materials.append(m); foot.rest(o, V[used]); r.part(o, wi[used], ww[used], 6); s_ = o.modifiers.new("sub", "SUBSURF"); s_.levels = s_.render_levels = 2; q = next(q for q in r.objs if q.name.startswith("shoeR")); q.data.materials.clear(); q.data.materials.append(m); "rest" in q.data.attributes or foot.rest(q, actor.coords(q))

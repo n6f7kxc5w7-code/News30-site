@@ -71,6 +71,21 @@ def hat(who, col="#d9d2c2", ears=False):
         for s in (-1, 1): e = c + np.array([s * .098, .018, -.075]); W = [e + np.array([s * h, r_ * np.cos(q), 1.25 * r_ * np.sin(q)]) for h, r_ in ((0, .038), (.026, .036), (.032, .020)) for q in np.arange(20) * np.pi / 10]; _on(who, W, [(i * 20 + j, i * 20 + (j + 1) % 20, (i + 1) * 20 + (j + 1) % 20, (i + 1) * 20 + j) for i in range(2) for j in range(20)] + [tuple(range(40, 60))], "#15191b", coat=0)
     return who
 math_pi2 = np.pi / 2
+def cap(who, col="#17454d", brim="#122f35"):
+    """A soft cap: six panels with seams, a button, a curved peak; before act()."""
+    c = who.heads[who.names.index("head")] + np.array([0, .004, .118]); n, k = 48, 10; V, F = [], []
+    for i in range(k):
+        a = i / (k - 1) * math_pi2
+        for j in range(n): t = 2 * np.pi * j / n; seam = 1 - .012 * np.exp(-(((t * 6 / (2 * np.pi) + .5) % 1 - .5) / .05) ** 2) * np.sin(a); fr = 1 + .05 * max(0, np.cos(t)) * np.sin(a) * np.cos(a) * 2; V.append(c + np.array([.093 * np.sin(t) * np.sin(a) * seam, -.117 * np.cos(t) * np.sin(a) * seam * fr, .092 * np.cos(a) * fr]))
+    b = len(V); F = [(i * n + j, (i + 1) * n + j, (i + 1) * n + (j + 1) % n, i * n + (j + 1) % n) for i in range(k - 1) for j in range(n)]
+    for j in range(n): t = 2 * np.pi * j / n; V.append(c + np.array([.0915 * np.sin(t), -.115 * np.cos(t), -.020]))
+    F += [((k - 1) * n + j, b + j, b + (j + 1) % n, (k - 1) * n + (j + 1) % n) for j in range(n)]; _on(who, V, F, col, coat=0, rough=.8)
+    W, G, m = [], [], 21
+    for lay in (0, 1):
+        for i in range(6):
+            for j in range(m): t = (j / (m - 1) - .5) * 2.05; q = i / 5; r_ = .112 + .078 * q * np.cos(t * .74) ** .6; W.append(c + np.array([.80 * r_ * np.sin(t) * (1 + .06 * q), -r_ * np.cos(t) * 1.02, -.010 - .030 * (t / 1.02) ** 2 * (.4 + .6 * q) - .014 * q - .0035 * lay]))
+    at = lambda l, i, j: l * 6 * m + i * m + j; G = [(at(0, i, j), at(0, i + 1, j), at(0, i + 1, j + 1), at(0, i, j + 1)) for i in range(5) for j in range(m - 1)] + [(at(1, i, j), at(1, i, j + 1), at(1, i + 1, j + 1), at(1, i + 1, j)) for i in range(5) for j in range(m - 1)] + [(at(0, 5, j), at(1, 5, j), at(1, 5, j + 1), at(0, 5, j + 1)) for j in range(m - 1)] + [(at(0, i, e), at(1, i, e), at(1, i + 1, e), at(0, i + 1, e)) for e in (0, m - 1) for i in range(5)]
+    _on(who, W, G, brim, coat=0, rough=.8); return who
 def vest(who, col="#c9541c"):
     """A high-visibility vest over whatever they wear, with pale bands."""
     import mat as M
