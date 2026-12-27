@@ -44,14 +44,28 @@ def keyed(n, c, front, side, k=1.):
     """Warm key and cool edge for whoever stands at c."""
     c, front, side = Vector(c), Vector(front), Vector(side); o = rim(c + front * 2.8 + side * 2.4 + Vector((0, 0, 1.5)), c, 130 * k, 1.5, (1, .88, .70)); o.visible_glossy = False          # its reflection on a face without eyes would look like one
     rim(c - front * 2.6 - side * 1.9 + Vector((0, 0, 1.3)), c, 170 * k, .8, (.70, .88, 1))
-def birds(n, c, seed=2, k=9):
-    """A few gulls that the lights have woken."""
-    r = np.random.default_rng(seed); m = M.paint("#c9c6bd", .7, 0, 0, rust=0); X = []; P = r.normal(0, 1, (k, 3)) * [9, 7, 5]; ph = r.uniform(0, 6.28, k); hz = r.uniform(2.4, 3.3, k); d = np.array([6.5, 2.5, .6])
+def birds(n, c, seed=2, k=7):
+    """A few gulls that the lights have woken: bent wings, a body, a tail; each flaps, then glides, in its own time."""
+    r = np.random.default_rng(seed); body = M.paint("#8f9190", .8, 0, 0, rust=0); X, F = [], []; P = r.normal(0, 1, (k, 3)) * [10, 7, 4.5]; hz = r.uniform(2.3, 3.0, k); ph = r.uniform(0, 6.28, k); gl = r.uniform(0, 6.28, k); yaw = np.radians(r.normal(18, 16, k)); v = r.uniform(5.2, 7.4, k); size = r.uniform(.9, 1.15, k)
+    ring = [(.24, .012), (.18, .045), (.06, .062), (-.08, .052), (-.18, .026)]; span = np.array([0., .10, .22, .34, .46, .57, .66]); chord = np.array([.17, .17, .155, .13, .10, .062, .012]); sweep = np.array([.02, .055, .085, .070, .015, -.055, -.125])
+    N = len(ring) * 6 + 3 + 2 * len(span) * 2
     for i in range(-1, n + 1):
         t = i / FPS; V = []
-        for j in range(k): f = math.sin(2 * math.pi * hz[j] * t + ph[j]); g = math.sin(2 * math.pi * hz[j] * t + ph[j] - .9); u = d / np.linalg.norm(d); s = np.cross(u, [0, 0, 1]); s /= np.linalg.norm(s); p = np.asarray(c) + P[j] + d * t * r.uniform(1, 1); V += [p + u * .22, p - u * .25, p + s * .30 + [0, 0, .16 * f] + u * .10, p + s * .30 + [0, 0, .16 * f] - u * .08, p + s * .68 + [0, 0, .16 * f + .22 * g] - u * .10, p - s * .30 + [0, 0, .16 * f] + u * .10, p - s * .30 + [0, 0, .16 * f] - u * .08, p - s * .68 + [0, 0, .16 * f + .22 * g] - u * .10]
-        X.append(np.array(V))
-    me = bpy.data.meshes.new("gull"); me.from_pydata(X[0].tolist(), [], [tuple(8 * j + q for q in f) for j in range(k) for f in ((0, 1, 3, 2), (2, 3, 4), (0, 5, 6, 1), (5, 7, 6))]); me.materials.append(m); o = link(bpy.data.objects.new("gull", me)); actor.cached(o, np.stack(X).astype(np.float32), -1)
+        for j in range(k):
+            on = .5 + .5 * math.tanh(3 * math.sin(.9 * t + gl[j])); w = 2 * math.pi * hz[j] * t + ph[j]; f = on * math.sin(w) * 34 + (1 - on) * 9; g = on * math.sin(w - 1.1) * 26 - 14; bob = -.035 * on * math.sin(w); f1, f2 = math.radians(f), math.radians(f + g); bank = .22 * math.sin(.7 * t + gl[j] * 2); q = []
+            for x, rr in ring: q += [(x, rr * math.cos(a), rr * .9 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 7)[:-1]]
+            q += [(-.17, 0, .01), (-.33, .075, .005), (-.33, -.075, .005)]
+            for m in (1, -1):
+                y = z = 0.
+                for a, (s, ch, sw) in enumerate(zip(span, chord, sweep)):
+                    if a: d = s - span[a - 1]; an = f1 if s < .30 else f2; y += d * math.cos(an); z += d * math.sin(an)
+                    q += [(sw + ch * .5, m * (.03 + y), .03 + z), (sw - ch * .5, m * (.03 + y), .022 + z - .012 * on * math.cos(w))]
+            q = np.array(q) * size[j]; cb, sb = math.cos(bank), math.sin(bank); q = np.stack([q[:, 0], q[:, 1] * cb - q[:, 2] * sb, q[:, 1] * sb + q[:, 2] * cb], 1); cy, sy = math.cos(yaw[j]), math.sin(yaw[j]); V.append(np.stack([q[:, 0] * cy - q[:, 1] * sy, q[:, 0] * sy + q[:, 1] * cy, q[:, 2]], 1) + np.asarray(c) + P[j] + np.array([cy, sy, .08]) * v[j] * t + [0, 0, bob])
+        X.append(np.concatenate(V))
+    for j in range(k):
+        o = j * N; F += [tuple(o + q for q in (a * 6 + b, a * 6 + (b + 1) % 6, a * 6 + 6 + (b + 1) % 6, a * 6 + 6 + b)) for a in range(len(ring) - 1) for b in range(6)] + [(o + 30, o + 31, o + 32)]
+        for m in (0, 1): b = o + 33 + m * 2 * len(span); F += [(b + 2 * a, b + 2 * a + 1, b + 2 * a + 3, b + 2 * a + 2) for a in range(len(span) - 1)]
+    me = bpy.data.meshes.new("gull"); me.from_pydata(X[0].tolist(), [], F); me.materials.append(body); me.polygons.foreach_set("use_smooth", [True] * len(F)); o = link(bpy.data.objects.new("gull", me)); actor.cached(o, np.stack(X).astype(np.float32), -1)
 
 # ── what he does ──
 def looks_up(dur=3.):

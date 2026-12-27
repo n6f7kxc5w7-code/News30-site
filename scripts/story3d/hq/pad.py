@@ -81,7 +81,7 @@ def rocket(col=None, legs=0., hot=0., fins=True, stage=False):
         b.beam("c", p, e, 1.5, .34, .10); b.beam("t", p + d * 1. - up * .20, e - d * 1.2 - up * .20, .9, .12, .03); b.beam("a", e - d * .9 - up * .02, e - d * .5 - up * .02, 1.56, .40, .03); b.cyl("s", e - Vector((0, 0, .25)), .95, .30, seg=32) if legs > .5 else b.box("d", e, (.5, 1.2, .5), bevel=.08)
         if legs > .1: b.pipe("s", [Vector((R1 + .1, 0, Z0 + 11.)), p + d * L * .72], .20, 16); b.pipe("d", [Vector((R1 + .1, 0, Z0 + 11.)), (Vector((R1 + .1, 0, Z0 + 11.)) + p + d * L * .72) / 2], .28, 16)
     b.place(); out += b.done(col); out += bells(col, hot)
-    if col is None and not stage: pt = M.paint("#17454d", .5, .8, 1., rust=.0, space="object"); out += letters("N30", 70.6, -106, 5.4, pt, .92) + letters("N30", 70.6, 74, 5.4, pt, .92) + letters("news30.live", 53.6, -72, 1.9, pt, .90)
+    if col is None and not stage: pt = M.paint("#17454d", .5, .8, 1., rust=.0, space="object"); out += letters("N30", 70.6, -114, 5.6, pt, .96) + letters("N30", 70.6, 66, 5.6, pt, .96) + letters("news30.live", 53.6, -90, 2.0, pt, .98)
     return out
 
 def letters(txt, z0, q, h, mat, step=1.12):
@@ -89,7 +89,7 @@ def letters(txt, z0, q, h, mat, step=1.12):
     import bmesh
     out = []
     for i, ch in enumerate(txt):
-        t = text(ch, mat, (0, 0, 0), h, (0, 0, 0)); bpy.context.view_layer.update(); me = bpy.data.meshes.new_from_object(t.evaluated_get(bpy.context.evaluated_depsgraph_get())); bpy.data.objects.remove(t); bm = bmesh.new(); bm.from_mesh(me)
+        t = text(ch, mat, (0, 0, 0), h, (0, 0, 0)); t.data.offset = .034; t.data.resolution_u = 6; t.scale.x = .86; bpy.context.view_layer.update(); me = bpy.data.meshes.new_from_object(t.evaluated_get(bpy.context.evaluated_depsgraph_get())); bpy.data.objects.remove(t); bm = bmesh.new(); bm.from_mesh(me)
         for x in np.arange(-h, h, .22): bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(x, 0, 0), plane_no=(1, 0, 0))
         a0 = math.radians(q); zc = z0 - i * h * step
         for v in bm.verts: a = a0 + v.co.x / R1; y = v.co.y; v.co = ((R1 + .025) * math.cos(a), (R1 + .025) * math.sin(a), zc + y)
