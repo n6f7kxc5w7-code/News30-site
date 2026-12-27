@@ -59,14 +59,14 @@ def s0(n):
     at = .30 + even(0, None, n) if False else .30 + np.arange(-1, n + 1) / FPS; P = Path(body(), (6.0, 4.0), 40, freq=1.95, v=7.4, ph0=.1, lean=12); night(n, (11, -1.5), "wild", near=True, grass=9.5); r = star(n, at, P); P.turf(at, .0, 2.0)
     for (x, y), q in (((3.4, 6.6), dict(freq=1.9, v=7.1, ph0=.42, lean=13)), ((7.3, 8.4), dict(freq=2.0, v=7.2, ph0=.77, lean=12))): C = Path(body(), (x, y), 42, **q); star(n, at, C, None, True); C.turf(at, .2, 1.9, 40, .5)
     f = lambda t: P.at(t); T = lambda i: .30 + i / FPS
-    lit(n, lambda i: f(T(i)), P.d, P.side); film.camera(n, FPS, lambda i: f(T(i)) + P.d * (4.3 - 1.75 * film.ease({0: 0, n: 1}, i)[0, 0]) + P.side * (.75 - .5 * i / n) + A(0, 0, .55 + .30 * i / n), lambda i: f(T(i)) + P.d * .25 + A(0, 0, 1.08 + .10 * i / n), 30, lambda i: r.bone("head", i)[1], 2.2, 1.5, seed=2, roll=2.); return dict(n=n, head=head_of(r))
+    lit(n, lambda i: f(T(i)), P.d, P.side); film.camera(n, FPS, lambda i: f(T(i)) + P.d * (3.15 - 1.15 * film.ease({0: 0, n: 1}, i)[0, 0]) + P.side * (.75 - .5 * i / n) + A(0, 0, .42 + .30 * i / n), lambda i: f(T(i)) + P.d * .25 + A(0, 0, .98 + .10 * i / n), 30, lambda i: r.bone("head", i)[1], 2.2, 1.5, seed=2, roll=2.); return dict(n=n, head=head_of(r))
 def s1(n):
     """The board, over the heads of the people who can hardly look."""
-    st = night(n, (0, -30), "tense", near=False, grass=0, haze=(12, 220, .26, (.030, .078, .095)), posts=False); r = np.random.default_rng(4); c0 = st.clock[0]; c1 = c0.copy(); c1.data = c0.data.copy(); c1.data.body = "1:09"; link(c1)          # a second goes by
+    st = night(n, (0, -30), "tense", near=False, grass=0, haze=(12, 220, .26, (.030, .078, .095)), posts=False); r = np.random.default_rng(4); c0, c1 = st.clock          # a second goes by
     for o, on in ((c0, (0, 13)), (c1, (13, n + 2))): [(setattr(o, "hide_render", not on[0] <= f < on[1]), o.keyframe_insert("hide_render", frame=f)) for f in (-1, 0, 13)]
     for i, (nm, ac, x, y, z) in enumerate((("m1", "cheer", -1.35, .2, 0), ("f1", "shock", .25, .55, -.08), ("m2", "clap", 1.55, .1, .03), ("m5", "phone", -.55, -1.1, -.36), ("f2", "shout", .95, -1.0, -.36), ("m3", "point", -2.3, -.9, -.36), ("m6", "cheer", 2.5, -.8, -.36))): q = folk.person(nm, ac, n, FPS, 40 + i * 9, fine=1, dye=["#2c7a84", "#17454d"] if i % 2 else ["#24292c"]); o = q.objs[0]; o.location = (x + 3.6, -37.5 + y, 1.1 + z); o.rotation_euler = (0, 0, r.uniform(-.2, .2))
     Build("rail", st.m).box("conc", (0, -40.2, .35), (14, .3, 1.7)).pipe("steel", [(-7, -40.2, 1.35), (7, -40.2, 1.35)], .035).done(); rim((4, -45, 9), (0, -38, 2), 700, 3, (1, .72, .42))
-    film.camera(n, FPS, {0: (4.6, -32.6, 2.15), n / FPS: (3.9, -34.3, 2.55)}, {0: (.4, -79, 17.5), n / FPS: (0, -79, 19.8)}, {0: 40, n / FPS: 50}, lambda i: (0, -79, 20), 4., 1.3, seed=5, roll=-1.5); return dict(n=n)
+    film.camera(n, FPS, {0: (4.5, -34.0, 2.40), n / FPS: (3.9, -35.0, 2.62)}, {0: (.4, -79, 15.4), n / FPS: (0, -79, 17.6)}, {0: 40, n / FPS: 50}, lambda i: (0, -79, 20), 4., 1.3, seed=5, roll=-1.5); return dict(n=n)
 def s2(n):
     """Beside him along the sideline; time stretches when the foot digs in to cut."""
     at = ramp({0: .10, 20: .86, 40: 1.14, n: 1.72}, n); P = Path(body(), (18.8, 9.5), 4, freq=1.9, v=7.5, ph0=.05, lean=11); night(n, (19.5, 1), "tense", grass=10.5); r = star(n, at, P); P.turf(at, -.1, 2.0); C = Path(body(), (15.6, 12.6), 9, freq=1.97, v=7.55, ph0=.5, lean=13); star(n, at, C, None, True); C.turf(at, 0, 1.9, 60, .5)
