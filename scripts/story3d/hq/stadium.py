@@ -92,7 +92,10 @@ class Stadium:
         for sx in (1, -1):          # the corners, so the bowl closes
             for sy in (1, -1):
                 for k, (n, ri, ru, x0, z0, ln) in enumerate(((16, .40, .82, 4, 1.35, 21), (14, .56, .80, 19, 12.5, 33))): t = math.degrees(math.atan2(sy, sx)); tier((sx * 34, sy * 53, 0), t, ln, x0, z0, n, ri, ru)
-                b.place((sx * 34, sy * 53, 0), (0, 0, math.degrees(math.atan2(sy, sx)))); b.box("dark", (3.9, 0, .62), (.24, 21, 1.24)); b.box("conc", (18.7, 0, 11.6), (.45, 33, 2.1), bevel=.04); b.box("dark", (34, 0, 14), (.5, 46, 26)); b.box(M.glow((.02, .10, .12), .9, "led1"), (18.44, 0, 11.6), (.05, 33, 1.25), bevel=0); b.pipe("steel", [(33, 0, 0), (33, 0, 34)], .35, 16); b.box("black", (31.6, 0, 35), (.5, 7.4, 4.2), (0, -28, 0), .05)
+                b.place((sx * 34, sy * 53, 0), (0, 0, math.degrees(math.atan2(sy, sx)))); b.box("dark", (3.9, 0, .62), (.24, 21, 1.24)); b.box("conc", (18.7, 0, 11.6), (.45, 33, 2.1), bevel=.04); b.box("dark", (34, 0, 11.7), (.5, 46, 23.4)); b.box("conc", (33.9, 0, 23.5), (.9, 46, .35), bevel=.04); [b.box("conc", (33.62, y, 11.9), (.40, .55, 23.0), bevel=.04) for y in np.arange(-22, 23, 4.4)]; [b.box("lampsoft", (33.70, y + e, 22.1), (.06, 1.5, .62), bevel=0) for y in np.arange(-19.8, 20, 4.4) for e in (-.95, .95)]; b.pipe("steel", [(33.6, -23, 24.5), (33.6, 23, 24.5)], .04)
+                for i, y in enumerate(np.arange(-19.8, 20, 6.6)):          # pennants along the top
+                    b.pipe("steel", [(34, y, 23.4), (34, y, 29.2)], .06, 8); w_ = [(34 + .22 * math.sin(k * 1.1 + i), y + .1 + k * .42, 29.0 - .06 * k * k * .5 - z) for z in (0, 1.7) for k in range(7)]; b.sheet("pad" if i % 2 else M.paint("#c27f22", .6, .3, .2, rust=0), w_, [(k, k + 1, k + 8, k + 7) for k in range(6)])
+                b.place((sx * 34, sy * 53, 0), (0, 0, math.degrees(math.atan2(sy, sx)))); b.box(M.glow((.02, .10, .12), .9, "led1"), (18.44, 0, 11.6), (.05, 33, 1.25), bevel=0); b.pipe("steel", [(33, 0, 0), (33, 0, 34)], .35, 16); b.box("black", (31.6, 0, 35), (.5, 7.4, 4.2), (0, -28, 0), .05)
                 for i in range(6):
                     for j in range(3): b.cyl("lamp", (31.25 + .5 * (j - 1), -3 + i * 1.2, 35 - (j - 1) * 1.25), .42, .05, rot=(0, -118, 0), seg=20)
                 b.place()

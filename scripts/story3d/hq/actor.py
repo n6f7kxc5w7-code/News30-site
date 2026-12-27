@@ -151,6 +151,20 @@ class Swing:
         for q in range(1, k + 1): P = P0 + (P1 - P0) * q / k; V = (P1 - P0) / dt; s.v = s.v + ((P - s.x) * s.k + (V - s.v) * s.c - s.v * .8) * h; s.x = s.x + s.v * h
         d = (s.x - P1) * s.w; g = np.linalg.norm(d, axis=1, keepdims=True); return P1 + d * np.tanh(g / s.m) * s.m / np.maximum(g, 1e-9)
 
+class Tail:
+    """A ponytail: hangs from its tie whatever the head does, swings late, slides over the head and never through it."""
+    still = True
+    def __init__(s, X, hair, hz=1.5, z=.30):
+        s.X = X; s.i = np.array([i for i in hair if X[i, 1] > .042 and X[i, 2] < .86]); s.cap = np.array([i for i in hair if X[i, 1] < .03 and X[i, 2] > .78]); s.r0 = np.array([0, .062, .838]); s.c0 = np.array([0, -.022, .825]); s.o = X[s.i] - s.r0; s.L = np.linalg.norm(s.o, axis=1); s.w = step(.0, .085, s.L)[:, None]; s.d0 = s.o[s.L > .15].mean(0); s.d0 /= np.linalg.norm(s.d0); s.k, s.c, s.d = (2 * np.pi * hz) ** 2, 4 * np.pi * hz * z, None
+    def go(s, P0, P1, dt, rng):
+        A0, B0 = s.X[s.cap], P1[s.cap]; a, b = A0.mean(0), B0.mean(0); U, _, V = np.linalg.svd((A0 - a).T @ (B0 - b)); R = (V.T * [1, 1, np.sign(np.linalg.det(V.T @ U.T))]) @ U.T; w3 = lambda p: (p - a) @ R.T + b
+        root, c = w3(s.r0), w3(s.c0); own = R @ s.d0; side = R @ np.array([1., 0, 0]); lean = np.clip(1 - own @ [0, 0, -1.], 0, 1.); to = np.array([0, 0, -1.]) + side * .55 * lean + own * .12; to /= np.linalg.norm(to); acc = np.zeros(3) if s.d is None else np.clip((root - s.root) / dt - s.vr, -1.2, 1.2) * .10
+        if s.d is None: s.d, s.v, s.vr = to.copy(), np.zeros(3), np.zeros(3)
+        else:
+            s.vr = (root - s.root) / dt; s.v -= acc * 2 * np.pi * 1.5; n = max(1, int(np.ceil(dt * 240)))
+            for _ in range(n): s.v += ((to - s.d) * s.k - s.v * s.c) * dt / n; s.d = s.d + s.v * dt / n; s.d /= np.linalg.norm(s.d)
+        s.root = root; x = np.cross(own, s.d); q = float(own @ s.d); K = np.array([[0, -x[2], x[1]], [x[2], 0, -x[0]], [-x[1], x[0], 0]]); T = np.eye(3) + K + K @ K / max(1 + q, .15); o = s.o @ R.T; Y = root + o * (1 - s.w) + (o @ T.T) * s.w
+        e = Y - c; g = np.linalg.norm(e, axis=1, keepdims=True); need = .100 + .030 * s.w * (np.random.default_rng(5).uniform(0, 1, (len(e), 1))); Y = c + e / np.maximum(g, 1e-6) * np.maximum(g, need * s.w + g * (1 - s.w)); out = P1.copy(); out[s.i] = Y; return out
 class Folds:
     """Folds in clothes: they fan out from the armpits, gather where a shirt is
     tucked in, stack up at a bent elbow, knee or hip, and come and go with the movement."""
@@ -200,13 +214,13 @@ class Figure:
                 if sim is None and i not in ks: continue
                 X = p["skin"](f); X = p["sm"](X) if p["sm"] else X
                 if sim is not None and last is not None: Y = sim.go(last, X, max(T[i] - T[i - 1], 1e-4), rng)
-                else: Y = X
+                else: Y = sim.go(X, X, 1 / 72, rng) if getattr(sim, "still", False) else X
                 last = X
                 if i in ks:
                     if p.get("heal"): i_, b_, lu, Ab = p["heal"]; Y = Y.copy(); Y[i_] = lu.solve(-(Ab @ Y[b_]))
                     if p.get("folds"): Y = p["folds"](Y, normals(Y, p["tri"], len(Y)), f)
                     out.append(Y)
-            if sim is not None: sim.x = None
+            if sim is not None: sim.x = sim.d = None
             if getattr(s, "stands", False):          # shoes differ per person: whoever stands, stands on the ground
                 if p is s.parts[0]: s.up_ = -float(np.percentile([y[:, 2].min() for y in out], 10)); s.up_ = s.up_ if abs(s.up_) < .06 else 0.
                 out = [y + [0, 0, s.up_] for y in out]
@@ -324,7 +338,7 @@ class Person(Figure):
             if q["diffuse"].startswith("outfit") and q.get("dye") and k < len(dye): col = dye[k]; k += 1
             if q["diffuse"].startswith("hair") and hair: col = hair
             me.materials.append(person_mat(q, col))
-        me.update(); o = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(o); s.raw = (z["wi"].astype(np.int32), z["ww"].astype(float) / 255); s.part(o, *s.raw, 0); h = s.heads[names.index("head")]; s.trunk(z["v"].astype(float), z["wi"].astype(np.int32), z["ww"].astype(float) / 255, h + [0, -.01, .10], np.array([.075, .095, .115]))
+        me.update(); o = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(o); s.raw = (z["wi"].astype(np.int32), z["ww"].astype(float) / 255); tail = next((i for i, q in enumerate(mats) if "ponytail" in q["diffuse"]), None); s.part(o, *s.raw, 0, Tail(z["v"].astype(float), np.unique(z["f"][z["m"] == tail])) if tail is not None and fine else None); h = s.heads[names.index("head")]; s.trunk(z["v"].astype(float), z["wi"].astype(np.int32), z["ww"].astype(float) / 255, h + [0, -.01, .10], np.array([.075, .095, .115]))
         if fine: q = o.modifiers.new("sub", "SUBSURF"); q.levels = q.render_levels = fine
 _pm = {}
 # What a crowd wears: mostly dark and muted, some teal and cream for the home side.

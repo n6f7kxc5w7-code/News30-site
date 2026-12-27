@@ -107,7 +107,7 @@ window.render=(f)=>{
     const split=big&&hit>=0&&hit<.34?Math.round(16*(1-hit/.34)):0,grey=frozen&&big?.92*ease(since/.12):0;if(split||grey)treat(grey,split)}
   let z=frozen?1+.055*since/Math.max(.2,s.freeze/F):1,blur=blur0;if(s.dive&&left<.24)blur=Math.max(blur,12*(1-left/.24));if(s.emerge&&u<.22)blur=Math.max(blur,12*(1-u/.22));if(end){blur=14;z=1.12+.03*u}
   $("#bg").style.transform="scale("+z.toFixed(4)+")";$("#bg").style.filter=GRADE[s.set||"place"]+(blur>.4?" blur("+blur.toFixed(1)+"px)":"");
-  const fl=hit>=0?(big?.9*Math.exp(-hit*17):.38*Math.exp(-hit*15)):0;$("#flash").style.background=big?"#fff4e2":"#f2a93b";$("#flash").style.opacity=fl<.01?0:fl;
+  const fl=hit>=0?(big?.9*Math.exp(-hit*17):.15*Math.exp(-hit*15)):0;$("#flash").style.background=big?"#fff4e2":"#f2a93b";$("#flash").style.opacity=fl<.01?0:fl;
   $("#grain").style.transform="translate("+((f*73)%190)+"px,"+((f*131)%190)+"px)"+(f%2?" scaleX(-1)":"");
   const sw=on("sweep");show($("#sweep"),!!sw);if(sw)$("#sweep").style.transform="translateX("+(-900+1800*clamp((t-sw.from)/.6))+"px)";
   // ── information ──
