@@ -134,5 +134,5 @@ def sky(ev=1., turn=0., cam=1., top=None, warm=False):
     # The sharp picture covers the upper half: u from the bearing, v from the height.
     p = xyz(nt, v); u = plus(nt, mul(nt, math_(nt, "ARCTAN2", p[1], p[0]), -1 / (2 * math.pi)), .5); up = mul(nt, math_(nt, "ARCSINE", math_(nt, "MAXIMUM", p[2], .012)), 2 / math.pi); im = nt.nodes.new("ShaderNodeTexImage"); im.image = image(os.path.join(H, "dusk-sky.jpg")); im.interpolation = "Cubic"; nt.links.new(vec(nt, u, up, 0), im.inputs[0])
     c = im.outputs[0]
-    if warm: s_ = add(nt, "ShaderNodeSeparateColor", {0: c}).outputs; c = add(nt, "ShaderNodeCombineColor", {0: s_[0], 1: math_(nt, "MINIMUM", s_[1], plus(nt, mul(nt, s_[0], .50), mul(nt, s_[2], .40))), 2: s_[2]}).outputs[0]          # no green in this evening
+    if warm: s_ = add(nt, "ShaderNodeSeparateColor", {0: c}).outputs; c = add(nt, "ShaderNodeCombineColor", {0: s_[0], 1: math_(nt, "MINIMUM", s_[1], plus(nt, mul(nt, s_[0], .35), mul(nt, s_[2], .60))), 2: s_[2]}).outputs[0]          # no green in this evening
     bg = add(nt, "ShaderNodeBackground", {0: c, 1: cam}); li = add(nt, "ShaderNodeBackground", {0: e.outputs[0], 1: ev}); lp = add(nt, "ShaderNodeLightPath").outputs["Is Camera Ray"]; o = add(nt, "ShaderNodeMixShader", {0: lp, 1: li.outputs[0], 2: bg.outputs[0]}); add(nt, "ShaderNodeOutputWorld", {0: o.outputs[0]}); return w

@@ -96,6 +96,14 @@ def rocket(col=None, legs=0., hot=0., fins=True, stage=False):
             t = text(words[k % len(words)], redp if k % 4 == 0 else lab_, (0, 0, 0), .20, (0, 0, 0)); t.data.offset = .003; t.matrix_world = Matrix.Translation(P(0, -h / 2 - .17, .022)) @ Matrix.Rotation(a + math.pi / 2, 4, "Z") @ Matrix.Rotation(math.pi / 2, 4, "X"); out.append(t)
             if k % 6 == 1: b.cyl("s", P(w * .75, 0, .02), .10, .10, rot=(0, 90, q), seg=20); b.ball("r", P(w * .75, 0, .10), .035, seg=10)
         b.place()
+    if not stage:          # the nose: a cap, seams, small thrusters, hatches, lamps
+        nr = lambda z: R2 * 1.10 * math.sqrt(max(0, 1 - ((z - 118) / (TOP - 118)) ** 2.1)) if z > 118 else R2 * 1.10; loop = lambda m_, z, w: b.pipe(m_, [((nr(z) + .01) * math.cos(2 * math.pi * i / 120), (nr(z) + .01) * math.sin(2 * math.pi * i / 120), z) for i in range(121)], w, 8)
+        [loop("s", z, .05) for z in (115.6, 118.2, 121.4, 124.6, 127.6)]; loop("a", 130.4, .10); cap = rings(mt["t"], [(nr(z) + .03, z) for z in np.linspace(130.5, TOP - .02, 24)] + [(.02, TOP + .03)], 96, "cap", col); out.append(cap)
+        for q in range(-165, 180, 30):
+            a = math.radians(q); z = 116.9; b.box("d", ((nr(z) + .06) * math.cos(a), (nr(z) + .06) * math.sin(a), z), (.24, .95, .95), (0, 0, q), .06); [b.cyl("s", ((nr(z) + .16) * math.cos(a) - i * math.sin(a), (nr(z) + .16) * math.sin(a) + i * math.cos(a), z + j), .10, .14, .15, rot=(0, 90, q), seg=16) for i in (-.23, .23) for j in (-.23, .23)]
+        for k, (q, z) in enumerate(((-122, 120), (-96, 119.8), (-70, 120.1), (-108, 123), (-82, 123.1), (-55, 122.8), (-135, 123.2), (-96, 126.1), (-70, 126), (-120, 126.2), (-40, 119.6), (-150, 119.9))):
+            a = math.radians(q); lean = math.degrees(math.atan2(nr(z - .5) - nr(z + .5), 1.)); r_ = nr(z) + .02; b.box("s" if k % 3 == 0 else "c", (r_ * math.cos(a), r_ * math.sin(a), z), (.07, .85, 1.05), (0, -lean, q), .03); b.pipe("s", [((r_ + .10) * math.cos(a + e), (r_ + .10) * math.sin(a + e), z + .1) for e in (-.03, .03)], .025, 8)
+        for q in (-125, -90, -55, 0, 90, 180): a = math.radians(q); b.ball("w", ((nr(128.9) + .05) * math.cos(a), (nr(128.9) + .05) * math.sin(a), 128.9), .10, seg=12)
     out += b.done(col); out += bells(col, hot)
     if col is None and not stage: pt = M.paint("#17454d", .5, .8, 1., rust=.0, space="object"); out += letters("N30", 72.4, -114, 5.5, pt, .95) + letters("N30", 72.4, 66, 5.5, pt, .95) + letters("news30.live", 53.6, -90, 2.0, pt, .98)
     return out
@@ -225,7 +233,7 @@ class Pad:
             [b.box(s.m["white"], (r.uniform(-.85, .85), r.uniform(-.3, .3), .806 + .001 * j), (.21, .297, .0012), (0, 0, r.uniform(-50, 50)), 0) for j in range(7)]; b.cyl("amber", (.85, -.2, .80), .04, .10, seg=20); b.cyl("teal", (-.05, -.25, .80), .035, .20, seg=20); b.box("black", (.75, .22, .85), (.08, .05, .10), bevel=.01); b.place()
         for k in range(s.cables):          # cables and hoses on the ground
             a = r.uniform(-24, 24); p0 = Vector((a, r.uniform(-20, -13), 0)); p1 = Vector((a * r.uniform(.5, 1.5) + r.uniform(-6, 6), r.uniform(-60, -34), 0)); rr = r.choice([.014, .022, .035, .06]); pts = [p0.lerp(p1, j / 40) + Vector((1.1 * math.sin(j * .31 + k) + .4 * math.sin(j * .83 + 2 * k), .3 * math.sin(j * .5 + k), rr)) for j in range(41)]; b.pipe("rubber" if k % 4 else "hose", pts, rr, 10)
-        for x0, y0 in ((-2.8, -29.4), (6.5, -36.8)): b.pipe("hose", [(x0 + (.55 + .02 * math.sin(q * 2.3)) * math.cos(q), y0 + (.55 + .03 * math.cos(q * 1.7)) * math.sin(q), .05 + .075 * q / 6.28) for q in np.linspace(0, 26, 200)], .034, 10)
+        for x0, y0 in ((-2.8, -29.4), (6.5, -36.8)): b.pipe("rubber", [(x0 + (.55 + .02 * math.sin(q * 2.3)) * math.cos(q), y0 + (.55 + .03 * math.cos(q * 1.7)) * math.sin(q), .05 + .075 * q / 6.28) for q in np.linspace(0, 26, 200)], .034, 10)
         for i, x in enumerate(np.arange(-27, 28, 2.6)):          # a fence line with tape and signs behind the crew
             if abs(x) < 6: continue
             y = -49.5 + .4 * math.sin(i * 1.7); b.place((x, y, 0), (0, 0, r.uniform(-7, 7))); b.box("white" if i % 2 else "amber", (0, 0, .92), (2.2, .05, .26), bevel=.01); b.box("white", (0, 0, .52), (2.2, .04, .12), bevel=.01); [b.box("dark", (j, 0, .5), (.06, .42 if False else .06, 1.0), bevel=.008) for j in (-1., 1.)]; [b.box("dark", (j, 0, .03), (.09, .7, .05), bevel=.01) for j in (-1., 1.)]; [b.box("red", (-.8 + j * .4, -.028, .92), (.16, .004, .25), (0, 32, 0), 0) for j in range(5)]; b.place()
