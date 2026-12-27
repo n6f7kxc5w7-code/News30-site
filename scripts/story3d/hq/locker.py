@@ -61,6 +61,16 @@ class Locker:
         # Ceiling: ducts, pipes, tubes that hum.
         b.pipe("steel", [(-4.4, .2, 2.86), (6, .2, 2.86)], .15, 24); [b.pipe("steel", [(x, .2, 2.70), (x, .04, 2.86), (x, .2, 3.02), (x, .36, 2.86), (x, .2, 2.70)], .012, 6) for x in np.arange(-4, 6, 1.4)]; [b.pipe("pipe", [(-4.4, y, 3.04), (6, y, 3.04)], .028, 10) for y in (-.35, -.46, .75)]; [b.pipe("pipe", [(x, -5, 2.98), (x, 1.8, 2.98)], .02, 8) for x in (-2.3, 2.6)]
         for x, y in ((-2.4, -.9), (0, -.9), (2.4, -.9), (0, -3.2), (2.4, -3.2)): b.box("steel", (x, y, 2.95), (1.35, .22, .07), bevel=.01); b.box("tube", (x, y, 2.905), (1.22, .045, .03), bevel=.005); b.box("tube", (x, y + .06, 2.905), (1.22, .03, .02), bevel=.004); [b.pipe("steel", [(x + k, y, 2.98), (x + k, y, 3.12)], .006, 6) for k in (-.5, .5)]
+        # Above the cubicles: a painted band with the team's line, a clock, bags and boxes on top, tubes under the ceiling.
+        from build import text
+        b.box("teal", (0, Y + .655, 2.66), (11.8, .012, .40), bevel=.002); [b.box("amber", (0, Y + .653, z), (11.8, .014, .022), bevel=.002) for z in (2.44, 2.88)]; pt = M.paint("#d9d2c0", .6, .7, .8, rust=0, space="object")
+        for x in (-3.9, .32, 4.4): t = text("LEAVE IT ALL OUT THERE", pt, (x, Y + .645, 2.655), .25, (90, 0, 0), .001, space=1.1); t.data.offset = .010
+        for x in (-1.62, 2.55):
+            b.cyl("black", (x, Y + .62, 2.66), .185, .05, rot=(90, 0, 0), seg=48); b.cyl("cup", (x, Y + .572, 2.66), .165, .008, rot=(90, 0, 0), seg=48)
+            for k in range(12): a_ = math.radians(30 * k); b.box("black", (x + .14 * math.sin(a_), Y + .560, 2.66 + .14 * math.cos(a_)), (.008 if k % 3 else .014, .004, .026), (0, 30 * k, 0), 0)
+            for l, a_, w_ in ((.085, 292, .013), (.125, 48, .009)): a_ = math.radians(a_); b.box("black", (x + l / 2 * math.sin(a_), Y + .558, 2.66 + l / 2 * math.cos(a_)), (w_, .004, l), (0, math.degrees(a_), 0), 0)
+        for x, w_, h_, k_ in ((-2.7, .62, .26, "bag"), (-.72, .46, .24, "dark"), (.98, .66, .27, "bag"), (1.62, .38, .20, "towel"), (3.2, .60, .26, "bag")): b.box(k_, (x, Y + .28, 2.12 + h_ / 2), (w_, .34, h_), (0, 0, r.uniform(-7, 7)), .09 if k_ == "bag" else .012 if k_ == "dark" else .05)
+        for x in (-2.5, -.35, 1.9): b.box("steel", (x, .72, 3.02), (1.35, .20, .07), bevel=.01); b.box("tube", (x, .72, 2.975), (1.22, .045, .03), bevel=.005); [b.pipe("steel", [(x + k, .72, 3.05), (x + k, .72, 3.12)], .006, 6) for k in (-.5, .5)]
         # The far side: a wall with a door to the tunnel, a tactics board, a trolley.
         b.box("wall", (4.35, 2.4, 1.6), (.16, 2.3, 3.2)); b.box("wall", (4.35, -3.4, 1.6), (.16, 5.0, 3.2)); b.box("wall", (4.35, .1, 2.75), (.16, 2.4, .9)); b.box("steel", (4.30, 1.22, 1.15), (.22, .07, 2.3)); b.box("steel", (4.30, -.90, 1.15), (.22, .07, 2.3)); b.box("steel", (4.30, .16, 2.31), (.22, 2.19, .07)); b.box("exit", (4.22, .16, 2.55), (.03, .42, .16), bevel=.01)
         b.box("conc", (8, .1, 1.5), (.2, 6, 3)); b.box("wall", (6.3, 1.7, 1.5), (4, .2, 3)); b.box("wall", (6.3, -1.5, 1.5), (4, .2, 3)); [b.box("tube", (x, .1, 2.8), (.10, 1.1, .04), bevel=0) for x in (5.4, 7.0)]; b.pipe("amber", [(4.4, 1.56, .95), (7.9, 1.56, .95)], .025)

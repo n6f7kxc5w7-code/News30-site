@@ -23,6 +23,16 @@ movements, outfits, screens) is also made by us in code: no downloaded models,
 textures or motion data. It only uses the two room lights, the base body and
 the coastlines from the table above.
 
+The high-quality layer in `scripts/story3d/hq/` is made by us in code too: the
+movement (every pose written by hand, no motion capture), hand and foot
+contact, cloth and hair movement, the foot with its bones and ligaments, the
+stadium, grass, crowd, scoreboard and advertising boards, the anatomy lab, the
+locker room, helmets, caps, hard hats and vests, the launch pad, the rocket
+and its engines, the land around it, gulls, steam, fire, dust and sparks.
+Every name on a board, a wall or the rocket is invented or our own. Its
+surfaces use the scans and skies from the table above; its background people
+are the invented ones from `scripts/story3d/assets/people/`.
+
 
 ## Stand-in voice for test renders (`fixtures/voice/`)
 

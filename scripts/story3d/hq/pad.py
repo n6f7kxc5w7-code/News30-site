@@ -65,7 +65,9 @@ def rocket(col=None, legs=0., hot=0., fins=True, stage=False):
         for z in np.arange(15, 57, 3.): b.box("d", ((R1 + .08) * math.cos(a + .045), (R1 + .08) * math.sin(a + .045), z), (.20, .72, .07), (0, 0, q + 2.6), .012)
     r = np.random.default_rng(3)
     for k in range(34):          # hatches, vents, lamps
-        q = r.uniform(0, 360); a = math.radians(q); z = r.choice([18, 22, 30, 38, 47, 57, 60, 70, 87, 94]) + r.uniform(-.5, .5); w = r.uniform(.5, 1.0); b.box("c" if k % 3 else "t", ((R1 + .015) * math.cos(a), (R1 + .015) * math.sin(a), z), (.07, w, w * r.uniform(.7, 1.3)), (0, 0, q), .03)
+        q = r.uniform(0, 360); a = math.radians(q); z = r.choice([18, 22, 30, 38, 47, 57, 60, 70, 87, 94]) + r.uniform(-.5, .5); w = r.uniform(.5, 1.0); 
+        if any(abs((q - c + 180) % 360 - 180) < 40 and lo < z < hi for c, lo, hi in ((-114, 56, 75), (66, 56, 75), (-90, 30, 56))): continue          # not through the lettering
+        b.box("c" if k % 3 else "t", ((R1 + .015) * math.cos(a), (R1 + .015) * math.sin(a), z), (.07, w, w * r.uniform(.7, 1.3)), (0, 0, q), .03)
         [b.cyl("s", ((R1 + .045) * math.cos(a) - i * math.sin(a), (R1 + .045) * math.sin(a) + i * math.cos(a), z + j), .022, .03, rot=(0, 90, q), seg=8) for i in (-w * .4, w * .4) for j in (-w * .32, w * .32)]
     for z in (Z0 + .9, 29.5, 57, 59.6, 76, 84.4, 91.2): b.pipe("s", [((R1 + .02) * math.cos(2 * math.pi * i / 160), (R1 + .02) * math.sin(2 * math.pi * i / 160), z) for i in range(161)], .055, 8)
     for i in range(72): q = 2 * math.pi * i / 72; b.box("c", ((R1 + .04) * math.cos(q), (R1 + .04) * math.sin(q), 87.9), (.10, .13, 6.4), (0, 0, math.degrees(q)), .02)          # stringers between the tanks

@@ -182,7 +182,7 @@ def benched(pup):
 def physio(pup, c=(-.005, -.53, .225)):
     p = Perf(3, base=dict(pel=(0, .10, .36), rp=(0, 32, 0, 0), rc=(0, 52, 0), fL=(.20, -.24, 0, 12, 0, 0), fR=(-.12, .50, 0, 0, 56, 0), kR=(6, .3), look=(c[0], c[1] - .05, c[2], .9), hL=(.075, -.52, .21, 1), hR=(-.06, -.50, .24, 1), pL=(-.55, -.8, -.2, -1, .2, 0, 1), pR=(.55, -.8, -.2, 1, .2, 0, 1), eL=(35,), eR=(35,), cL=(30, 30, 34, 38, 42, 2), cR=(30, 30, 34, 38, 42, 2)), live=.7, seed=8)
     def wrap(t, o):         # round and round the ankle, hand over hand
-        a = 2 * np.pi * .85 * t; o["hR"][:, 0] = c[0] - .045 + .045 * np.cos(a + 2.4); o["hR"][:, 1] = c[1] + .075 + .035 * np.sin(a + 2.4); o["hR"][:, 2] = c[2] + .055 + .02 * np.sin(a); o["hL"][:, 0] = c[0] + .085; o["hL"][:, 1] = c[1] + .070; o["hL"][:, 2] = c[2] - .015 + .006 * np.sin(a + 1)
+        a = 2 * np.pi * .85 * t; o["hR"][:, 0] = c[0] - .077 + .016 * np.cos(a + 2.4); o["hR"][:, 1] = c[1] + .078 + .016 * np.sin(a + 2.4); o["hR"][:, 2] = c[2] + .058 + .014 * np.sin(a); o["hL"][:, 0] = c[0] + .085; o["hL"][:, 1] = c[1] + .070; o["hL"][:, 2] = c[2] - .015 + .006 * np.sin(a + 1)
     return p.fn(wrap)
 def s13(n):
     """The locker room. Nobody says much."""
@@ -194,6 +194,6 @@ def s13(n):
     w = actor.Person("f1", dye=["#17454d", "#23292b"], fine=1); w.pup.k = 1.; P0 = fw[n // 2] * A(1, 1, 0) + A(-.45, .095, 0); cl = rz(-78) @ (fw[n // 2] - P0); w.act(lambda T: heading(w.pup.play(physio(w.pup, cl), T), 78, P0), at, 0, pre=0)
     for nm, ac, p, y, sd, dye in (("m2", "talk", (2.35, .75), -60, 5, ["#2c7f8a", "#c9c2b0"]), ("m3", "crossed", (3.05, .30), -95, 9, ["#17454d", "#23292b"]), ("m1", "watch", (5.2, .5), -60, 12, None), ("m5", "sit", (-2.35, .62), 18, 14, ["#2c7f8a", "#c9c2b0"])):
         q = folk.person(nm, ac, n, FPS, sd, dye=dye); [(setattr(u, "location", (*p, 0)), setattr(u, "rotation_euler", (0, 0, math.radians(y)))) for u in q.objs]
-    q = lambda i: film.ease({0: 0, n: 1}, i)[0, 0]; film.camera(n, FPS, lambda i: A(1.30 - 1.05 * q(i), -2.62 + .16 * q(i), .90 - .14 * q(i)), lambda i: A(-.13, .06, 1.02), 33, lambda i: r.bone("head", i)[1], 2.4, 1.2, seed=17, roll=-.8); rim((1.5, -1.6, 1.9), (0, .3, .9), 30, .8, (1, .86, .66)); rim((1.5, 1.05, 1.95), (0, .3, 1.0), 26, .4, (.6, .9, 1)); return dict(n=n, head=head_of(r))
+    q = lambda i: film.ease({0: 0, n: 1}, i)[0, 0]; film.camera(n, FPS, lambda i: A(1.30 - 1.05 * q(i), -2.62 + .16 * q(i), .90 - .14 * q(i)), lambda i: A(-.13, .06, .93), 36, lambda i: r.bone("head", i)[1], 2.4, 1.2, seed=17, roll=-.8); rim((1.5, -1.6, 1.9), (0, .3, .9), 30, .8, (1, .86, .66)); rim((1.5, 1.05, 1.95), (0, .3, 1.0), 26, .4, (.6, .9, 1)); return dict(n=n, head=head_of(r))
 SHOTS = {13: s13, 0: s0, 1: s1, 2: s2, 3: s3, 4: s4, 5: s5, 6: s6, 7: s7, 8: s8, 9: s9, 10: s10, 11: s11, 12: s12}
 WEIGHT = {0: 1.34, 1: .88, 2: 1.43, 3: 1.32, 4: 1.31, 5: 1.85, 6: 1.58, 7: 1.73, 8: 2.43, 9: 1.34, 10: 1.49, 11: 2.06, 12: 1.31, 13: .98}          # how long a frame takes (measured, x 100 s at half size)
