@@ -130,6 +130,21 @@ def rail(b, pts, h=1.1, m="amber", step=1.6):
     for z in (h, h * .55): b.pipe(m, [Vector(p) + Vector((0, 0, z)) for p in pts], .024, 8)
     for a, c in zip(pts[:-1], pts[1:]):
         a, c = Vector(a), Vector(c); k = max(1, int((c - a).length / step)); [b.pipe(m, [a.lerp(c, i / k), a.lerp(c, i / k) + Vector((0, 0, h))], .024, 8) for i in range(k + 1)]
+def dropped(spots, words=()):
+    """Things that lie on the ground right before the lens. spots: (kind, x, y, turn); words: (text, x, y, size) stencilled on the concrete, read from the north."""
+    m, nt = M.new("stencil"); W = M.pos(nt); M.out(nt, add(nt, "ShaderNodeMixShader", {0: M.ramp(nt, M.plus(nt, M.mul(nt, M.noise(nt, W, 7, 6, .75), .7), M.mul(nt, M.noise(nt, W, 60, 3), .3)), .44, .54, 0, .9), 1: add(nt, "ShaderNodeBsdfTransparent").outputs[0], 2: M.bsdf(nt, (.52, .30, .05), .6)}).outputs[0])
+    b = Build("dropped", dict(p=M.paint("#cfcabb", .85, .3, 0, rust=0), i=M.paint("#23292b", .8, 0, 0, rust=0), a=M.paint("#c27f22", .5, .4, .3, rust=0), t=M.paint("#17454d", .45, .4, .4, rust=0), k=M.paint("#15191b", .5, .4, .3, rust=0), s=M.surf("brushed", dirt=.5, wear=.3, space="object"), r=M.paint("#a63a24", .45, .4, .4, rust=0)))
+    for k, (kind, x, y, q) in enumerate(spots):
+        b.place((x, y, 0), (0, 0, q)); g = np.random.default_rng(k + 40)
+        if kind == "paper": b.box("p", (0, 0, .006), (.21, .297, .0015), (1.5, -2, 0), 0); [b.box("i", (-.012 - .04 * float(g.random()), .11 - .021 * j, .0085), (.15 - .06 * float(g.random()), .004, .0008), (1.5, -2, 0), 0) for j in range(11)]
+        elif kind == "tape": b.pipe("a", [(.048 * math.cos(a_), .048 * math.sin(a_), .022) for a_ in np.linspace(0, 6.284, 40)], .013, 10); b.pipe("k", [(.034 * math.cos(a_), .034 * math.sin(a_), .022) for a_ in np.linspace(0, 6.284, 40)], .005, 8); b.box("a", (.12, .045, .003), (.17, .024, .001), (0, 0, 9), 0)
+        elif kind == "strip": b.box("a", (0, 0, .002), (.035, .34, .0015), bevel=0); b.box("a", (.012, .19, .006), (.035, .05, .0015), (14, 0, 12), 0)
+        elif kind == "wrench": b.box("s", (0, 0, .010), (.020, .20, .009), bevel=.003); b.cyl("s", (0, .115, .004), .026, .012, seg=24); b.cyl("k", (0, .115, .0165), .012, .0006, seg=6); b.box("s", (-.014, -.115, .010), (.012, .05, .012), (0, 0, 10), .003); b.box("s", (.014, -.115, .010), (.012, .05, .012), (0, 0, -10), .003)
+        elif kind == "radio": b.box("k", (0, 0, .020), (.062, .125, .036), bevel=.008); b.pipe("k", [(-.02, .06, .022), (-.022, .19, .026)], .006, 10); b.box("a", (0, .018, .039), (.040, .022, .002), bevel=0); [b.box("s", (-.014 + .014 * (j % 3), -.012 - .014 * (j // 3), .039), (.009, .008, .003), bevel=.001) for j in range(9)]; b.cyl("r", (.018, .064, .020), .007, .010, seg=12)
+        elif kind == "ties": [b.pipe("k" if j % 3 else "p", [(.05 * j - .1 + .06 * math.cos(a_ + j), .03 * math.sin(j * 2.1) + .06 * math.sin(a_ + j), .004) for a_ in np.linspace(0, 2.2 + .5 * j, 16)], .0022, 6) for j in range(5)]
+        elif kind == "wire": b.pipe("r", [((.5 - i_ / 60) * 1.7 + .010 * math.sin(i_ * .5), .12 * math.sin(i_ * .16) + .03 * math.sin(i_ * .41), .008) for i_ in range(61)], .0055, 8); b.box("k", (-.85, .03, .012), (.05, .022, .018), (0, 0, 20), .003)
+        b.place()
+    b.done(); [build.text(t_, m, (x, y, .0025), sz, (0, 0, 180)) for t_, x, y, sz in words]
 class Pad:
     def __init__(s, n, fps=24, seed=1, ship=True, near=True, far=True, ev=.26, key=1., stand=True, lake=False, cables=22, high=False):
         s.n, s.fps, s.seed, s.stand, s.cables, s.high = n, fps, seed, stand, cables, high; s.r = np.random.default_rng(seed); s.m = mats(); M.sky(ev, turn=150, cam=.42, warm=True); bpy.context.scene.world.mist_settings.use_mist = True
@@ -148,7 +163,15 @@ class Pad:
             ring = near(R, 25, .16); hz = M.mul(nt, near(R, 16.2, .55), m_(nt, "LESS_THAN", m_(nt, "FRACT", M.plus(nt, M.mul(nt, an, 26), M.mul(nt, R, .8))), .5)); ln = m_(nt, "MAXIMUM", M.mul(nt, near(ab(x), 5.2, .10), m_(nt, "LESS_THAN", y, -25)), M.mul(nt, near(x, 0, .08), m_(nt, "LESS_THAN", y, -25), m_(nt, "LESS_THAN", m_(nt, "FRACT", M.mul(nt, y, .16)), .55))); am = m_(nt, "MAXIMUM", ring, hz)
             c = M.mix(nt, M.mul(nt, am, worn, .92), c, (.46, .20, .028)); c = M.mix(nt, M.mul(nt, ln, worn, .9), c, (.50, .48, .43)); r = M.mix(nt, M.mul(nt, m_(nt, "MAXIMUM", am, ln), worn, .5), r, .45)
             burn = M.mul(nt, M.ramp(nt, M.plus(nt, R, M.mul(nt, M.noise(nt, W, .3, 5, .7), 16)), 26, 13), .85); c = M.mix(nt, burn, c, (.020, .017, .015))
-            tr = M.mul(nt, M.ramp(nt, M.noise(nt, W, 2.1, 5, .6, 0, (1, .05, 1)), .55, .72), M.mul(nt, M.ramp(nt, ab(m_(nt, "SUBTRACT", ab(m_(nt, "SUBTRACT", x, 9)), 1.0)), .16, .34, 1, 0), .8)); c = M.mix(nt, tr, c, (.018, .017, .016)); return c, r
+            tr = M.mul(nt, M.ramp(nt, M.noise(nt, W, 2.1, 5, .6, 0, (1, .05, 1)), .55, .72), M.mul(nt, M.ramp(nt, ab(m_(nt, "SUBTRACT", ab(m_(nt, "SUBTRACT", x, 9)), 1.0)), .16, .34, 1, 0), .8)); c = M.mix(nt, tr, c, (.018, .017, .016))
+            if s.high: return c, r
+            # What you only see close by: the stones in the concrete, hairline cracks, oil, a trolley's tyre marks, trodden dirt.
+            c = M.mix(nt, 1., c, M.ramp(nt, M.noise(nt, W, 95, 3, .7), .30, .70, .62, 1.30), "MULTIPLY"); st = M.ramp(nt, M.voronoi(nt, W, 46), .10, .16, 1, 0); c = M.mix(nt, M.mul(nt, st, M.ramp(nt, M.noise(nt, W, 9, 2), .5, .62), .5), c, (.30, .28, .25))
+            hc = M.ramp(nt, M.voronoi(nt, add(nt, "ShaderNodeVectorMath", {0: M.scaled(nt, W, .8), 1: add(nt, "ShaderNodeVectorMath", {0: add(nt, "ShaderNodeTexNoise", {"Vector": W, "Scale": 2.3, "Detail": 5.}).outputs["Color"], 1: (.35, .35, 0)}, operation="MULTIPLY").outputs[0]}, operation="ADD").outputs[0], 1., "DISTANCE_TO_EDGE"), .0012, .0045, 1, 0); c = M.mix(nt, M.mul(nt, hc, M.ramp(nt, M.noise(nt, W, .5, 3), .48, .56), .8), c, (.020, .018, .016))
+            oil = M.mul(nt, M.ramp(nt, M.noise(nt, W, 1.15, 5, .62, .6), .60, .70), .62); c = M.mix(nt, oil, c, (.030, .027, .024)); r = M.mix(nt, oil, r, .24)
+            for q0, x0, y0 in ((.42, 1.1, -34.2), (-.30, -.9, -33.0), (1.25, .4, -36.4)):
+                cs, sn = math.cos(q0), math.sin(q0); u = M.plus(nt, M.mul(nt, x, cs), M.mul(nt, y, sn), -(x0 * cs + y0 * sn), M.mul(nt, m_(nt, "SINE", M.mul(nt, y, .5)), .22)); v = M.plus(nt, M.mul(nt, x, -sn), M.mul(nt, y, cs)); w = ab(m_(nt, "SUBTRACT", ab(u), .42)); band = M.ramp(nt, w, .055, .068, 1, 0); tread = m_(nt, "LESS_THAN", m_(nt, "FRACT", M.plus(nt, M.mul(nt, v, 21), M.mul(nt, w, 14))), .62); c = M.mix(nt, M.mul(nt, band, tread, M.ramp(nt, M.noise(nt, W, 1.4, 6, .7), .42, .60), .62), c, (.022, .021, .020))
+            return c, r
         m = M.surf("concrete", tint="#7f817c", size=7. if s.high else 1.6, dirt=.16 if s.high else .34, wet=.22 if s.high else .40, extra=lines, pool=.045 if s.high else .17); b = s.b("slab"); b.sheet(m, [(-95, -95, 0), (95, -95, 0), (95, 95, 0), (-95, 95, 0)]); b.done()
     def mount(s):
         b, r = s.b("mount"), s.r; z = 9.2
