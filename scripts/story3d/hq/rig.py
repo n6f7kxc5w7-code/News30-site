@@ -21,6 +21,7 @@ Channels (metres, degrees; he looks towards -Y, his left is +X):
   eL eR             where the elbow points then: 0 = down and back, 90 = out
   wL wR (bend, side, turn)               pL pR (finger direction 3, palm direction 3, w)
   cL cR (thumb, index, middle, ring, little, spread)     sL sR shoulder: up, forward
+  gL gR  1 = this hand holds a football: palm on its nose, fingers over the end (fx.carry puts it there)
 """
 import os, sys
 import math, numpy as np
@@ -30,7 +31,7 @@ from motion import rx, ry, rz, axis_rot, align, part_rot, Body
 A = lambda *a: np.array(a, float)
 REST = dict(pel=(0, 0, .925), rp=(0, 0, 0, 0), rc=(0, 0, 0), rh=(0, 0, 0), look=(0, -3, 1.6, 0), lie=(0,), fL=(.13, 0, 0, 8, 0, 0), fR=(-.13, 0, 0, -8, 0, 0), kL=(6, .5), kR=(6, .5),
             aL=(4, 9, 18, 18), aR=(4, 9, 18, 18), hL=(0, 0, 0, 0), hR=(0, 0, 0, 0), eL=(20,), eR=(20,), wL=(4, 0, 0), wR=(4, 0, 0), pL=(0, 0, -1, 0, 0, 0, 0), pR=(0, 0, -1, 0, 0, 0, 0),
-            cL=(14, 20, 25, 30, 34, 3), cR=(14, 20, 25, 30, 34, 3), sL=(0, 0), sR=(0, 0))
+            cL=(14, 20, 25, 30, 34, 3), cR=(14, 20, 25, 30, 34, 3), sL=(0, 0), sR=(0, 0), gL=(0,), gR=(0,))
 # Springs: how fast (Hz) and how damped each part follows. None = exactly on the key.
 SPRING = dict(rc=(7.5, .62), rh=(5.2, .60), aL=(6.0, .58), aR=(6.0, .58), wL=(4.6, .5), wR=(4.6, .5), cL=(6, .7), cR=(6, .7), sL=(6, .7), sR=(6, .7))
 PLANT = ("fL", "fR")
@@ -137,9 +138,11 @@ class Puppet(Body):
             G["upperarm01." + S] = G["upperarm02." + S] = F1 @ s.al["uarm" + S]; base = F2 @ rz(m * 70) @ s.al["farm" + S]; b, d, r = c["w" + S]; hb = s.b["hand" + S]; loc = hb @ rx(0) @ hb.T
             Rw = base @ axis_rot(s.b["fingeraxis" + S], (1 if S == "L" else -1) * b) @ axis_rot(hb[:, 1], m * d) @ axis_rot(hb[:, 0], m * r); pw = c["p" + S]
             if pw[6] > 0: fd = np.asarray(pw[:3], float); fd /= max(np.linalg.norm(fd), 1e-9); pn = np.asarray(pw[3:6], float); pn = pn - fd * (pn @ fd); pn /= max(np.linalg.norm(pn), 1e-9); T = np.stack([fd, pn, np.cross(fd, pn)], 1) @ hb.T; Rw = Rw @ part_rot(Rw.T @ T, min(1, pw[6]))
+            gw = min(1, c["g" + S][0]); GRIP = 34.
+            if gw > 0: d = -F2[:, 2]; mid = sh - F1[:, 2] * s.L["uarm" + S] + d * s.L["farm" + S] * .5; inn = P["spine02"] - mid; inn[2] *= .3; inn = inn - d * (inn @ d); inn /= np.linalg.norm(inn); g_ = math.radians(GRIP); fd, pn = d * math.cos(g_) + inn * math.sin(g_), inn * math.cos(g_) - d * math.sin(g_); T = np.stack([fd, pn, np.cross(fd, pn)], 1) @ hb.T; Rw = Rw @ part_rot(Rw.T @ T, gw)
             G["lowerarm01." + S] = base; G["lowerarm02." + S] = turn_about(-F2[:, 2], base @ Rw.T, -.5) @ base;          # only the twist of the hand goes up the forearm, never its bend
             G["wrist." + S] = Rw
-            cu = c["c" + S]; ax = s.b["fingeraxis" + S]
+            cu = c["c" + S] * (1 - gw) + A(26, 34, 38, 40, 42, 11) * gw; ax = s.b["fingeraxis" + S]
             for i in range(2, 6):
                 g = Rw @ axis_rot(hb[:, 1], m * (cu[5] - 5.5) * (i - 3.4)); 
                 for j, k_ in enumerate((.95, 1.15, .75)): g = g @ axis_rot(ax, (1 if S == "L" else -1) * cu[i - 1] * k_); G["finger%d-%d.%s" % (i, j + 1, S)] = g
@@ -185,7 +188,7 @@ class Skin:
     """Dual-quaternion skinning: joints keep their volume."""
     def __init__(s, V, wi, ww, bones, heads):
         s.V, s.wi, s.ww, s.bones, s.h = np.asarray(V, float), wi, ww / np.maximum(ww.sum(1, keepdims=True), 1e-9), list(bones), np.asarray(heads, float)
-        up = np.array([b.startswith(("upperarm", "lowerarm", "wrist", "finger", "metacarpal", "thumb")) for b in s.bones]); a = (s.ww * up[wi]).sum(1); s.flat = .62 * np.clip(a / .15, 0, 1) * np.clip((1 - a) / .15, 0, 1); s.at = np.where(s.flat > 1e-3)[0]          # the shoulder: this way of bending puffs it up like a balloon, the plain one pinches it; in between is right
+        up = np.array([b.startswith(("upperarm", "lowerarm", "wrist", "finger", "metacarpal", "thumb")) for b in s.bones]); a = (s.ww * up[wi]).sum(1); s.flat = .74 * np.clip(a / .15, 0, 1) * np.clip((1 - a) / .15, 0, 1); s.at = np.where(s.flat > 1e-3)[0]          # the shoulder: this way of bending puffs it up like a balloon, the plain one pinches it; in between is right
     def __call__(s, F, V=None):
         V = s.V if V is None else V; R = np.stack([F[b][0] for b in s.bones]); p = np.stack([F[b][1] for b in s.bones]); q = quat(R); t = p - np.einsum("nij,nj->ni", R, s.h); d = .5 * qmul(np.concatenate([0 * t[:, :1], t], 1), q)
         Q, D = q[s.wi], d[s.wi]; sg = np.sign((Q * Q[:, :1]).sum(-1, keepdims=True)); sg[sg == 0] = 1; w = s.ww[..., None] * sg; Q, D = (Q * w).sum(1), (D * w).sum(1); n = np.linalg.norm(Q, axis=1, keepdims=True); Q, D = Q / n, D / n

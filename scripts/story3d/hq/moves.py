@@ -12,6 +12,7 @@ def heading(F, yaw, at=(0, 0, 0)):
     """Turns a take around the origin and puts it somewhere."""
     R, p = rz(yaw), A(*at); return [{k: (R @ r, R @ q + p) for k, (r, q) in f.items()} for f in F]
 
+TURN = 40.          # the free hand of a runner: thumb up, palm to the body
 def gait(body, t, kind="sprint", freq=1.9, v=7.6, ph0=0., ball=None, seed=0, lean=10., x=0., wide=.075, arms=1.):
     """Channels of a run at the moments t; at t = 0 he is at y = 0, right foot at stride phase ph0."""
     t = np.asarray(t, float); run = kind == "sprint"; to = TOE_OFF + (.03 if v < 6 else 0) if run else .60; H, K, N = (HIP, KNEE, ANKLE) if run else (WHIP, WKNEE, WANK); ph = freq * t + ph0; y = -v * t; T = t.copy(); n = len(t); L1, L2 = body.L["thighR"], body.L["shankR"]; o = {}
@@ -40,9 +41,9 @@ def gait(body, t, kind="sprint", freq=1.9, v=7.6, ph0=0., ball=None, seed=0, lea
         F = np.stack([body.stand(A(x + m * (wide + (hipx - wide) * .35 * np.sin(np.pi * np.clip((qq - to) / (1 - to), 0, 1))), a_, b_), -m * (4 if run else 7), c_, S) for a_, b_, c_, qq in zip(ay, az, pi, q)]); o["f" + S] = F; o["k" + S] = np.stack([0 * t + 3, 0 * t + .5], 1)
         # Arms: from the shoulder, elbow opening on the way back; hand to the chin, then past the hip.
         a = np.cos(2 * np.pi * (ph + d + .5 - (.72 if run else 0))); late = np.cos(2 * np.pi * (ph + d + .5 - (.72 if run else 0) - .05)); o["a" + S] = np.stack([(-4 + 47 * a if run else 1 + 17 * a) * arms, (16 + 10 * np.maximum(0, -a)) if run else 10 + 5 * np.maximum(0, -a), 10 + 18 * late if run else 20 + 6 * a, (94 + 20 * late) if run else (20 + 10 * late)], 1)
-        o["w" + S] = np.stack([(4 if run else 6) - (13 if run else 7) * np.cos(2 * np.pi * (ph + d + .5 - (.72 if run else 0) - .12)), 4 * late, 0 * a], 1); o["c" + S] = np.stack([22 + 4 * late] + [(30 if run else 18) + 6 * i + 5 * late for i in range(4)] + [0 * a + 1], 1); o["s" + S] = np.stack([3 + 3 * a, 7 * a], 1)
+        o["w" + S] = np.stack([(4 if run else 6) - (13 if run else 7) * np.cos(2 * np.pi * (ph + d + .5 - (.72 if run else 0) - .12)), 4 * late, 0 * a + (TURN if run else 0)], 1); o["c" + S] = np.stack([22 + 4 * late] + [(30 if run else 18) + 6 * i + 5 * late for i in range(4)] + [0 * a + 1], 1); o["s" + S] = np.stack([3 + 3 * a, 7 * a], 1)
     if ball:         # the ball is tucked against the ribs; that arm only rides along
-        S = ball; b = np.sin(4 * np.pi * ph); o["a" + S] = np.stack([-6 + 5 * sw(.0) + 1.5 * b, 0 * t + 13, 0 * t + 42, 108 + 4 * sw(.1) + 2 * b], 1); o["w" + S] = np.stack([0 * t + 26, 0 * t + 4, 0 * t + 8], 1); o["c" + S] = np.stack([0 * t + 16, 0 * t + 24, 0 * t + 26, 0 * t + 29, 0 * t + 33, 0 * t + 4], 1); o["s" + S] = np.stack([0 * t + 5, 0 * t + 6], 1)
+        S = ball; b = np.sin(4 * np.pi * ph); o["a" + S] = np.stack([-6 + 5 * sw(.0) + 1.5 * b, 0 * t + 13, 0 * t + 42, 108 + 4 * sw(.1) + 2 * b], 1); o["w" + S] = np.stack([0 * t + 26, 0 * t + 4, 0 * t + 8], 1); o["c" + S] = np.stack([0 * t + 16, 0 * t + 24, 0 * t + 26, 0 * t + 29, 0 * t + 33, 0 * t + 4], 1); o["g" + S] = 0 * t[:, None] + 1; o["s" + S] = np.stack([0 * t + 5, 0 * t + 6], 1)
     return o
 def follow(body, w, **kw):
     """For Perf.fn: the gait, as far as w(t) says (1 = only the gait)."""
@@ -96,14 +97,16 @@ def tackler(body, foot):
     k(-.30, pel=(0, y0 - .50, .70), rp=(0, 38, 0, 0), rc=(-6, 22, 0), rh=(0, -30, 0), aL=(-46, 14, 10, 70), aR=(-46, 14, 10, 70), fR=(-.09, y0 - .78, 0, 0, 0, 0), fL=f("L", .12, y0 + .20, .40, 0, 66), hL=(.3, sh[1] - .1, .3, 0), hR=(-.3, sh[1] - .1, .3, 0))
     k(-.18, pel=(0, y0 - 1.18, .66), rp=(0, 62, 0, 0), rc=(4, 16, 0), rh=(0, -40, 0), aL=(70, 26, 0, 40), aR=(74, 26, 0, 40), fR=(-.09, y0 - .78, 0, 0, 58, 0), fL=f("L", .13, y0 - .55, .46, 0, 90), kL=(4, 0), kR=(4, .2))
     k(-.06, pel=(0, yh + .42, .58), rp=(0, 80, 2, -8), rc=(0, 4, 0), rh=(4, -40, -8), aL=(118, 24, 0, 24), aR=(122, 30, 0, 24), fR=f("R", -.12, yh + 1.22, .52, 0, 112), fL=f("L", .14, yh + 1.20, .66, 0, 118), kR=(4, 0))
-    k(.03, pel=(0, yh - .04, .44), rp=(0, 86, 2, -14), rc=(0, 0, 0), rh=(16, -26, -16), hL=(.30, sh[1] - .34, .34, .9), hR=(-.30, sh[1] - .32, .30, .9), fR=f("R", -.13, yh + .78, .60, 0, 118), fL=f("L", .15, yh + .80, .74, 0, 124), eL=(80,), eR=(80,), look=(0, sh[1], .3, 0))
-    k(.14, pel=(.02, yh - .38, .26), rp=(2, 88, 0, -18), rc=(0, -6, 0), rh=(20, -16, -14), hL=(-.02, sh[1] - .50, .30, 1), hR=(.04, sh[1] - .44, .22, 1), pL=(-1, .1, 0, 0, 1, 0, .8), pR=(1, .1, 0, 0, 1, 0, .8), fR=f("R", -.14, yh + .46, .66, 0, 124), fL=f("L", .17, yh + .50, .84, 0, 130), cL=(36, 44, 48, 50, 52, 2), cR=(36, 44, 48, 50, 52, 2))
-    k(.27, pel=(.03, yh - .66, .125), rp=(4, 90, 0, -18), rc=(0, -9, 0), rh=(20, -12, -12), hL=(.02, sh[1] - .72, .24, .95), hR=(-.02, sh[1] - .66, .14, .95), pL=(-1, .1, 0, 0, 1, 0, .7), pR=(1, .1, 0, 0, 1, 0, .7), fR=f("R", -.16, yh + .18, .46, 0, 110), fL=f("L", .20, yh + .22, .62, 0, 118))
+    # He does not slide past: the shoulder stays on the shin, one arm goes round it behind the knee, the other hand comes from the near side, and they lock.
+    k(.03, pel=(0, yh - .02, .44), rp=(0, 86, 2, -14), rc=(0, 0, 0), rh=(16, -26, -16), hL=(.16, sh[1] - .32, .28, .9), hR=(-.40, sh[1] - .22, .30, .9), fR=f("R", -.13, yh + .78, .60, 0, 118), fL=f("L", .15, yh + .80, .74, 0, 124), eL=(80,), eR=(80,), look=(0, sh[1], .3, 0))
+    k(.09, hL=(.0, sh[1] - .25, .20, 1), hR=(-.30, sh[1] - .23, .29, 1), cL=(16, 24, 28, 32, 36, 6), cR=(16, 24, 28, 32, 36, 6))
+    k(.14, pel=(-.04, yh - .20, .27), rp=(-4, 87, 0, -16), rc=(0, -5, 0), rh=(24, -14, -14), hL=(-.10, sh[1] - .19, .18, 1), hR=(-.24, sh[1] - .20, .27, 1), pL=(-1, .1, .1, 0, 1, 0, .9), pR=(1, .1, -.1, 0, 1, 0, .9), fR=f("R", -.18, yh + .62, .62, 0, 124), fL=f("L", .13, yh + .66, .80, 0, 130), cL=(36, 44, 48, 50, 52, 2), cR=(36, 44, 48, 50, 52, 2))
+    k(.27, pel=(-.10, yh - .38, .130), rp=(-7, 90, 0, -16), rc=(0, -8, 0), rh=(24, -12, -12), hL=(-.18, sh[1] - .15, .17, 1), hR=(-.32, sh[1] - .15, .24, 1), pL=(-1, .1, .1, 0, 1, 0, .8), pR=(1, .1, -.1, 0, 1, 0, .8), fR=f("R", -.24, yh + .44, .44, 0, 112), fL=f("L", .12, yh + .48, .60, 0, 118))
     k(.20, lie=0); k(.30, lie=1); k(.80, lie=1); k(1.0, lie=0)
-    k(.42, pel=(.04, yh - .84, .120), rp=(5, 90, 0, -14), rc=(0, -4, 0), rh=(18, -8, -8), hL=(.22, sh[1] - .92, .12, .7), hR=(-.26, sh[1] - .90, .07, .7), fR=f("R", -.18, yh + .02, .10, 0, 84), fL=f("L", .22, yh + .02, .16, 4, 86))
-    k(.70, pel=(.05, yh - .95, .118), rp=(6, 90, 0, -10), rc=(0, 0, 0), rh=(8, 0, 0), hL=(.34, sh[1] - .86, .04, .9), hR=(-.34, sh[1] - .84, .04, .9), fR=f("R", -.20, yh - .08, .085, 4, 82), fL=f("L", .24, yh - .08, .085, 8, 82), pL=(.2, -1, 0, 0, 0, -1, .9), pR=(-.2, -1, 0, 0, 0, -1, .9), cL=(10, 10, 12, 14, 16, 6), cR=(10, 10, 12, 14, 16, 6))
-    k(1.3, pel=(.05, yh - .95, .16), rp=(4, 78, 0, -4), rc=(0, -26, 0), rh=(20, -24, 0), hL=(.34, sh[1] - .86, .04, 1), hR=(-.34, sh[1] - .84, .04, 1), fR=f("R", -.20, yh - .08, .085, 4, 82), fL=f("L", .24, yh - .08, .085, 8, 82))
-    k(2.6, pel=(.05, yh - .90, .30), rp=(0, 66, 0, 0), rc=(0, -30, 0), rh=(-14, -20, 0), hL=(.34, sh[1] - .86, .04, 1), hR=(-.34, sh[1] - .84, .04, 1), fR=f("R", -.20, yh - .10, .085, 4, 80), fL=f("L", .24, yh - .10, .085, 8, 80))
+    k(.42, pel=(-.16, yh - .54, .120), rp=(-6, 90, 0, -13), rc=(0, -4, 0), rh=(20, -8, -8), hL=(.02, sh[1] - .52, .12, .7), hR=(-.46, sh[1] - .50, .07, .7), fR=f("R", -.30, yh + .30, .10, 0, 84), fL=f("L", .10, yh + .30, .16, 4, 86))
+    k(.70, pel=(-.15, yh - .65, .118), rp=(6, 90, 0, -10), rc=(0, 0, 0), rh=(8, 0, 0), hL=(.14, sh[1] - .56, .04, .9), hR=(-.54, sh[1] - .54, .04, .9), fR=f("R", -.38, yh + .22, .085, 4, 82), fL=f("L", .06, yh + .22, .085, 8, 82), pL=(.2, -1, 0, 0, 0, -1, .9), pR=(-.2, -1, 0, 0, 0, -1, .9), cL=(10, 10, 12, 14, 16, 6), cR=(10, 10, 12, 14, 16, 6))
+    k(1.3, pel=(-.15, yh - .65, .16), rp=(4, 78, 0, -4), rc=(0, -26, 0), rh=(20, -24, 0), hL=(.14, sh[1] - .56, .04, 1), hR=(-.54, sh[1] - .54, .04, 1), fR=f("R", -.38, yh + .22, .085, 4, 82), fL=f("L", .06, yh + .22, .085, 8, 82))
+    k(2.6, pel=(-.15, yh - .60, .30), rp=(0, 66, 0, 0), rc=(0, -30, 0), rh=(-14, -20, 0), hL=(.14, sh[1] - .56, .04, 1), hR=(-.54, sh[1] - .54, .04, 1), fR=f("R", -.38, yh + .20, .085, 4, 80), fL=f("L", .06, yh + .20, .085, 8, 80))
     p.fn(follow(body, lambda t, c: 1 - sm(HIT - .40, HIT - .30, t), **kw)); p.floor = True; return p
 def crash(body, at=None, turn=118., high=0.):
     """Both, in one world, his run along -Y. → frames of him, frames of the other"""
