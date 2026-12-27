@@ -183,11 +183,15 @@ def quat(R):
 def qmul(a, b): return np.stack([a[..., 0] * b[..., 0] - a[..., 1] * b[..., 1] - a[..., 2] * b[..., 2] - a[..., 3] * b[..., 3], a[..., 0] * b[..., 1] + a[..., 1] * b[..., 0] + a[..., 2] * b[..., 3] - a[..., 3] * b[..., 2], a[..., 0] * b[..., 2] - a[..., 1] * b[..., 3] + a[..., 2] * b[..., 0] + a[..., 3] * b[..., 1], a[..., 0] * b[..., 3] + a[..., 1] * b[..., 2] - a[..., 2] * b[..., 1] + a[..., 3] * b[..., 0]], -1)
 class Skin:
     """Dual-quaternion skinning: joints keep their volume."""
-    def __init__(s, V, wi, ww, bones, heads): s.V, s.wi, s.ww, s.bones, s.h = np.asarray(V, float), wi, ww / np.maximum(ww.sum(1, keepdims=True), 1e-9), list(bones), np.asarray(heads, float)
+    def __init__(s, V, wi, ww, bones, heads):
+        s.V, s.wi, s.ww, s.bones, s.h = np.asarray(V, float), wi, ww / np.maximum(ww.sum(1, keepdims=True), 1e-9), list(bones), np.asarray(heads, float)
+        up = np.array([b.startswith(("upperarm", "lowerarm", "wrist", "finger", "metacarpal", "thumb")) for b in s.bones]); a = (s.ww * up[wi]).sum(1); s.flat = .62 * np.clip(a / .15, 0, 1) * np.clip((1 - a) / .15, 0, 1); s.at = np.where(s.flat > 1e-3)[0]          # the shoulder: this way of bending puffs it up like a balloon, the plain one pinches it; in between is right
     def __call__(s, F, V=None):
         V = s.V if V is None else V; R = np.stack([F[b][0] for b in s.bones]); p = np.stack([F[b][1] for b in s.bones]); q = quat(R); t = p - np.einsum("nij,nj->ni", R, s.h); d = .5 * qmul(np.concatenate([0 * t[:, :1], t], 1), q)
         Q, D = q[s.wi], d[s.wi]; sg = np.sign((Q * Q[:, :1]).sum(-1, keepdims=True)); sg[sg == 0] = 1; w = s.ww[..., None] * sg; Q, D = (Q * w).sum(1), (D * w).sum(1); n = np.linalg.norm(Q, axis=1, keepdims=True); Q, D = Q / n, D / n
-        a, b = Q[:, :1], Q[:, 1:]; r = V + 2 * np.cross(b, np.cross(b, V) + a * V); tr = 2 * (a * D[:, 1:] - D[:, :1] * b + np.cross(b, D[:, 1:])); return r + tr
+        a, b = Q[:, :1], Q[:, 1:]; r = V + 2 * np.cross(b, np.cross(b, V) + a * V); tr = 2 * (a * D[:, 1:] - D[:, :1] * b + np.cross(b, D[:, 1:])); r = r + tr; j = s.at
+        if len(j): l = np.einsum("nk,nkij,nkj->ni", s.ww[j], R[s.wi[j]], V[j][:, None] - s.h[s.wi[j]]) + np.einsum("nk,nkj->nj", s.ww[j], p[s.wi[j]]); r[j] += (l - r[j]) * s.flat[j][:, None]
+        return r
 def sparse(lists, names=None, k=6):
     """[[bone, weight]…] per vertex → index and weight arrays."""
     n = len(lists); wi, ww = np.zeros((n, k), np.int32), np.zeros((n, k))

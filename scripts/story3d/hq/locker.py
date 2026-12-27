@@ -7,13 +7,13 @@ from build import *
 def cloth_mat(col, kind="linen", size=1.): return M.surf(kind, tint=col, size=size, dirt=.25, space="object")
 def hanging(name, mat, p, w, h, yaw=0., seed=0, sleeves=False, thick=.05, stripes=None):
     """Cloth on a hook: gathers at the top, falls in folds."""
-    r = np.random.default_rng(seed); nx, nz = 60, 50; ph = r.uniform(0, 6.3, 4); f = r.uniform(3, 6, 2); parts = [(0, w, h, 0)] + ([(-w * .56, w * .30, h * .42, -.30), (w * .56, w * .30, h * .42, .30)] if sleeves else [])
+    r = np.random.default_rng(seed); nx, nz = 60, 50; ph = r.uniform(0, 6.3, 4); f = r.uniform(3, 6, 2); parts = [(0, w, h, 0)] + ([(-w * .47, w * .32, h * .44, -.22), (w * .47, w * .32, h * .44, .22)] if sleeves else [])
     for k, (x0, ww, hh, lean) in enumerate(parts):
         V = []
         for j in range(nz + 1):
             v = j / nz
             for i in range(nx + 1):
-                u = i / nx * 2 - 1; g = (.55 if sleeves or k else .16) + (.45 if sleeves or k else .84) * min(1, v * 2.2) ** .8; fold = thick * (.35 + .65 * v) * (math.sin(f[0] * math.pi * u + ph[0] + .6 * v) * .6 + .4 * math.sin(f[1] * 1.9 * u + ph[1] - .8 * v) + .22 * math.sin(17 * u + ph[2] + 2 * v)); V.append((x0 + ww / 2 * u * g + lean * v * hh * .35, fold - .02, -v * hh - (.10 * abs(u) ** 1.5 * (w / .5) if sleeves and not k else 0) - .012 * math.sin(5 * u + ph[3]) * v))
+                u = i / nx * 2 - 1; g = (.90 if sleeves or k else .16) + (.10 if sleeves or k else .84) * min(1, v * 2.2) ** .8; fold = thick * (.35 + .65 * v) * (math.sin(f[0] * math.pi * u + ph[0] + .6 * v) * .6 + .4 * math.sin(f[1] * 1.9 * u + ph[1] - .8 * v) + .22 * math.sin(17 * u + ph[2] + 2 * v)); V.append((x0 + ww / 2 * u * g + lean * v * hh * .35, fold - .02 + (.014 if k else 0), -v * hh - ((.085 * abs(u) ** 1.3 + .055 * math.exp(-(u / .24) ** 2) * (1 - v) ** 6) * (w / .5) if sleeves and not k else (.060 + .030 * u * (1 if k == 2 else -1)) * (w / .5) if k else 0) - .012 * math.sin(5 * u + ph[3]) * v))
         F = [(j * (nx + 1) + i, j * (nx + 1) + i + 1, (j + 1) * (nx + 1) + i + 1, (j + 1) * (nx + 1) + i) for j in range(nz) for i in range(nx)]; me = bpy.data.meshes.new(name); me.from_pydata(V, [], F); me.polygons.foreach_set("use_smooth", [True] * len(F)); me.materials.append(mat)
         if stripes: me.materials.append(stripes); me.polygons.foreach_set("material_index", [1 if (k and .62 < (j + .5) / nz < .9) or (not k and False) else 0 for j in range(nz) for i in range(nx)])
         o = link(bpy.data.objects.new(name, me)); o.location = p; o.rotation_euler = (0, 0, math.radians(yaw)); s = o.modifiers.new("s", "SOLIDIFY"); s.thickness = .003

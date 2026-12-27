@@ -42,7 +42,7 @@ def gait(body, t, kind="sprint", freq=1.9, v=7.6, ph0=0., ball=None, seed=0, lea
         a = np.cos(2 * np.pi * (ph + d + .5 - (.72 if run else 0))); late = np.cos(2 * np.pi * (ph + d + .5 - (.72 if run else 0) - .05)); o["a" + S] = np.stack([(-4 + 47 * a if run else 1 + 17 * a) * arms, (16 + 10 * np.maximum(0, -a)) if run else 10 + 5 * np.maximum(0, -a), 10 + 18 * late if run else 20 + 6 * a, (94 + 20 * late) if run else (20 + 10 * late)], 1)
         o["w" + S] = np.stack([(4 if run else 6) - (13 if run else 7) * np.cos(2 * np.pi * (ph + d + .5 - (.72 if run else 0) - .12)), 4 * late, 0 * a], 1); o["c" + S] = np.stack([22 + 4 * late] + [(30 if run else 18) + 6 * i + 5 * late for i in range(4)] + [0 * a + 1], 1); o["s" + S] = np.stack([3 + 3 * a, 7 * a], 1)
     if ball:         # the ball is tucked against the ribs; that arm only rides along
-        S = ball; b = np.sin(4 * np.pi * ph); o["a" + S] = np.stack([-6 + 5 * sw(.0) + 1.5 * b, 0 * t + 13, 0 * t + 42, 108 + 4 * sw(.1) + 2 * b], 1); o["w" + S] = np.stack([0 * t + 26, 0 * t + 4, 0 * t + 8], 1); o["c" + S] = np.stack([0 * t + 8, 0 * t + 12, 0 * t + 13, 0 * t + 14, 0 * t + 15, 0 * t + 9], 1); o["s" + S] = np.stack([0 * t + 5, 0 * t + 6], 1)
+        S = ball; b = np.sin(4 * np.pi * ph); o["a" + S] = np.stack([-6 + 5 * sw(.0) + 1.5 * b, 0 * t + 13, 0 * t + 42, 108 + 4 * sw(.1) + 2 * b], 1); o["w" + S] = np.stack([0 * t + 26, 0 * t + 4, 0 * t + 8], 1); o["c" + S] = np.stack([0 * t + 16, 0 * t + 24, 0 * t + 26, 0 * t + 29, 0 * t + 33, 0 * t + 4], 1); o["s" + S] = np.stack([0 * t + 5, 0 * t + 6], 1)
     return o
 def follow(body, w, **kw):
     """For Perf.fn: the gait, as far as w(t) says (1 = only the gait)."""
@@ -65,7 +65,7 @@ def tackled(body):
     w = lambda t, c: 1 - (sm(HIT - .05, HIT + .03, t) if c in ("pel", "rp", "rc", "rh") else sm(HIT - .02, HIT + .10, t) if c[0] in "awcs" else sm(HIT + .0, HIT + .02, t) if c == "fR" else sm(HIT, HIT + .09, t))
     foot = lambda S, x, y, z, yaw, pit: body.stand(A(x, y, z), yaw, pit, S)
     k = lambda dt, **ch: p.key(HIT + dt, **ch)
-    k(-.06, pel=g["pel"] + A(0, .44, 0), rp=g["rp"], rc=g["rc"], rh=g["rh"], aL=g["aL"], aR=g["aR"], look=(X, Y - 9, 1.2, .8), kL=(3, .5), kR=(3, .5), hL=(X + .5, Y - 1., .5, 0), hR=(X - .3, Y - .2, .3, 0), eL=(40,), eR=(40,), cL=(22, 34, 40, 46, 52, 1), cR=(8, 12, 13, 14, 15, 9), wL=g["wL"], wR=g["wR"], sL=(3, 0), sR=(5, 6))
+    k(-.06, pel=g["pel"] + A(0, .44, 0), rp=g["rp"], rc=g["rc"], rh=g["rh"], aL=g["aL"], aR=g["aR"], look=(X, Y - 9, 1.2, .8), kL=(3, .5), kR=(3, .5), hL=(X + .5, Y - 1., .5, 0), hR=(X - .3, Y - .2, .3, 0), eL=(40,), eR=(40,), cL=(22, 34, 40, 46, 52, 1), cR=(16, 24, 26, 29, 33, 4), wL=g["wL"], wR=g["wR"], sL=(3, 0), sR=(5, 6))
     # The hit: the foot stays, the shin is swept to his right, the trunk goes on.
     k(0, pel=(X * .5, py, g["pel"][2]), rp=(4, 9, 3, 0), rc=(-10, 6, -4), rh=(0, -8, 0), aL=(40, 24, 20, 80), fL=g["fL"], fR=(X, Y, 0, 4, 0, 0))
     k(.07, pel=(X * .5 - .03, py - .42, .90), rp=(8, 20, -4, 0), rc=(-14, 14, 4), rh=(6, -20, -6), aL=(62, 44, 10, 62), aR=(6, 26, 30, 96), fR=(X, Y, 0, 4, 10, 8), fL=foot("L", .16, py + .22, .42, -6, 40), look=(X + .3, Y - 3, .2, .8), cL=(6, 8, 10, 12, 14, 9))
