@@ -113,6 +113,10 @@ With news uploads off, new stories have no YouTube copy, so story pages older th
 - Building or testing sets needs no Gemini, no Fish and no upload.
 - One broken `sets_*.py` or `props_*.py` breaks them all (every file is loaded), so run a check after each edit.
 
+### High-quality renders (working branch only)
+
+`scripts/story3d/hq/`: two hero videos (an ankle tackle, a rocket on its pad) made by hand as the new standard for animation and backgrounds. Not used by the daily video. How it works and what we learnt: `scripts/story3d/hq/README.md`. **After the owner's yes** every other set and movement is brought up to it, one at a time, and nothing goes to `main` before the owner says so.
+
 ## AI models
 
 Gemini first (paid tier, prepaid credits), DeepSeek only when Gemini errors, for both scripts and Ask AI. Shared caller: `api/_gemini.js`. To check which one answered: `script by …` in the render log, or the `X-AI-Model` response header on `/api/ask-ai`. When it is DeepSeek, `X-AI-Fallback` (or the `gemini: …` note in the log) says why, e.g. `no-key`, `429-credits`, `429-free-tier`; the codes are in `api/_gemini.js`.
