@@ -85,7 +85,7 @@ def tackled(body):
         P = P0 + r_ * .004 * sway; f = P + u * (fo + .03) + r_ * (.015 - .003 * sway); an = f + A(0, 0, up + .115); q = lambda v: tuple(v); lt = -r_
         k(dt, pel=q(P + A(0, 0, .083 - low)), rp=(F - 180 + sway, back, 0, 180), rc=(tn * .5, curl, sway), rh=(tn, hd, -sway * 1.5), look=(X, Y, 1, 0), fR=(*(f + A(0, 0, up)[:3]), F - 24, toe, -14), kR=(62 + sway, 1.12),
           fL=(*(P + u * (.80 - .02 * np.sin(5 * dt)) + lt * (.17 + .015 * np.sin(3 * dt)) + A(0, 0, .0)), F + 14, -62 + 8 * np.sin(4 * dt), 0), kL=(12, 1.4),
-          hR=(*(an + r_ * .088 - u * .045 + A(0, 0, .030)), grip), hL=(*(an + lt * .092 + u * .030 + A(0, 0, .085)), grip), pR=(*(u * .80 - r_ * .35 + A(0, 0, -.45)), *(-r_ - u * .2), grip), pL=(*(r_ * .9 - u * .15 + A(0, 0, -.40)), *(-u - lt * .25), grip),
+          hR=(*(an + r_ * .088 - u * .045 + A(0, 0, .030)), grip), hL=(*(an + lt * .080 - u * .012 + A(0, 0, .052)), grip), pR=(*(u * .80 - r_ * .35 + A(0, 0, -.45)), *(-r_ - u * .2), grip), pL=(*(r_ * .9 - u * .15 + A(0, 0, -.40)), *(-u - lt * .25), grip),
           cL=(30, 30, 36, 40, 44, 4) if grip > .5 else (8, 12, 14, 18, 22, 8), cR=(30, 32, 38, 42, 46, 4) if grip > .5 else (8, 12, 14, 18, 22, 8), wL=(0, 0, 0), wR=(0, 0, 0), eL=(48,), eR=(22,), aL=(60, 30, 0, 50), aR=(60, 30, 0, 50), sL=(6 + .3 * abs(sway), 10), sR=(6, 10), lie=0)
     p.fn(follow(body, w, **RUN_A)); p.floor = True; return p
 def tackler(body, foot):

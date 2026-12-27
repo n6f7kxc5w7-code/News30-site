@@ -117,16 +117,17 @@ def s9(n):
 def s10(n):
     """Closer: the hands tighten, he folds over them. Someone kneels down beside him."""
     actor.MUD[0] = 1.0
-    at = HIT + 2.42 + np.arange(-1, n + 1) / FPS * .66; st, a, b, c, u, r = ground_of(n, at, grass=5); w = actor.Person("m3", dye=["#17454d", "#24292c"], fine=1); folk.cap(w); w.pup.k = 1.; p0 = c - r * .62 + u * .30; yaw = math.degrees(math.atan2(*(r * .9 - u * .2)[:2] * A(1, -1))); back = rz(-yaw); sh = []          # where his shoulder is, seen from the one who kneels
-    for i in range(0, n, 4): v = back @ (a.bone("upperarm01.L", i)[1] - p0); sh.append((at[i + 1] - at[0] + .2, v))
-    w.act(lambda T: heading(w.pup.play(comfort(w.pup, sh), T), yaw, p0), at - at[0] + .2, 0, pre=0)
+    at = HIT + 2.42 + np.arange(-1, n + 1) / FPS * .66; st, a, b, c, u, r = ground_of(n, at, grass=5); w = actor.Person("m3", dye=["#17454d", "#24292c"], fine=1); folk.cap(w); w.pup.k = 1.; p0 = c - r * .62 + u * .30; yaw = math.degrees(math.atan2(*(r * .9 - u * .2)[:2] * A(1, -1))); back = rz(-yaw); sh, kn = [], []          # where his shoulder is, seen from the one who kneels
+    for i in range(0, n, 4): v = back @ (a.bone("upperarm01.L", i)[1] - p0); sh.append((at[i + 1] - at[0] + .2, v)); kn.append((at[i + 1] - at[0] + .2, back @ (a.bone("lowerleg01.L", i)[1] * .70 + a.bone("foot.L", i)[1] * .30 - p0)))
+    w.act(lambda T: heading(w.pup.play(comfort(w.pup, sh, kn), T), yaw, p0), at - at[0] + .2, 0, pre=0)
     q = lambda i: film.ease({0: 0, n: 1}, i)[0, 0]; an = lambda i: math.radians(24 + 14 * q(i)); lit(n, lambda i: c, u, r, .5); film.camera(n, FPS, lambda i: c + (u * math.cos(an(i)) + r * math.sin(an(i))) * (1.62 - .22 * q(i)) + A(0, 0, .46), lambda i: c + u * .12 + A(0, 0, .46), 36, lambda i: a.bone("wrist.R", i)[1], 2.4, 1.2, seed=10, roll=2.); return dict(n=n, head=head_of(a))
-def comfort(pup, sh=()):
+def comfort(pup, sh=(), kn=()):
     """On one knee, a hand on his shoulder, the other one towards the ankle, talking to him."""
     p = Perf(3, base=dict(pel=(0, .10, .46), rp=(0, 12, 0, 0), rc=(-8, 20, 0), fL=(.15, -.30, 0, 6, 0, 0), fR=(-.12, .48, 0, 0, 56, 0), kR=(6, .3), look=(.05, -.7, .4, .9), hR=(-.05, -.43, .675, 1), pR=(.2, -1, -.25, 0, .1, -1, .9), eR=(40,), hL=(.26, -.42, .34, 1), pL=(-.2, -.9, -.4, 0, .2, -1, .7), eL=(30,), cR=(14, 20, 24, 28, 32, 5), cL=(16, 22, 26, 30, 34, 6)), live=1., seed=21)
-    p.key(0, rh=(0, 0, 0), hL=(.26, -.42, .36, 1)).key(.45, rh=(4, 8, 2), hL=(.24, -.50, .30, 1)).key(.8, rh=(-3, 2, -2), rc=(-8, 24, 0))
-    p.key(1.3, rh=(5, 7, 2), hL=(.25, -.46, .33, 1))
+    p.key(0, rh=(0, 0, 0)).key(.45, rh=(4, 8, 2)).key(.8, rh=(-3, 2, -2), rc=(-8, 24, 0))
+    p.key(1.3, rh=(5, 7, 2))
     for t, v in sh: p.key(t, hR=(v[0] - .01, v[1] + .045, v[2] + .100, 1), pR=(.25, -1, -.45, 0, .1, -1, .9))
+    for t, v in kn: p.key(t, hL=(v[0], v[1] + .060, v[2] + .085, 1), pL=(-.25, -1, -.40, 0, .1, -1, 1))          # and the other hand on his knee
     return p
 def helper(n, at, c, u, r):
     """Two people from the staff come running from the far side, bag in hand."""
