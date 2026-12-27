@@ -35,7 +35,14 @@ def tablet(p, r, dur): p.key(-1, hL=(.12, -.34, 1.14, 1), pL=(-.7, -.7, 0, 0, 0,
 def sit(p, r, dur, act=None):
     p.key(-1, pel=(0, .08, .56), rp=(0, r.uniform(-4, 12), 0, 0), rc=(0, 8, 0), fL=(.15, -.34, 0, 10, 0, 0), fR=(-.15, -.30, 0, -10, 0, 0), hL=(.13, -.30, .66, 1), hR=(-.13, -.30, .66, 1), pL=(-.2, -1, -.2, 0, 0, -1, .8), pR=(.2, -1, -.2, 0, 0, -1, .8)); [p.key(t, rh=(r.uniform(-20, 20), r.uniform(-6, 8), 0), rc=(r.uniform(-5, 5), r.uniform(2, 18), 0)) for t in beats(r, dur, .7, 1.6)]
 def watch(p, r, dur): [p.key(t, rh=(r.uniform(-14, 14), r.uniform(-8, 6), r.uniform(-4, 4)), pel=(r.uniform(-.03, .03), 0, .90), aL=(r.uniform(0, 12), 9, 20, r.uniform(10, 40)), aR=(r.uniform(0, 12), 9, 20, r.uniform(10, 40))) for t in beats(r, dur, .6, 1.5)]
-def gaze(p, r, dur): p.key(-1, look=(r.uniform(-.6, .6), -5, 5.5, .9), rc=(0, -5, 0)); [p.key(t, pel=(r.uniform(-.03, .03), 0, .90)) for t in beats(r, dur, .8, 1.6)]
+def gaze(p, r, dur):
+    """Looks up at it, each in their own way: a hand over the eyes, arms crossed, a hand on the hip, a hand at the headset, or just hanging loose."""
+    v = r.choice(5, p=[.26, .18, .20, .14, .22]); S = r.choice(["L", "R"]); s = 1 if S == "L" else -1; p.key(-1, look=(r.uniform(-.6, .6), -5, 5.5, .9), rc=(0, -5, 0), aL=(r.uniform(-4, 8), 4, 14, r.uniform(14, 30)), aR=(r.uniform(-4, 8), 4, 14, r.uniform(14, 30)), cL=(14, 20, 25, 30, 34, 3), cR=(14, 20, 25, 30, 34, 3))
+    if v == 0: p.key(-1, **{"h" + S: (s * .125, -.235, 1.665, 1), "e" + S: (60,), "p" + S: (-s * .95, -.3, .2, 0, -.25, -1, 1), "c" + S: (6, 8, 9, 10, 12, 0)}); z = r.uniform(0, 6); p.fn(lambda t, o: o["h" + S].__setitem__((slice(None), 2), o["h" + S][:, 2] + .008 * np.sin(1.7 * t + z)))
+    elif v == 1: p.key(-1, hL=(-.13, -.21, 1.16, 1), hR=(.14, -.23, 1.12, 1), eL=(45,), eR=(45,), pL=(-1, -.1, .2, 0, 1, 0, 1), pR=(1, -.1, .1, 0, 1, 0, 1))
+    elif v == 2: p.key(-1, **{"h" + S: (s * .19, -.03, 1.0, 1), "e" + S: (95,), "p" + S: (-s * .7, -.6, -.4, -s * .7, .7, 0, 1)}, rp=(s * 6, 2, s * 3, 0))
+    elif v == 3: p.key(-1, **{"h" + S: (s * .135, -.06, 1.60, 1), "e" + S: (55,), "p" + S: (-s * .2, .25, .95, -s, 0, .1, 1), "c" + S: (16, 12, 34, 44, 50, 2)})
+    for t in beats(r, dur, .8, 1.6): p.key(t, pel=(r.uniform(-.035, .035), r.uniform(-.01, .01), .90), rc=(r.uniform(-5, 5), r.uniform(-8, -2), r.uniform(-2, 2)))
 ACTS = dict(cheer=cheer, clap=clap, phone=phone, shock=shock, point=point, shout=shout, crossed=crossed, hips=hips, talk=talk, kneel=kneel, tablet=tablet, sit=sit, watch=watch, gaze=gaze)
 def perf(act, dur, seed): r = np.random.default_rng(seed); p = Perf(dur, base_stand(r), live=1.3, seed=seed % 97 + 1); ACTS[act](p, r, dur); return p
 NAMES = ["m1", "m2", "m3", "m4", "m5", "m6", "f1", "f2", "f3", "f4"]
