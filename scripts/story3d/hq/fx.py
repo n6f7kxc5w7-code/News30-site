@@ -27,7 +27,7 @@ def mats(kind):
         for c, e in (((.80, .30, .20), .5), ((.86, .52, .38), .25), ((.70, .17, .11), .9)): m, nt = M.new("fibre"); M.out(nt, M.bsdf(nt, c, .4, 0, .5, coat=.2, sss=.2, emit=(1, .34, .2, 1), power=e)); _m[kind].append(m)
     elif kind == "drop": m, nt = M.new("drop"); M.out(nt, add(nt, "ShaderNodeMixShader", {0: .35, 1: add(nt, "ShaderNodeBsdfTransparent").outputs[0], 2: add(nt, "ShaderNodeBsdfGlossy", {"Roughness": .04}).outputs[0]}).outputs[0]); _m[kind] = [m]
     else:
-        cs = [(.045, .11, .025), (.075, .16, .035), (.12, .15, .045)] if kind == "turf" else [(.055, .032, .018), (.085, .052, .030)]; out = []
+        cs = [(.045, .11, .025), (.075, .16, .035), (.12, .15, .045)] if kind == "turf" else [(.034, .021, .013), (.054, .034, .021)]; out = []
         for c in cs: m, nt = M.new(kind); g = None if kind == "turf" else M.noise(nt, M.pos(nt), 420, 6, .7); b = M.bsdf(nt, c, .7, 0, .3) if g is None else M.bsdf(nt, M.mix(nt, M.ramp(nt, g, .35, .65), tuple(q * .45 for q in c), tuple(q * 1.5 for q in c)), .92, 0, .2, M.bump(nt, g, .0016, 1.)); M.out(nt, b if kind != "turf" else add(nt, "ShaderNodeMixShader", {0: .3, 1: b, 2: add(nt, "ShaderNodeBsdfTranslucent", {"Color": (*c, 1)}).outputs[0]}).outputs[0]); out.append(m)
         _m[kind] = out
     return _m[kind]

@@ -109,11 +109,16 @@ def s6(n):
 def ground_of(n, at, **kw):
     st, a, b = hit(n, at, mood="hush", **kw); R = rz(YAW); X, Y = a.pup.XY if hasattr(a.pup, "XY") else tackled(body()).XY; off = HERE - R @ A(X, Y, 0); P, u, r = tackled(body()).seat; [setattr(o, "hide_render", True) for o in a.objs if o.name.split(".")[0] == "belt"];          # folded double, the belt sinks into the trousers: a corner of it looks like a hole
     return st, a, b, R @ P + off, R @ u, R @ r
+def torn(at, places, seed=1):
+    """What the tackle left in the grass before the lens: clods, torn turf, crumbs of soil in a streak."""
+    for i, (p, d) in enumerate(places):
+        for kind, k, sz, w in (("clod", 26, (.007, .024), .55), ("clod", 170, (.003, .010), .75), ("turf", 220, (.010, .026), .7)): fx.spray(at, at[0] - 2.5, A(p[0], p[1], .05), A(d[0], d[1], .6), k, (w, w, .4), sz, kind, seed=seed + i * 9 + k, ground=.012)
 def s9(n):
     """He sits up, gets hold of the ankle, folds over it, and his head goes back; help is running in."""
     actor.MUD[0] = 1.0
     at = HIT + .92 + np.arange(-1, n + 1) / FPS * .72; st, a, b, c, u, r = ground_of(n, at, grass=6); helper(n, at, c, u, r); q = lambda i: film.ease({0: 0, n: 1}, i)[0, 0]; an = lambda i: math.radians(62 - 30 * q(i))
-    lit(n, lambda i: c, u, r, .55); film.camera(n, FPS, lambda i: c + (u * math.cos(an(i)) + r * math.sin(an(i))) * (2.55 - .55 * q(i)) + A(0, 0, .34 + .12 * q(i)), lambda i: c + u * .14 + A(0, 0, .47), 33, lambda i: a.bone("wrist.R", i)[1], 2.6, 1.4, seed=9, roll=-1.); return dict(n=n, head=head_of(a))
+    m_ = u * math.cos(an(n / 2)) + r * math.sin(an(n / 2)); t_ = A(-m_[1], m_[0], 0); torn(at, [(c + m_ * .95 + t_ * .12, t_ * .9), (c + m_ * 1.30 - t_ * .22, t_ * .7)], 3)
+    lit(n, lambda i: c, u, r, .55); film.camera(n, FPS, lambda i: c + (u * math.cos(an(i)) + r * math.sin(an(i))) * (2.50 - .45 * q(i)) + A(0, 0, .36 + .12 * q(i)), lambda i: c + u * .20 + A(0, 0, .37), 29.5, lambda i: a.bone("wrist.R", i)[1], 2.6, 1.4, seed=9, roll=-1.); return dict(n=n, head=head_of(a))
 def s10(n):
     """Closer: the hands tighten, he folds over them. Someone kneels down beside him."""
     actor.MUD[0] = 1.0

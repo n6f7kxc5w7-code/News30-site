@@ -24,7 +24,9 @@ def phone(p, r, dur): z = r.uniform(1.5, 1.72); p.key(-1, hR=(-.08, -.44, z, 1),
 def shock(p, r, dur): p.key(-1, hL=(.115, -.10, 1.66, 1), hR=(-.115, -.10, 1.66, 1), eL=(85,), eR=(85,), pL=(-.4, .2, .9, -1, 0, -.2, .9), pR=(.4, .2, .9, 1, 0, -.2, .9), cL=(10, 24, 26, 28, 30, 2), cR=(10, 24, 26, 28, 30, 2), rc=(0, 5, 0), rh=(0, 4, 0)); [p.key(t, rp=(r.uniform(-14, 14), r.uniform(0, 7), 0, 0)) for t in beats(r, dur, .5, 1.1)]
 def point(p, r, dur): e = r.uniform(-.25, .45); p.key(-1, hR=(-.32, -.62, 1.42 + e, 1), pR=(-.18, -1, e, 0, 0, -1, 1), cR=(38, 4, 66, 74, 80, 0), look=(-.8, -6, 1.6 + 6 * e, .9), eR=(40,), aL=(6, 12, 30, 40)); [p.key(t, rc=(r.uniform(-4, 14), 3, 0), sR=(r.uniform(0, 8), 6)) for t in beats(r, dur, .3, .7)]
 def shout(p, r, dur): z = r.uniform(-.02, .02); p.key(-1, hL=(.095, -.235, 1.415 + z, 1), hR=(-.095, -.235, 1.415 + z, 1), eL=(42,), eR=(42,), pL=(-.25, .10, 1, -1, .35, 0, 1), pR=(.25, .10, 1, 1, .35, 0, 1), cL=(12, 14, 14, 15, 16, -2), cR=(12, 14, 14, 15, 16, -2)); [p.key(t, rc=(0, r.uniform(2, 16), r.uniform(-4, 4)), rh=(0, r.uniform(-14, 2), 0)) for t in beats(r, dur, .4, .8)]
-def crossed(p, r, dur): p.key(-1, hL=(-.13, -.21, 1.16, 1), hR=(.14, -.23, 1.12, 1), eL=(45,), eR=(45,), pL=(-1, -.1, .2, 0, 1, 0, 1), pR=(1, -.1, .1, 0, 1, 0, 1)); [p.key(t, rh=(r.uniform(-22, 22), r.uniform(-6, 10), r.uniform(-4, 4)), pel=(r.uniform(-.03, .03), 0, .90)) for t in beats(r, dur, .8, 1.8)]
+# Arms crossed: elbows out beside the ribs, forearms in front of the clothes (not through them), hands on the upper arms.
+CROSS = dict(hL=(.015, -.262, 1.20, 1), hR=(-.02, -.300, 1.145, 1), eL=(66,), eR=(66,), pL=(-1, .22, .16, .1, 1, 0, 1), pR=(1, .30, .22, -.1, 1, 0, 1), cL=(16, 14, 16, 18, 20, 4), cR=(30, 18, 20, 22, 24, 4), sL=(0, 8), sR=(0, 8))
+def crossed(p, r, dur): p.key(-1, **CROSS); [p.key(t, rh=(r.uniform(-22, 22), r.uniform(-6, 10), r.uniform(-4, 4)), pel=(r.uniform(-.03, .03), 0, .90)) for t in beats(r, dur, .8, 1.8)]
 def hips(p, r, dur): p.key(-1, hL=(.19, -.03, 1.0, 1), hR=(-.19, -.03, 1.0, 1), eL=(95,), eR=(95,), pL=(-.7, -.6, -.4, -.7, .7, 0, 1), pR=(.7, -.6, -.4, .7, .7, 0, 1)); [p.key(t, rh=(r.uniform(-24, 24), r.uniform(-4, 10), 0), pel=(r.uniform(-.03, .03), 0, .90)) for t in beats(r, dur, .8, 1.8)]
 def talk(p, r, dur):
     p.key(-1, rh=(r.choice([-1, 1]) * r.uniform(15, 35), 2, 0))
@@ -39,7 +41,7 @@ def gaze(p, r, dur):
     """Looks up at it, each in their own way: a hand over the eyes, arms crossed, a hand on the hip, a hand at the headset, or just hanging loose."""
     v = r.choice(5, p=[.26, .18, .20, .14, .22]); S = r.choice(["L", "R"]); s = 1 if S == "L" else -1; p.key(-1, look=(r.uniform(-.6, .6), -5, 5.5, .9), rc=(0, -5, 0), aL=(r.uniform(-4, 8), 4, 14, r.uniform(14, 30)), aR=(r.uniform(-4, 8), 4, 14, r.uniform(14, 30)), cL=(14, 20, 25, 30, 34, 3), cR=(14, 20, 25, 30, 34, 3))
     if v == 0: p.key(-1, **{"h" + S: (s * .125, -.235, 1.665, 1), "e" + S: (60,), "p" + S: (-s * .95, -.3, .2, 0, -.25, -1, 1), "c" + S: (6, 8, 9, 10, 12, 0)}); z = r.uniform(0, 6); p.fn(lambda t, o: o["h" + S].__setitem__((slice(None), 2), o["h" + S][:, 2] + .008 * np.sin(1.7 * t + z)))
-    elif v == 1: p.key(-1, hL=(-.13, -.21, 1.16, 1), hR=(.14, -.23, 1.12, 1), eL=(45,), eR=(45,), pL=(-1, -.1, .2, 0, 1, 0, 1), pR=(1, -.1, .1, 0, 1, 0, 1))
+    elif v == 1: p.key(-1, **CROSS)
     elif v == 2: p.key(-1, **{"h" + S: (s * .19, -.03, 1.0, 1), "e" + S: (95,), "p" + S: (-s * .7, -.6, -.4, -s * .7, .7, 0, 1)}, rp=(s * 6, 2, s * 3, 0))
     elif v == 3: p.key(-1, **{"h" + S: (s * .135, -.06, 1.60, 1), "e" + S: (55,), "p" + S: (-s * .2, .25, .95, -s, 0, .1, 1), "c" + S: (16, 12, 34, 44, 50, 2)})
     for t in beats(r, dur, .8, 1.6): p.key(t, pel=(r.uniform(-.035, .035), r.uniform(-.01, .01), .90), rc=(r.uniform(-5, 5), r.uniform(-8, -2), r.uniform(-2, 2)))

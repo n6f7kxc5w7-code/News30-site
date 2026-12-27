@@ -31,4 +31,4 @@ for i in sorted({there[f] for f in fr}):
     for f in [f for f in fr if there[f] == i]:
         if time.time() - START > LIMIT: print("[hq] time is up at frame", f, flush=True); break
         k = f - sh["frame0"]; t1 = time.time(); sc.frame_set(k); sc.render.image_settings.file_format = "JPEG"; sc.render.image_settings.quality = 97; sc.render.filepath = os.path.join(out, "f%05d.jpg" % f); bpy.ops.render.render(write_still=True); track[f] = film.where(got, k); print("[hq] frame %d %.0fs" % (f, time.time() - t1), flush=True)
-json.dump(track, open(os.path.join(out, "track-%d.json" % (fr[0] if fr else 0)), "w"))
+if track: json.dump(track, open(os.path.join(out, "track-%d.json" % (fr[0] if fr else 0)), "w"))
