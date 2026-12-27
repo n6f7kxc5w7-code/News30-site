@@ -107,7 +107,8 @@ def s6(n):
     at = ramp({0: HIT - .078, 9: HIT - .014, 17: HIT + .018, n: HIT + .050}, n); st, a, b = hit(n, at, grass=3.2); D = rz(YAW) @ A(0, -1, 0); X = rz(YAW) @ A(1, 0, 0); f = HERE - D * .02; [fx.spray(at, HIT + dt, f + D * .10 - X * .02, D * a_ - X * b_ + A(0, 0, c_), k_, (.55, .55, .5), sz, m_, 0, sd) for dt, a_, b_, c_, k_, sz, m_, sd in ((-.030, 1.3, 1.1, 1.2, 300, (.004, .017), "turf", 31), (-.026, 1.2, 1.0, 1.0, 260, (.0006, .008), "clod", 32), (-.012, 1.7, .5, 1.5, 340, (.004, .018), "turf", 33), (-.008, 1.6, .4, 1.3, 420, (.0006, .010), "clod", 34), (.012, 1.0, -1.1, 1.6, 240, (.0006, .007), "clod", 35))]
     film.camera(n, FPS, lambda i: f + D * (.84 - .16 * i / n) - X * (.46 - .22 * i / n) + A(0, 0, .085 + .02 * i / n), lambda i: f + D * .02 + A(0, 0, .16 + .03 * i / n), 36, lambda i: a.bone("foot.R", i)[1], 5.6, .8, seed=7, roll=1.5, shake={10 / FPS: .5}); rim(f - X * 1.0 + D * .9 + A(0, 0, .9), f, 5, .6); rim(f - D * .8 + X * .9 + A(0, 0, .8), f, 15, .35, (.8, .92, 1)); return dict(n=n)
 def ground_of(n, at, **kw):
-    st, a, b = hit(n, at, mood="hush", **kw); R = rz(YAW); X, Y = a.pup.XY if hasattr(a.pup, "XY") else tackled(body()).XY; off = HERE - R @ A(X, Y, 0); P, u, r = tackled(body()).seat; return st, a, b, R @ P + off, R @ u, R @ r
+    st, a, b = hit(n, at, mood="hush", **kw); R = rz(YAW); X, Y = a.pup.XY if hasattr(a.pup, "XY") else tackled(body()).XY; off = HERE - R @ A(X, Y, 0); P, u, r = tackled(body()).seat; [setattr(o, "hide_render", True) for o in a.objs if o.name.split(".")[0] == "belt"];          # folded double, the belt sinks into the trousers: a corner of it looks like a hole
+    return st, a, b, R @ P + off, R @ u, R @ r
 def s9(n):
     """He sits up, gets hold of the ankle, folds over it, and his head goes back; help is running in."""
     actor.MUD[0] = 1.0
