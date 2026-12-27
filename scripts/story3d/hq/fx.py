@@ -47,7 +47,7 @@ def put(o, poses, start=0):
     for i, (p, R) in enumerate(poses):
         q = Matrix(np.asarray(R).tolist()).to_quaternion(); q = -q if last is not None and last.dot(q) < 0 else q; last = q; o.location = p; o.rotation_quaternion = q; o.keyframe_insert("location", frame=start - 1 + i); o.keyframe_insert("rotation_quaternion", frame=start - 1 + i)
 
-def steam(n, fps, eye, sources, t0=0., seed=1, look=(.85, .87, .9), light=.085, name="steam", bank=1.):
+def steam(n, fps, eye, sources, t0=0., seed=1, look=(.85, .87, .9), light=.20, name="steam", bank=1., hull=0., ground=.8):
     """Clouds of lit steam: soft cards that always face the camera, each with the
     shading of a round puff. eye(frame): where the camera is. sources: dicts with
     at, push (m/s), spread, size (from, to), life, n, dense."""
@@ -62,6 +62,8 @@ def steam(n, fps, eye, sources, t0=0., seed=1, look=(.85, .87, .9), light=.085, 
     for nm, v in (("off", O), ("life", L), ("dense", D), ("id", np.arange(k) * 1.37)): me.attributes.new(nm, "FLOAT", "POINT").data.foreach_set("value", np.repeat(v, 4).astype(np.float32))
     m, nt = M.new(name); F = M.math_; at = lambda q: add(nt, "ShaderNodeAttribute", attribute_name=q).outputs["Fac"]; from lab import clock; T = clock(nt, n, fps, t0); age = F(nt, "FRACT", M.plus(nt, F(nt, "DIVIDE", T, at("life")), at("off"))); q = M.xyz(nt, M.pos(nt, "uv")); x, y = (F(nt, "SUBTRACT", M.mul(nt, q[i], 2), 1) for i in (0, 1)); idv = at("id"); N1 = add(nt, "ShaderNodeTexNoise", {"Vector": M.vec(nt, x, y, M.plus(nt, idv, M.mul(nt, age, .8))), "Scale": 2.4, "Detail": 11, "Roughness": .62, "Distortion": .55}); n1 = N1.outputs[0]
     rr = M.plus(nt, F(nt, "SQRT", M.plus(nt, M.mul(nt, x, x), M.mul(nt, y, y))), M.mul(nt, F(nt, "SUBTRACT", n1, .5), 1.1)); al = M.mul(nt, M.ramp(nt, rr, 1.0, .0), M.ramp(nt, n1, .34, .74), M.ramp(nt, age, 0, .10), M.math_(nt, "POWER", M.inv(nt, age), 1.5), at("dense"))
+    wp = M.xyz(nt, M.pos(nt)); al = M.mul(nt, al, M.ramp(nt, wp[2], 0, ground)) if ground else al          # soft where it meets the ground and the hull
+    if hull: al = M.mul(nt, al, M.ramp(nt, F(nt, "SQRT", M.plus(nt, M.mul(nt, wp[0], wp[0]), M.mul(nt, wp[1], wp[1]))), hull, hull + 2.2))
     c3 = M.xyz(nt, N1.outputs[1]); g = lambda a, b: M.plus(nt, M.mul(nt, a, .5 * .75), M.mul(nt, F(nt, "SUBTRACT", b, .5), 1.0), .5); nr = add(nt, "ShaderNodeNormalMap", {"Color": M.vec(nt, g(x, c3[0]), g(y, c3[1]), .80), "Strength": 1.}).outputs[0]
     sh = add(nt, "ShaderNodeAddShader", {0: add(nt, "ShaderNodeBsdfDiffuse", {"Color": (*(q * .26 for q in look), 1), "Normal": nr}).outputs[0], 1: add(nt, "ShaderNodeBsdfTranslucent", {"Color": (*(q * .20 for q in look), 1), "Normal": nr}).outputs[0]}).outputs[0]
     if light: sh = add(nt, "ShaderNodeAddShader", {0: sh, 1: add(nt, "ShaderNodeEmission", {0: (*look, 1), 1: light}).outputs[0]}).outputs[0]

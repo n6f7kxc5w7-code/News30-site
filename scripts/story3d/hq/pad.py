@@ -80,7 +80,21 @@ def rocket(col=None, legs=0., hot=0., fins=True, stage=False):
         b.place((0, 0, 0), (0, 0, q)); p = Vector((R1 + .25, 0, Z0 + 2.)); t = legs * math.radians(128); d = Vector((math.sin(t), 0, math.cos(t))); up = Vector((-math.cos(t), 0, math.sin(t))); L = 13.5; e = p + d * L
         b.beam("c", p, e, 1.5, .34, .10); b.beam("t", p + d * 1. - up * .20, e - d * 1.2 - up * .20, .9, .12, .03); b.beam("a", e - d * .9 - up * .02, e - d * .5 - up * .02, 1.56, .40, .03); b.cyl("s", e - Vector((0, 0, .25)), .95, .30, seg=32) if legs > .5 else b.box("d", e, (.5, 1.2, .5), bevel=.08)
         if legs > .1: b.pipe("s", [Vector((R1 + .1, 0, Z0 + 11.)), p + d * L * .72], .20, 16); b.pipe("d", [Vector((R1 + .1, 0, Z0 + 11.)), (Vector((R1 + .1, 0, Z0 + 11.)) + p + d * L * .72) / 2], .28, 16)
-    b.place(); out += b.done(col); out += bells(col, hot); return out
+    b.place(); out += b.done(col); out += bells(col, hot)
+    if col is None and not stage: pt = M.paint("#17454d", .5, .8, 1., rust=.0, space="object"); out += letters("N30", 70.6, -106, 5.4, pt, .92) + letters("N30", 70.6, 74, 5.4, pt, .92) + letters("news30.live", 53.6, -72, 1.9, pt, .90)
+    return out
+
+def letters(txt, z0, q, h, mat, step=1.12):
+    """Painted down the hull, bent round it: the letters lie on the metal."""
+    import bmesh
+    out = []
+    for i, ch in enumerate(txt):
+        t = text(ch, mat, (0, 0, 0), h, (0, 0, 0)); bpy.context.view_layer.update(); me = bpy.data.meshes.new_from_object(t.evaluated_get(bpy.context.evaluated_depsgraph_get())); bpy.data.objects.remove(t); bm = bmesh.new(); bm.from_mesh(me)
+        for x in np.arange(-h, h, .22): bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(x, 0, 0), plane_no=(1, 0, 0))
+        a0 = math.radians(q); zc = z0 - i * h * step
+        for v in bm.verts: a = a0 + v.co.x / R1; y = v.co.y; v.co = ((R1 + .025) * math.cos(a), (R1 + .025) * math.sin(a), zc + y)
+        bm.to_mesh(me); bm.free(); me.materials.clear(); me.materials.append(mat); out.append(link(bpy.data.objects.new("letter", me)))
+    return out
 
 # ── steel and concrete ──
 def mats():
@@ -93,8 +107,8 @@ def rail(b, pts, h=1.1, m="amber", step=1.6):
     for a, c in zip(pts[:-1], pts[1:]):
         a, c = Vector(a), Vector(c); k = max(1, int((c - a).length / step)); [b.pipe(m, [a.lerp(c, i / k), a.lerp(c, i / k) + Vector((0, 0, h))], .024, 8) for i in range(k + 1)]
 class Pad:
-    def __init__(s, n, fps=24, seed=1, ship=True, near=True, far=True, ev=.26, key=1., stand=True, lake=False):
-        s.n, s.fps, s.seed, s.stand = n, fps, seed, stand; s.r = np.random.default_rng(seed); s.m = mats(); M.sky(ev, turn=150, cam=.42, warm=True); bpy.context.scene.world.mist_settings.use_mist = True
+    def __init__(s, n, fps=24, seed=1, ship=True, near=True, far=True, ev=.26, key=1., stand=True, lake=False, cables=22, high=False):
+        s.n, s.fps, s.seed, s.stand, s.cables, s.high = n, fps, seed, stand, cables, high; s.r = np.random.default_rng(seed); s.m = mats(); M.sky(ev, turn=150, cam=.42, warm=True); bpy.context.scene.world.mist_settings.use_mist = True
         if ship: rocket()
         s.ground(); stand and (s.mount(), s.tower()); s.tanks(); s.masts()
         if far: s.land()
@@ -111,7 +125,7 @@ class Pad:
             c = M.mix(nt, M.mul(nt, am, worn, .92), c, (.46, .20, .028)); c = M.mix(nt, M.mul(nt, ln, worn, .9), c, (.50, .48, .43)); r = M.mix(nt, M.mul(nt, m_(nt, "MAXIMUM", am, ln), worn, .5), r, .45)
             burn = M.mul(nt, M.ramp(nt, M.plus(nt, R, M.mul(nt, M.noise(nt, W, .3, 5, .7), 16)), 26, 13), .85); c = M.mix(nt, burn, c, (.020, .017, .015))
             tr = M.mul(nt, M.ramp(nt, M.noise(nt, W, 2.1, 5, .6, 0, (1, .05, 1)), .55, .72), M.mul(nt, M.ramp(nt, ab(m_(nt, "SUBTRACT", ab(m_(nt, "SUBTRACT", x, 9)), 1.0)), .16, .34, 1, 0), .8)); c = M.mix(nt, tr, c, (.018, .017, .016)); return c, r
-        m = M.surf("concrete", tint="#7f817c", size=1.6, dirt=.5, wet=.60, extra=lines, pool=.17); b = s.b("slab"); b.sheet(m, [(-95, -95, 0), (95, -95, 0), (95, 95, 0), (-95, 95, 0)]); b.done()
+        m = M.surf("concrete", tint="#7f817c", size=7. if s.high else 1.6, dirt=.16 if s.high else .34, wet=.22 if s.high else .40, extra=lines, pool=.045 if s.high else .17); b = s.b("slab"); b.sheet(m, [(-95, -95, 0), (95, -95, 0), (95, 95, 0), (-95, 95, 0)]); b.done()
     def mount(s):
         b, r = s.b("mount"), s.r; z = 9.2
         for k in range(24):          # the ring he could walk under
@@ -193,7 +207,7 @@ class Pad:
             b.place((x, y, 0), (0, 0, q)); b.box("white", (0, 0, .78), (1.9, .8, .045), bevel=.012); [b.pipe("steel", [(i * .8, j * .3, .76), (i * .72, j * .33, .02)], .018, 8) for i in (-1, 1) for j in (-1, 1)]
             for i, e in ((-.45, 8), (.4, -14)): c_, s_ = math.cos(math.radians(e)), math.sin(math.radians(e)); b.box("dark", (i, 0, .815), (.36, .25, .02), (0, 0, e), .006); b.box("dark", (i - .155 * s_, .155 * c_, .92), (.36, .012, .235), (-14, 0, e), .005); b.box("cool" if i < 0 else "win", (i - .148 * s_, .148 * c_, .92), (.33, .012, .205), (-14, 0, e), 0)
             [b.box(s.m["white"], (r.uniform(-.85, .85), r.uniform(-.3, .3), .806 + .001 * j), (.21, .297, .0012), (0, 0, r.uniform(-50, 50)), 0) for j in range(7)]; b.cyl("amber", (.85, -.2, .80), .04, .10, seg=20); b.cyl("teal", (-.05, -.25, .80), .035, .20, seg=20); b.box("black", (.75, .22, .85), (.08, .05, .10), bevel=.01); b.place()
-        for k in range(26):          # cables and hoses on the ground
+        for k in range(s.cables):          # cables and hoses on the ground
             a = r.uniform(-24, 24); p0 = Vector((a, r.uniform(-20, -13), 0)); p1 = Vector((a * r.uniform(.5, 1.5) + r.uniform(-6, 6), r.uniform(-60, -34), 0)); rr = r.choice([.014, .022, .035, .06]); pts = [p0.lerp(p1, j / 40) + Vector((1.1 * math.sin(j * .31 + k) + .4 * math.sin(j * .83 + 2 * k), .3 * math.sin(j * .5 + k), rr)) for j in range(41)]; b.pipe("rubber" if k % 4 else "hose", pts, rr, 10)
         for x0, y0 in ((-2.8, -29.4), (6.5, -36.8)): b.pipe("hose", [(x0 + (.55 + .02 * math.sin(q * 2.3)) * math.cos(q), y0 + (.55 + .03 * math.cos(q * 1.7)) * math.sin(q), .05 + .075 * q / 6.28) for q in np.linspace(0, 26, 200)], .034, 10)
         for i, x in enumerate(np.arange(-27, 28, 2.6)):          # a fence line with tape and signs behind the crew
@@ -208,7 +222,7 @@ class Pad:
         n_ = 5200; P_ = np.stack([q_.normal(0, 11, n_), -33 + q_.normal(0, 9, n_), np.full(n_, .003)], 1); S_ = q_.gamma(1.6, .0045, n_) + .002; scatter("grit", kn, P_, np.stack([q_.uniform(-.4, .4, n_), q_.uniform(-.4, .4, n_), q_.uniform(0, 6.28, n_)], 1), S_, q_.choice(4, n_, p=[.45, .35, .12, .08]))
     def land(s):
         """What lies behind: grass, road with traffic, halls, water tower, trees, hills, a town."""
-        r = np.random.default_rng(7); b = s.b("ld"); g, nt = M.new("marsh"); W = M.pos(nt); c = M.mix(nt, M.ramp(nt, M.noise(nt, W, .02, 6, .65), .35, .65), (.024, .040, .018, 1), (.075, .068, .030, 1)); c = M.mix(nt, M.ramp(nt, M.noise(nt, W, .6, 6, .7), .35, .7), c, (.018, .022, .012, 1)); wa = M.ramp(nt, M.noise(nt, W, .011, 5, .55, .5), .60, .615); c = M.mix(nt, wa, c, (.006, .010, .012, 1)); M.out(nt, M.bsdf(nt, c, M.mix(nt, wa, .85, .06), 0, .5, M.bump(nt, M.noise(nt, W, 1.4, 6, .7), .22, M.inv(nt, wa) if False else .6)))
+        r = np.random.default_rng(7); b = s.b("ld"); g, nt = M.new("marsh"); W = M.pos(nt); c = M.mix(nt, M.ramp(nt, M.noise(nt, W, .02, 6, .65), .35, .65), (.060, .095, .045, 1), (.17, .15, .075, 1)); c = M.mix(nt, M.ramp(nt, M.noise(nt, W, .6, 6, .7), .35, .7), c, (.045, .055, .030, 1)); wa = M.ramp(nt, M.noise(nt, W, .011, 5, .55, .5), .60, .615); c = M.mix(nt, wa, c, (.006, .010, .012, 1)); M.out(nt, M.bsdf(nt, c, M.mix(nt, wa, .85, .06), 0, .5, M.bump(nt, M.noise(nt, W, 1.4, 6, .7), .22, M.inv(nt, wa) if False else .6)))
         me = bpy.data.meshes.new("land"); N_ = 90; q = np.concatenate([-np.geomspace(3600, 95.5, N_ // 2), np.linspace(-60, 60, 6), np.geomspace(95.5, 3600, N_ // 2)]); X, Y = np.meshgrid(q, q); rr = np.hypot(X, Y); nz = sum(np.sin(X * k + a) * np.cos(Y * k * 1.13 + a * 2.1) / (i + 1) for i, (k, a) in enumerate(((.0021, .4), (.0047, 1.9), (.011, 3.1), (.023, .7)))); Z = -.35 + np.clip((rr - 900) / 2200, 0, 1) ** 1.5 * (70 + 62 * nz); k = len(q); me.from_pydata(np.stack([X, Y, Z], -1).reshape(-1, 3).tolist(), [], [(i * k + j, i * k + j + 1, (i + 1) * k + j + 1, (i + 1) * k + j) for i in range(k - 1) for j in range(k - 1)]); me.polygons.foreach_set("use_smooth", [True] * len(me.polygons)); me.materials.append(g); link(bpy.data.objects.new("land", me))
         # The big hall, doors open, and its small neighbours.
         for x, y, q, w, d, h, c_, open_ in ((-170, 260, 18, 88, 70, 92, "white", 1), (120, 300, -20, 70, 46, 26, "teal", 0), (190, 210, -40, 60, 40, 18, "grey", 0), (-150, -260, 12, 74, 34, 22, "white", 1), (70, -190, -14, 60, 30, 16, "teal", 1), (170, -120, 40, 54, 30, 20, "grey", 0), (-190, -90, -60, 60, 34, 24, "white", 0), (-240, 60, -80, 50, 40, 30, "grey", 1)):
@@ -221,6 +235,22 @@ class Pad:
         for i in range(30): y = -100 - i * 26; x = 34 * math.sin(i * .21); [b.pipe("grey", [(x + e * 7, y, 0), (x + e * 7, y, 8.5), (x + e * 5.4, y, 9.2)], .09, 6) for e in (-1, 1)]; [b.box("warm", (x + e * 5.1, y, 9.15), (.7, .3, .12), bevel=0) for e in (-1, 1)]
         for i in range(900): a = r.uniform(0, 6.283); d = r.uniform(900, 1900); b.box(r.choice(["warm", "lamp", "cool"], p=[.6, .3, .1]), (d * math.cos(a), d * math.sin(a), r.gamma(2., 3.) + 2 + max(0, (d - 1000) * .012)), (r.uniform(.7, 1.9),) * 3, bevel=0)
         v = [(34 * math.sin(i * .21 * 26 / 26) + e * 6, -95 - i * 26, -.2) for i in range(32) for e in (-1, 1)]; b.sheet(M.surf("concrete", tint="#3a3d3e", size=2., dirt=.5, wet=.4), v, [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(31)]); b.done()
+        # A ring road and a road north, with lamps and their pools of light; a car park; lit yards.
+        pl, nt = M.new("pool"); W = M.xyz(nt, M.pos(nt, "uv")); rr_ = m_(nt, "SQRT", M.plus(nt, m_(nt, "POWER", m_(nt, "SUBTRACT", W[0], .5), 2), m_(nt, "POWER", m_(nt, "SUBTRACT", W[1], .5), 2))); fall = m_(nt, "POWER", M.ramp(nt, rr_, .5, .0), 2.2); M.out(nt, add(nt, "ShaderNodeAddShader", {0: add(nt, "ShaderNodeBsdfTransparent").outputs[0], 1: add(nt, "ShaderNodeEmission", {0: (1, .70, .38, 1), 1: M.mul(nt, fall, .55)}).outputs[0]}).outputs[0]); V, F, U = [], [], []; yard = Build("yard", s.m); road = M.surf("concrete", tint="#4a4c4b", size=5., dirt=.3)
+        def way(pts, w):
+            pts = [Vector((*q, .0)) for q in pts]; v = []
+            for i, q in enumerate(pts): d_ = (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized(); v += [(q.x - d_.y * w, q.y + d_.x * w, -.12), (q.x + d_.y * w, q.y - d_.x * w, -.12)]
+            yard.sheet(road, v, [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(len(pts) - 1)])
+            for i in range(0, len(pts), 2):
+                q = pts[i]; d_ = (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized(); e = 1 if i % 4 else -1; c_ = q + Vector((-d_.y, d_.x, 0)) * e * (w + .8); yard.pipe("grey", [c_, c_ + Vector((0, 0, 8.4))], .09, 6); yard.box("warm", c_ + Vector((d_.y * e, -d_.x * e, 0)) * 1.2 + Vector((0, 0, 8.4)), (.9, .9, .16), bevel=0); k_ = len(V); o_ = c_ + Vector((d_.y * e, -d_.x * e, 0)) * 1.2; V.extend([(o_.x + a_ * 13, o_.y + b_ * 13, .02) for a_, b_ in ((-1, -1), (1, -1), (1, 1), (-1, 1))]); F.append((k_, k_ + 1, k_ + 2, k_ + 3)); U.extend([0, 0, 1, 0, 1, 1, 0, 1])
+        way([(142 * math.cos(q), 142 * math.sin(q)) for q in np.linspace(math.radians(-48), math.radians(228), 78)], 4.2); way([(30 * math.sin(i * .2) + i * 3, 142 + i * 13) for i in range(48)], 4.); way([(142 + i * 12, 40 + 22 * math.sin(i * .17)) for i in range(40)], 3.6); way([(-142 - i * 12, -30 + 26 * math.sin(i * .15)) for i in range(36)], 3.6)
+        for x0, y0, nx, ny in ((64, 168, 15, 4), (182, 96, 11, 3), (-120, 178, 12, 3)):
+            yard.sheet(road, [(x0 - 4, y0 - 5, -.10), (x0 + nx * 3 + 1, y0 - 5, -.10), (x0 + nx * 3 + 1, y0 + ny * 7 + 2, -.10), (x0 - 4, y0 + ny * 7 + 2, -.10)])
+            for i in range(nx):
+                for j in range(ny):
+                    if r.random() < .72: q = r.choice(["white", "teal", "dark", "grey", "amber"], p=[.4, .15, .2, .2, .05]); yard.box(q, (x0 + i * 3, y0 + j * 7, .65), (1.8, 4.2, .8), bevel=.15); yard.box("glass", (x0 + i * 3, y0 + j * 7 - .2, 1.25), (1.5, 2.1, .5), bevel=.15)
+            for e_ in (0, 1): k_ = len(V); cx, cy = x0 + nx * (.8 + e_ * 1.4), y0 + ny * 3.; V.extend([(cx + a_ * 17, cy + b_ * 17, .03) for a_, b_ in ((-1, -1), (1, -1), (1, 1), (-1, 1))]); F.append((k_, k_ + 1, k_ + 2, k_ + 3)); U.extend([0, 0, 1, 0, 1, 1, 0, 1]); yard.pipe("grey", [(cx, cy, 0), (cx, cy, 10)], .12, 8); yard.box("warm", (cx, cy, 10), (1.6, 1.6, .2), bevel=0)
+        yard.done(); me = bpy.data.meshes.new("pools"); me.from_pydata(V, [], F); me.uv_layers.new(name="UVMap").data.foreach_set("uv", U); me.materials.append(pl); o_ = link(bpy.data.objects.new("pools", me)); o_.visible_shadow = False
         for k in range(7):          # cars on it
             c_ = Build("car", s.m); c_.box("dark", (0, 0, .7), (1.8, 4.3, .7), bevel=.2); c_.box("glass", (0, .2, 1.25), (1.5, 2.2, .55), bevel=.2); [c_.box("lamp", (e * .6, 2.16, .7), (.35, .04, .18), bevel=0) for e in (-1, 1)]; [c_.box("beacon", (e * .6, -2.16, .75), (.3, .04, .14), bevel=0) for e in (-1, 1)]; os_ = c_.done(); d_ = 1 if k % 2 else -1; y0 = -130 - k * 55; sp = d_ * r.uniform(11, 17)
             for f in (-2, s.n + 2): y = y0 + sp * f / s.fps; u = (-95 - y) / 26; [(setattr(o, "location", (34 * math.sin(u * .21) - d_ * 2.6, y, -.2)), setattr(o, "rotation_euler", (0, 0, 0 if d_ > 0 else math.pi)), o.keyframe_insert("location", frame=f)) for o in os_]

@@ -41,7 +41,7 @@ def perf(act, dur, seed): r = np.random.default_rng(seed); p = Perf(dur, base_st
 NAMES = ["m1", "m2", "m3", "m4", "m5", "m6", "f1", "f2", "f3", "f4"]
 def person(name, act, n, fps=24, seed=0, dye=None, hair=None, start=0, col=None, fine=1, high=1.75, wear=None):
     """One person for n frames."""
-    who = actor.Person(name, dye=dye, hair=hair, fine=fine); [w(who) for w in wear or ()]; p = perf(act, n / fps, seed); who.act(lambda T: who.pup.play(p, T), (np.arange(-1, n + 1)) / fps, start, pre=0)
+    who = actor.Person(name, dye=dye, hair=hair, fine=fine); [w(who) for w in wear or ()]; p = perf(act, n / fps, seed); who.pup.k = 1. if act == "sit" else who.pup.k; who.act(lambda T: who.pup.play(p, T), (np.arange(-1, n + 1)) / fps, start, pre=0)
     if col: [(bpy.context.scene.collection.objects.unlink(o), col.objects.link(o)) for o in who.objs]
     return who
 def kinds(n, mix, count=30, fps=24, seed=0, step=1, dye="crowd"):

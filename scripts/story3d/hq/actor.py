@@ -191,6 +191,9 @@ class Figure:
                     if p.get("folds"): Y = p["folds"](Y, normals(Y, p["tri"], len(Y)), f)
                     out.append(Y)
             if sim is not None: sim.x = None
+            if getattr(s, "stands", False):          # shoes differ per person: whoever stands, stands on the ground
+                if p is s.parts[0]: s.up_ = -float(np.percentile([y[:, 2].min() for y in out], 10)); s.up_ = s.up_ if abs(s.up_) < .06 else 0.
+                out = [y + [0, 0, s.up_] for y in out]
             cached(p["o"], np.stack(out).astype(np.float32), first)
         return s
     def bone(s, name, i): R, p = s.frames[i + 1][name]; return R, p     # frame i of the shot
@@ -279,8 +282,9 @@ class Runner(Figure):
 class Person(Figure):
     """dye: colours for the clothes (top first); skin, hair and cut come with the person."""
     def __init__(s, name, dye=None, hair=None, fine=0, hat=True):
-        z = np.load(os.path.join(PEOPLE, name + ".npz")); names = [str(b) for b in z["bones"]]; par = {b: D["bones"][b]["parent"] for b in names}; s.names, s.heads = names, z["jh"].astype(float)
+        s.stands = True; z = np.load(os.path.join(PEOPLE, name + ".npz")); names = [str(b) for b in z["bones"]]; par = {b: D["bones"][b]["parent"] for b in names}; s.names, s.heads = names, z["jh"].astype(float)
         sole = float(z["v"][:, 2].min()); super().__init__({b: dict(parent=par[b], head=list(map(float, z["jh"][i])), tail=list(map(float, z["jt"][i]))) for i, b in enumerate(names)}, sole)
+        s.pup.k = float(s.pup.hipc[2] - s.pup.floor) / .940          # movements are written for one leg length: everyone else does them at their own
         me = bpy.data.meshes.new(name); me.from_pydata(z["v"].tolist(), [], z["f"].tolist()); uv = me.uv_layers.new(name="UVMap"); uv.data.foreach_set("uv", z["uv"].astype(np.float32).ravel()); me.polygons.foreach_set("material_index", z["m"].astype(np.int32)); me.polygons.foreach_set("use_smooth", [True] * len(me.polygons)); mats = json.loads(str(z["mats"])); dye = list(dye or []); k = 0
         for q in mats:
             col = None
