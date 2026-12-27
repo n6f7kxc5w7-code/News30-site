@@ -16,11 +16,28 @@ def lines(nt, x, y):
     A, S, L, G = (lambda a: math_(nt, "ABSOLUTE", a)), (lambda a, b: math_(nt, "SUBTRACT", a, b)), (lambda a, b: math_(nt, "LESS_THAN", a, b)), (lambda a, b: math_(nt, "GREATER_THAN", a, b)); yd = .9144; ax, ay = A(x), A(y)
     per = lambda v, p: A(S(math_(nt, "PINGPONG", v, p / 2), 0)); side = M.mul(nt, G(ax, HW), L(ax, HW + 1.83)); five = M.mul(nt, L(per(y, 5 * yd), .055), L(ax, HW), L(ay, 45.8)); one = L(per(y, yd), .05); hsh = M.mul(nt, one, L(ay, 45.8), math_(nt, "MAXIMUM", L(A(S(ax, 2.95)), .30), L(A(S(ax, HW - .55)), .30))); goal = L(A(S(ay, 45.72)), .10)
     return math_(nt, "MINIMUM", 1, math_(nt, "MAXIMUM", math_(nt, "MAXIMUM", side, five), math_(nt, "MAXIMUM", hsh, goal)))
+def numbers():
+    """The big painted numbers, 10 to 50, as a mask over the whole field (2.5 cm a pixel)."""
+    if "yards" in bpy.data.images: return bpy.data.images["yards"]
+    S = {"0": [[(.3, 0), (.7, 0), (1, .2), (1, .8), (.7, 1), (.3, 1), (0, .8), (0, .2), (.3, 0)]], "1": [[(.15, .80), (.5, 1), (.5, 0)], [(.15, 0), (.85, 0)]], "2": [[(0, .78), (.28, 1), (.72, 1), (1, .8), (1, .6), (0, 0), (1, 0)]], "3": [[(0, .82), (.28, 1), (.72, 1), (1, .8), (1, .64), (.75, .52), (.4, .52)], [(.75, .52), (1, .38), (1, .2), (.72, 0), (.28, 0), (0, .18)]], "4": [[(.75, 0), (.75, 1), (0, .32), (1, .32)]], "5": [[(.95, 1), (.05, 1), (.05, .56), (.7, .56), (1, .4), (1, .2), (.7, 0), (.25, 0), (0, .16)]]}
+    W_, H_ = 1960, 4000; px = .025; X = (np.arange(W_) + .5) * px - W_ * px / 2; Y = (np.arange(H_) + .5) * px - H_ * px / 2; out = np.zeros((H_, W_), np.float32); yd = .9144
+    for k in range(-4, 5):
+        for sd in (-1, 1):
+            for ch, off in ((str(5 - abs(k)), -1.62), ("0", .42)):
+                # up = towards the middle of the field, right = as seen from that sideline
+                x0, y0 = sd * 16.6, k * 10 * yd; i0, i1 = np.searchsorted(X, [x0 - 1.4, x0 + 1.4]); j0, j1 = np.searchsorted(Y, [y0 - 2.2, y0 + 2.2]); gx, gy = np.meshgrid(X[i0:i1], Y[j0:j1]); u = sd * (gy - y0) - off; v = -sd * (gx - x0) + .95; d = np.full(gx.shape, 9.)
+                for line in S[ch]:
+                    for (ax, ay), (bx, by) in zip(line[:-1], line[1:]):
+                        ax, bx, ay, by = ax * 1.15, bx * 1.15, ay * 1.85, by * 1.85; l2 = (bx - ax) ** 2 + (by - ay) ** 2; t = np.clip(((u - ax) * (bx - ax) + (v - ay) * (by - ay)) / l2, 0, 1); d = np.minimum(d, np.hypot(u - ax - t * (bx - ax), v - ay - t * (by - ay)))
+                out[j0:j1, i0:i1] = np.maximum(out[j0:j1, i0:i1], np.clip((.155 - d) / .03 + .5, 0, 1))
+    im = bpy.data.images.new("yards", W_, H_, float_buffer=False); im.colorspace_settings.name = "Non-Color"; q = np.ones((H_, W_, 4), np.float32); q[..., :3] = out[..., None]; im.pixels.foreach_set(q.ravel()); im.update(); im.pack(); return im
+def painted(nt, x, y):
+    t = add(nt, "ShaderNodeTexImage"); t.image = numbers(); t.extension = "CLIP"; nt.links.new(M.vec(nt, M.plus(nt, M.mul(nt, x, 1 / 49.), .5), M.plus(nt, M.mul(nt, y, 1 / 100.), .5), 0), t.inputs[0]); return t.outputs[0]
 def grass_colour(nt, W):
     """Mowing stripes, tired patches, paint. → colour, how much paint, how bare"""
     x, y, _ = M.xyz(nt, W); yd = .9144; st = math_(nt, "GREATER_THAN", math_(nt, "PINGPONG", y, 5 * yd), 2.5 * yd); big, mid, fine = M.noise(nt, W, .22, 4, .6), M.noise(nt, W, 1.7, 5, .62, .4), M.noise(nt, W, 19, 3)
     g = M.mix(nt, st, (.020, .052, .014, 1), (.034, .078, .020, 1)); g = M.mix(nt, M.mul(nt, M.ramp(nt, mid, .48, .78), .40), g, (.050, .074, .018, 1)); g = M.mix(nt, M.mul(nt, M.ramp(nt, fine, .4, .7), .35), g, (.012, .035, .010, 1))
-    bare = M.mul(nt, M.ramp(nt, M.plus(nt, M.mul(nt, mid, .7), M.mul(nt, big, .5)), .69, .80), .85); L = M.mul(nt, lines(nt, x, y), M.ramp(nt, M.plus(nt, M.mul(nt, fine, .5), M.mul(nt, mid, .5)), .30, .46)); return g, L, bare
+    bare = M.mul(nt, M.ramp(nt, M.plus(nt, M.mul(nt, mid, .7), M.mul(nt, big, .5), M.mul(nt, M.ramp(nt, math_(nt, "ABSOLUTE", x), 9., 2., 0, 1), .07)), .67, .80), .85); L = M.mul(nt, math_(nt, "MAXIMUM", lines(nt, x, y), painted(nt, x, y)), M.ramp(nt, M.plus(nt, M.mul(nt, fine, .5), M.mul(nt, mid, .5)), .30, .46)); return g, L, bare
 FX = [0, 0, 0]          # where the real blades are
 x_ = lambda nt, W, i: M.xyz(nt, W)[i]
 fine_ = lambda nt, W: M.noise(nt, W, 90, 3, .7)
