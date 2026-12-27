@@ -116,7 +116,7 @@ class Puppet(Body):
             ball, heel = ankle0 + Rf @ A(t0[0] - h0[0], t0[1] - h0[1], s.floor - h0[2]), ankle0 + Rf @ A(0, .055, s.floor - h0[2]); W = Rf @ rx(pit) @ ry(m * rol); piv = ball if pit > 0 else heel
             if rol: piv = piv + Rf @ A(m * .035 * np.sign(rol), 0, 0)
             ankle = piv + W @ Rf.T @ (ankle0 - piv); toe = np.clip(pit, 0, 58) * np.clip(1.4 - f[2] / .05, 0, 1)
-            kn, kw = c["k" + S]; pole = Rp @ rz(m * kn) @ A(0, -1, 0) * (1 - kw) + rz(yaw + m * kn) @ A(0, -1, 0) * kw + A(0, 0, .15) * min(1, 2 * kw)
+            kn, kw = c["k" + S]; up_ = 3 * max(0, kw - 1); kw = min(kw, 1); pole = Rp @ rz(m * kn) @ A(0, -1, 0) * (1 - kw) + rz(yaw + m * kn) @ A(0, -1, 0) * kw + A(0, 0, .15 + up_) * min(1, 2 * kw)
             k, an, x = s.limb(hp, ankle, s.L["thigh" + S], s.L["shank" + S], pole); H1, H2 = s.hang(hp, k, -x), s.hang(k, an, -x); G["upperleg01." + S] = G["upperleg02." + S] = H1 @ s.al["thigh" + S]; G["lowerleg01." + S] = G["lowerleg02." + S] = H2 @ s.al["shank" + S]
             G["foot." + S] = W; G["toes." + S] = W @ rx(-toe); s.reach = np.linalg.norm(an - ankle); P["foot." + S] = an
             # Arms: the shoulder blade lifts and slides with the arm.

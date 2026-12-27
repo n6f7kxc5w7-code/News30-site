@@ -47,11 +47,11 @@ def led(name, words, power=2.2, speed=.6):
     m, nt = M.new(name); uv = M.pos(nt, "uv"); x, y, _ = M.xyz(nt, uv); d = M.mul(nt, math_(nt, "SINE", M.mul(nt, x, 900)), math_(nt, "SINE", M.mul(nt, y, 160))); M.out(nt, add(nt, "ShaderNodeEmission", {0: words, 1: M.plus(nt, power * .85, M.mul(nt, d, power * .15))}).outputs[0]); return m
 
 class Stadium:
-    def __init__(s, frames, focus=(18, 0), seed=3, crowd=1., mood="tense", near=True, grass=9., fps=24, cast=True):
+    def __init__(s, frames, focus=(18, 0), seed=3, crowd=1., mood="tense", near=True, grass=9., fps=24, cast=True, posts=True):
         """focus: where on the field the camera is busy: the grass is real there."""
         s.n, s.r, s.fps = frames, np.random.default_rng(seed), fps; fx, fy = focus; s.f = focus; s.near = near
         m = dict(conc=M.surf("concrete", "#6d7678", 1.2, dirt=.6, wear=.3), dark=M.surf("concrete", "#3a4448", 1.6, dirt=.7), step=M.surf("concrete", "#59646a", 1., dirt=.7, wear=.5), steel=M.paint("#5b666b", .38, .5, .5, .6), black=M.paint("#15191b", .45, .3, .35), white=M.paint("#d9d6cc", .4, .5, .35), teal=M.paint("#1f5a63", .42, .45, .4), seat=M.paint("#1c4b54", .36, .35, .2, rust=0), seat2=M.paint("#b98a34", .36, .35, .2, rust=0), amber=M.paint("#F2A93B", .4, .35, .4), orange=M.paint("#d9571f", .5, .3, .2, rust=0), rubber=M.paint("#1b1d1f", .75, .4, 0, rust=0), track=M.surf("concrete", "#4b4f50", .8, dirt=.5, wet=.55), red=M.paint("#8c4a35", .45, .4, .4), cloth=M.surf("linen", "#e9e4d8", 1, dirt=.3), wood=M.surf("oak", None, 1), pad=M.paint("#1f5a63", .55, .35, 0, rust=0), glassy=M.glass(), cream=M.paint("#cfc9b8", .5, .5, .3), lamp=M.glow((1, .93, .80), 60), lampsoft=M.glow((1, .90, .74), 9), screen=M.glow((.35, .8, .9), 2.5), bottle=M.paint("#e8e6df", .3, .1, 0, rust=0))
-        s.m = m; s.b = Build("stad", m); FX[:] = [fx, fy, grass]; s.cast = cast; s.ground(grass); s.bowl(); s.sideline() if near else None; s.crowd(crowd, mood); s.roof(); s.b.done()
+        s.m = m; s.b = Build("stad", m); FX[:] = [fx, fy, grass]; s.cast, s.posts = cast, posts; s.ground(grass); s.bowl(); s.sideline() if near else None; s.crowd(crowd, mood); s.roof(); s.b.done()
     def ground(s, g):
         me = bpy.data.meshes.new("field"); me.from_pydata([(-HW - 6, -58, 0), (HW + 2.6, -58, 0), (HW + 2.6, 58, 0), (-HW - 6, 58, 0)], [], [(0, 1, 2, 3)]); me.materials.append(ground()); link(bpy.data.objects.new("field", me)); s.b.box("track", (STAND - 3.4, 0, -.06), (6.9, 130, .10)); s.b.box("track", (-STAND + 1, 0, -.06), (4, 130, .10)); s.b.box("track", (0, -61, -.06), (80, 6, .10)); s.b.box("track", (0, 61, -.06), (80, 6, .10))
         if g: fx, fy = s.f; s.lawn = blades((max(-HW - 5, fx - g), fy - g, min(HW + 2.5, fx + g), fy + g))
@@ -169,7 +169,7 @@ class Stadium:
                 s.lamps.append((sx * (STAND + 6.6), y, 27.8))
         s.board()
         # Goal posts and flags at the far end.
-        for sy in (1, -1):
+        for sy in (1, -1) if s.posts else ():
             b.pipe("amber", [(0, sy * 57, 0), (0, sy * 57, 2.0), (0, sy * 56.3, 2.8), (0, sy * 55, 3.05)], .10, 20); b.pipe("amber", [(-2.82, sy * 55, 3.05), (2.82, sy * 55, 3.05)], .08, 16); [b.pipe("amber", [(x, sy * 55, 3.05), (x, sy * 55, 13.5)], .055, 14) for x in (-2.82, 2.82)]
         for i, x in enumerate(np.arange(-24, 25, 8.)): b.pipe("steel", [(x, -93, 21), (x, -93, 29)], .06, 10)
 

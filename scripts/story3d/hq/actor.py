@@ -46,6 +46,55 @@ def attr(o, n): a = np.empty(len(o.data.vertices), np.float32); o.data.attribute
 def tris(o): o.data.calc_loop_triangles(); t = np.empty(len(o.data.loop_triangles) * 3, np.int32); o.data.loop_triangles.foreach_get("vertices", t); return t.reshape(-1, 3)
 def normals(X, T, n):
     N = np.cross(X[T[:, 1]] - X[T[:, 0]], X[T[:, 2]] - X[T[:, 0]]); out = np.stack([np.bincount(T.ravel(), np.repeat(N[:, j], 3), n) for j in range(3)], 1); return out / np.maximum(np.linalg.norm(out, axis=1, keepdims=True), 1e-12)
+def cotan(X, T):
+    """The mesh as a sheet: stiffness that does not care how the triangles lie, and area per point."""
+    n = len(X); W = sparse.csr_matrix((n, n)); ar = np.linalg.norm(np.cross(X[T[:, 1]] - X[T[:, 0]], X[T[:, 2]] - X[T[:, 0]]), axis=1); ar = np.maximum(ar, 1e-8)
+    for a, b, c in ((0, 1, 2), (1, 2, 0), (2, 0, 1)): u, v = X[T[:, a]] - X[T[:, c]], X[T[:, b]] - X[T[:, c]]; k = np.clip((u * v).sum(1) / ar, .02, 6); i, j = T[:, a], T[:, b]; W = W + sparse.csr_matrix((np.concatenate([k, k]), (np.concatenate([i, j]), np.concatenate([j, i]))), (n, n))
+    return (sparse.diags(np.asarray(W.sum(1)).ravel()) - W).tocsr(), np.maximum(np.bincount(T.ravel(), np.repeat(ar / 6, 3), n), 1e-9)
+def seal(bm, big=.22):
+    """Closes slits; openings for neck, arms, legs and waist are the long edges and stay."""
+    import bmesh
+    left = {e for e in bm.edges if e.is_boundary}; todo = []
+    while left:
+        st = [left.pop()]; c = [st[0]]
+        while st:
+            for v in st.pop().verts:
+                for e in v.link_edges:
+                    if e in left: left.remove(e); st.append(e); c.append(e)
+        if sum(e.calc_length() for e in c) < big: todo += c
+    if todo: bmesh.ops.holes_fill(bm, edges=todo, sides=0)
+    f = [f for f in bm.faces if len(f.verts) > 4]
+    if f: bmesh.ops.triangulate(bm, faces=f)
+def even_(o, faces, wi, ww, names):
+    """New, even squares over the same cloth; everything the points knew is carried over. → its weights"""
+    from mathutils.bvhtree import BVHTree
+    X0, T0 = coords(o), tris(o); W0 = np.zeros((len(X0), len(names))); [np.add.at(W0, (np.arange(len(X0)), wi[:, k]), ww[:, k]) for k in range(wi.shape[1])]; at = {}
+    for t in o.data.attributes:
+        if t.domain == "POINT" and t.data_type in ("FLOAT", "FLOAT_VECTOR") and t.name != "position" and not t.name.startswith("."): d = 1 if t.data_type == "FLOAT" else 3; v = np.empty(len(X0) * d, np.float32); t.data.foreach_get("value" if d == 1 else "vector", v); at[t.name] = (t.data_type, v.reshape(-1, d))
+    mats = list(o.data.materials); bv = BVHTree.FromPolygons([tuple(p) for p in X0], [tuple(int(i) for i in t) for t in T0]); bpy.context.view_layer.objects.active = o; [q.select_set(False) for q in bpy.context.selected_objects]; o.select_set(True)
+    while o.data.uv_layers: o.data.uv_layers.remove(o.data.uv_layers[0])
+    import bmesh; bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=.0008); seal(bm); bm.to_mesh(o.data); bm.free()
+    bpy.ops.object.quadriflow_remesh(use_mesh_symmetry=False, use_preserve_sharp=False, use_preserve_boundary=True, smooth_normals=True, mode="FACES", target_faces=faces, seed=1); import bmesh
+    bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=.0012); seal(bm); bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    for _ in range(3): bmesh.ops.smooth_vert(bm, verts=[v for v in bm.verts if not v.is_boundary], factor=.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+    bm.to_mesh(o.data); bm.free(); X = coords(o); T1 = tris(o); N0, N1 = normals(X0, T0, len(X0)), normals(X, T1, len(X)); near = [bv.find_nearest(p)[2] for p in X[::40]]
+    if np.mean([N0[T0[f][0]] @ n for f, n in zip(near, N1[::40])]) < 0: o.data.flip_normals()
+    B = np.empty((len(X), 3)); I = np.empty((len(X), 3), int)
+    for i, p in enumerate(X): q, _, f, _ = bv.find_nearest(p); t = T0[f]; I[i] = t; u, v = X0[t[1]] - X0[t[0]], X0[t[2]] - X0[t[0]]; r = np.array(q) - X0[t[0]]; uu, uv, vv, ru, rv = u @ u, u @ v, v @ v, r @ u, r @ v; de = max(uu * vv - uv * uv, 1e-18); b, c = (vv * ru - uv * rv) / de, (uu * rv - uv * ru) / de; B[i] = np.clip((1 - b - c, b, c), 0, 1)
+    B /= B.sum(1, keepdims=True); mix = lambda v: (v[I] * B[..., None]).sum(1)
+    for nm, (ty, v) in at.items(): old = o.data.attributes.get(nm); old and o.data.attributes.remove(old); o.data.attributes.new(nm, ty, "POINT").data.foreach_set("value" if ty == "FLOAT" else "vector", mix(v).astype(np.float32).ravel())
+    if len(o.data.materials) == 0: [o.data.materials.append(m) for m in mats]
+    o.data.polygons.foreach_set("use_smooth", [True] * len(o.data.polygons)); o["clean"] = 1; W = Smooth(edges(o), len(X), 7)(mix(W0)); k = np.argsort(-W, 1)[:, :6]; w = np.take_along_axis(W, k, 1); return k.astype(np.int32), w / w.sum(1, keepdims=True)
+_EV = {}
+def even(o, faces, wi, ww, names, key):
+    """even_(), worked out once for each piece of clothing."""
+    if key not in _EV:
+        k, w = even_(o, faces, wi, ww, names); at = [(t.name, t.data_type, np.empty(len(o.data.vertices) * (1 if t.data_type == "FLOAT" else 3), np.float32)) for t in o.data.attributes if t.domain == "POINT" and t.data_type in ("FLOAT", "FLOAT_VECTOR") and t.name != "position" and not t.name.startswith(".")]
+        for n, ty, v in at: o.data.attributes[n].data.foreach_get("value" if ty == "FLOAT" else "vector", v)
+        _EV[key] = (coords(o), [tuple(p.vertices) for p in o.data.polygons], at, k, w); return k, w
+    X, F, at, k, w = _EV[key]; mats = list(o.data.materials); me = bpy.data.meshes.new(o.name); me.from_pydata(X.tolist(), [], F); [me.materials.append(m) for m in mats]; me.polygons.foreach_set("use_smooth", [True] * len(F))
+    for n, ty, v in at: me.attributes.new(n, ty, "POINT").data.foreach_set("value" if ty == "FLOAT" else "vector", v)
+    o.data = me; o["clean"] = 1; return k.copy(), w.copy()
 class Smooth:
     """The soft joints the figure always had."""
     def __init__(s, E, n, it=8): i = np.concatenate([E[:, 0], E[:, 1]]); j = np.concatenate([E[:, 1], E[:, 0]]); A = sparse.csr_matrix((np.ones(len(i)), (i, j)), (n, n)); d = np.maximum(np.asarray(A.sum(1)).ravel(), 1); s.L = sparse.diags(1 / d) @ A; s.it = it
@@ -86,6 +135,37 @@ class Swing:
         for q in range(1, k + 1): P = P0 + (P1 - P0) * q / k; V = (P1 - P0) / dt; s.v = s.v + ((P - s.x) * s.k + (V - s.v) * s.c - s.v * .8) * h; s.x = s.x + s.v * h
         d = (s.x - P1) * s.w; g = np.linalg.norm(d, axis=1, keepdims=True); return P1 + d * np.tanh(g / s.m) * s.m / np.maximum(g, 1e-9)
 
+class Folds:
+    """Folds in clothes: they fan out from the armpits, gather where a shirt is
+    tucked in, stack up at a bent elbow, knee or hip, and come and go with the movement."""
+    def __init__(s, X, bones, kind, amp=1.):
+        s.P = []; h = lambda b: np.array(bones[b]["head"], float); r = np.random.default_rng(7); x, y, z = X.T
+        w = lambda k, a, b: sum(np.sin(a * (r.uniform(.6, 1.6) * k) + b * (r.uniform(.6, 1.6) * k) + r.uniform(0, 6.3)) for _ in range(4)) / 2.2          # a soft random field
+        fold = lambda u: (.5 + .5 * np.sin(u)) ** 2.4 - .3; add_ = lambda f, k: s.P.append((f * amp * 1.9, k))
+        if kind == "top":
+            th = np.arctan2(x, -y); s_ = th * .15; tr = step(.21, .15, np.abs(x)) if False else step(.215, .165, np.abs(x))
+            for m, S in ((1, "L"), (-1, "R")):
+                sh = h("upperarm01." + S); el = h("lowerarm01." + S)
+                for front in (1, -1):
+                    side = step(-.02, .05, -y * front); c = np.array([m * 1.25 * .15 if front > 0 else m * 1.9 * .15, sh[2] - .085]); dx, dz = s_ - c[0], z - c[1]; dx = np.where(front < 0, (np.where(th * m < 0, th + m * 2 * np.pi, th)) * .15 - c[0], dx); d = np.hypot(dx, dz); ph = np.arctan2(dz, -m * front * dx if front > 0 else m * dx); q = fold(ph * 8.5 + w(9, s_, z) * 1.1 + 1.3 * m) * step(.03, .10, d) * step(.36, .13, d) * side * tr * (.65 + .35 * w(8, s_, z)); add_(.0062 * q, ("fan", S))
+                ax = el - sh; L = np.linalg.norm(ax); ax /= L; t = (X - sh) @ ax / L; rad = X - sh - ((X - sh) @ ax)[:, None] * ax; an = np.arctan2(rad[:, 1], rad[:, 2]); on = step(.12, .3, t) * step(.185, .205, np.abs(x)); add_(.0042 * fold(t * 21 + 1.6 * np.sin(an + m) + w(6, an * .1, t * .2)) * on * step(1.02, .8, t), ("elbow", S))
+            g = np.exp(-((z - .135) / .055) ** 2) * tr; add_(.0050 * fold(th * 19 + w(5, th * .3, z) * 1.6) * g * step(.100, .135, z) * (.6 + .4 * w(6, th * .3, 0 * z)), None)
+            u = z + .10 * np.sin(th * 1.0 + .6); add_(.0058 * fold(u * 74 + w(7, s_, z) * 1.5) * np.exp(-((z - .24) / .075) ** 2) * tr * (.5 + .5 * w(7, s_, z * .4)), ("curl",)); u = z * .8 + s_ * .62; add_(.0064 * fold(u * 72 + w(8, s_, z)) * np.exp(-((z - .27) / .10) ** 2) * tr * (.55 + .45 * w(8, s_, z)), ("twist", 1)); u = z * .8 - s_ * .62; add_(.0064 * fold(u * 72 + w(8, s_, z) + 2) * np.exp(-((z - .27) / .10) ** 2) * tr * (.55 + .45 * w(8, s_, z)), ("twist", -1))
+        else:
+            for m, S in ((1, "L"), (-1, "R")):
+                hp, kn, an_ = h("upperleg01." + S), h("lowerleg01." + S), h("foot." + S); on = step(-.012, .02, x * m); th = np.arctan2(x - kn[0], -(y - kn[1])); back = .35 + .65 * step(.1, -.7, np.cos(th)); dz = z - kn[2]
+                add_(.0050 * fold(dz * 88 + 1.2 * np.cos(th) + w(9, th * .06, dz) * 1.4) * np.exp(-(dz / .085) ** 2) * on * back, ("knee", S)); add_(.0020 * fold(dz * 62 + .9 * np.sin(th * 2) + w(9, th * .06, dz) * 2) * np.exp(-(dz / .13) ** 2) * on, None)
+                c = np.array([m * .03, hp[2] - .045]); dx, dy = x - c[0], z - c[1]; d = np.hypot(dx, dy); ph = np.arctan2(dy, dx * m); add_(.0058 * fold(ph * 9 + w(8, x, z) * 1.2) * step(.03, .08, d) * step(.24, .09, d) * on * step(-.01, .04, -y), ("hip", S))
+    def __call__(s, X, N, F):
+        u = lambda v: v / max(np.linalg.norm(v), 1e-9); R = F["root"][0].T @ F["spine01"][0]; tw = np.degrees(np.arctan2(R[1, 0], R[0, 0])); cu = np.degrees(np.arctan2(R[2, 1], R[2, 2])); d = 0
+        for f, k in s.P:
+            if k is None: w = 1.
+            elif k[0] == "twist": w = .25 + np.clip(k[1] * tw / 22, 0, 1.1)
+            elif k[0] == "curl": w = .25 + np.clip(abs(cu) / 30, 0, 1.2)
+            elif k[0] == "fan": a = u(F["lowerarm01." + k[1]][1] - F["upperarm01." + k[1]][1]); w = .45 + .75 * np.clip(np.arccos(np.clip(-(F["spine01"][0].T @ a)[2], -1, 1)) / 1.5, 0, 1)
+            else: q, b, e = {"elbow": ("upperarm01.", "lowerarm01.", "wrist."), "knee": ("upperleg01.", "lowerleg01.", "foot."), "hip": ("spine05", "upperleg01.", "lowerleg01.")}[k[0]]; p = lambda n: F[n + k[1] if n.endswith(".") else n][1]; a = np.arccos(np.clip(u(p(b) - p(q)) @ u(p(e) - p(b)), -1, 1)); w = .2 + 1.0 * np.clip(a / 1.7, 0, 1)
+            d = d + f * w
+        return X + N * d[:, None]
 class Figure:
     def __init__(s, bones, sole): s.pup = Puppet(bones, sole); s.parts = []; s.objs = []; s.frames = None
     def trunk(s, V, wi, ww, c, r):
@@ -108,6 +188,7 @@ class Figure:
                 last = X
                 if i in ks:
                     if p.get("heal"): i_, b_, lu, Ab = p["heal"]; Y = Y.copy(); Y[i_] = lu.solve(-(Ab @ Y[b_]))
+                    if p.get("folds"): Y = p["folds"](Y, normals(Y, p["tri"], len(Y)), f)
                     out.append(Y)
             if sim is not None: sim.x = None
             cached(p["o"], np.stack(out).astype(np.float32), first)
@@ -132,6 +213,7 @@ def drape(X, X1, neck, torso):
     for i in range(len(Z)):
         p = np.stack([np.cos(TH), np.sin(TH)], 1) * G[i][:, None]; h = ConvexHull(p); n = h.equations; R[i] = np.min(np.where(np.stack([np.cos(TH), np.sin(TH)], 1) @ n[:, :2].T > 1e-6, -n[:, 2] / np.maximum(np.stack([np.cos(TH), np.sin(TH)], 1) @ n[:, :2].T, 1e-6), 9), 1)
     pad = lambda g: np.concatenate([g[:, -30:], g, g[:, :30]], 1); gs = lambda g, a, b: gaussian_filter(pad(g), (a, b), mode="nearest")[:, 30:-30]
+    fr = np.clip(-np.sin(TH), 0, 1) ** .6; i0, i1 = np.argmin(abs(Z - .47)), np.argmin(abs(Z - .13)); u_ = np.clip((Z - Z[i1]) / (Z[i0] - Z[i1]), 0, 1)[:, None]; line = gs(R, 2, 5.)[i1] * (1 - u_) + gs(R, 2, 5.)[i0] * u_ + .005 * np.sin(np.pi * u_); inn = ((Z > Z[i1]) & (Z < Z[i0]))[:, None]; R = np.where(inn, R * (1 - fr) + np.minimum(R, line) * fr, R); G = np.where(inn, G * (1 - fr) + np.minimum(G, R) * fr, G)
     s_ = gs(R, 7.5, 7.)
     for _ in range(5): s_ = s_ + gs(np.maximum(0, G - .003 - s_), 5., 5.) * 1.35
     s_ = gs(s_, 2.5, 2.5); w = np.clip(step(.35, .95, torso) * neck, 0, 1); rn = RegularGridInterpolator((Z, np.concatenate([TH, [np.pi]])), np.concatenate([s_, s_[:, :1]], 1), bounds_error=False, fill_value=None)(np.stack([np.clip(X1[:, 2], Z[0], Z[-1]), np.arctan2(X1[:, 1] - yc(X1[:, 2]), X1[:, 0])], 1)); X = X1; dx, dy = X[:, 0], X[:, 1] - yc(X[:, 2]); r = np.hypot(dx, dy); k = 1 + w * (rn / np.maximum(r, 1e-6) - 1); return np.stack([dx * k, yc(X[:, 2]) + dy * k, X[:, 2]], 1)
@@ -151,12 +233,15 @@ class Runner(Figure):
                     for _ in range(400): X1 = X1 + .6 * m * (L @ X1 - X1)
                     X = X1 if look == "astronaut" else drape(X, X1, step(.02, .06, attr(o, "neck")), 1 - sum((ww * (wi == k)).sum(1) for k, q in enumerate(s.names) if q.startswith(("upperarm", "shoulder", "lowerarm"))))
                     if n == "overall" and look == "astronaut": zz = X[:, 2]; X = X - normals(X, tris(o), len(X)) * (.010 * step(.02, .10, zz) * step(.34, .22, zz) * (np.abs(X[:, 0]) < .19))[:, None]
-                    if n == "jersey": X = X - normals(X, tris(o), len(X)) * (.010 * step(.135, .095, X[:, 2]))[:, None]        # tucked in
-                    ed = edges(o); Xo = coords(o); le = np.linalg.norm(Xo[ed[:, 0]] - Xo[ed[:, 1]], axis=1); le = np.bincount(ed.ravel(), np.repeat(le, 2), len(X)) / np.maximum(np.bincount(ed.ravel(), minlength=len(X)), 1); q = np.where((Xo[:, 1] < -.03) & (np.abs(Xo[:, 0] - .09) < .06) & (np.abs(Xo[:, 2] - .38) < .09))[0]; k = q[np.argsort(le[q])[:6]]; s.knot = X[k].mean(0) if look != "astronaut" else None
-                o.data.vertices.foreach_set("co", X.astype(np.float32).ravel()); o.data.update(); sim = s.cloth(o, n)
+                    if n == "jersey": X = X - normals(X, tris(o), len(X)) * (.005 * step(.125, .095, X[:, 2]))[:, None]        # tucked in
+                    ed = edges(o); Xo = coords(o); le = np.linalg.norm(Xo[ed[:, 0]] - Xo[ed[:, 1]], axis=1); le = np.bincount(ed.ravel(), np.repeat(le, 2), len(X)) / np.maximum(np.bincount(ed.ravel(), minlength=len(X)), 1); q = np.where((Xo[:, 1] < -.03) & (np.abs(Xo[:, 0] - .09) < .06) & (np.abs(Xo[:, 2] - .38) < .09))[0]; k = q[np.argsort(le[q])[:6]]; s.knot = X[k].mean(0) if look != "astronaut" else None; s.raw0 = Xo; s.sleeve = sum((ww * (wi == k)).sum(1) for k, q in enumerate(s.names) if q.startswith(("upperarm", "lowerarm")))
+                o.data.vertices.foreach_set("co", X.astype(np.float32).ravel()); o.data.update()
+                if look != "astronaut" and n in ("jersey", "tee", "shirt", "pants", "trousers") and fine: wi, ww = even(o, 15000 if n in ("jersey", "tee", "shirt") else 11000, wi, ww, s.names, (str(look), n)); s.knot = None
+                sim = s.cloth(o, n)
             elif n == "neck": X = coords(o); k = step(.612, .575, X[:, 2])[:, None]; X = np.concatenate([X[:, :2] * (1 - .42 * k) + [[0, .002]] * k, X[:, 2:] - .012 * k], 1); o.data.vertices.foreach_set("co", X.astype(np.float32).ravel()); o.data.update()
             elif n == "belt": X = coords(o); r = X.reshape(4, -1, 3); c = r[0].mean(0); d = r[0] - c; d[:, 2] = 0; d /= np.linalg.norm(d, axis=1, keepdims=True); r[1] = r[0] + d * .0075; r[2] = r[0] + d * .0075 + (r[2] - r[1]) * [0, 0, 1]; o.data.vertices.foreach_set("co", X.astype(np.float32).ravel()); o.data.update()
             s.part(o, wi, ww, 9 if soft else 0, sim); s.parts[-1]["heal"] = getattr(s, "heal", None) if garment else None; s.heal = None
+            if garment and look != "astronaut": s.parts[-1]["folds"] = Folds(coords(o), D["bones"], "top" if n in ("jersey", "tee", "shirt", "overall") else "leg") if n in ("jersey", "tee", "shirt", "pants", "trousers") else None; s.parts[-1]["tri"] = tris(o)
             if fine and (soft or garment): q = o.modifiers.new("sub", "SUBSURF"); q.levels = q.render_levels = fine
         # His own chest and shoulders under the collar, so nobody looks into an empty shirt.
         V = np.array(D["body"]["v"], float).reshape(-1, 3); BF = FACES; wb = sparse_(D["weights"]["body"]); T_ = np.array([(q[0], q[1], q[2]) for q in BF] + [(q[0], q[2], q[3]) for q in BF if len(q) > 3]); Nb = normals(V, T_, len(V)); deep = step(.545, .50, V[:, 2])[:, None]; Vi = V - Nb * (.0005 + .009 * deep); ok = (V[:, 2] > .40) & (V[:, 2] < .66) & (np.abs(V[:, 0]) < .185); keep = [q for q in BF if all(ok[i] for i in q)]; used = np.unique([i for q in keep for i in q]); at_ = -np.ones(len(V), int); at_[used] = np.arange(len(used)); grey = next(m for o in s.objs for m in o.data.materials if m.name.startswith("grey")); y = scene.mesh_obj("yoke", Vi[used].tolist(), [tuple(int(at_[i]) for i in q) for q in keep], [grey]); s.part(y, wb[0][used], wb[1][used], 0)
@@ -166,10 +251,10 @@ class Runner(Figure):
         if n in ("jersey", "tee", "overall", "shirt"): f *= step(.115, .20, z) if n != "tee" else 1
         if n == "jersey": sh = D["bones"]["upperarm01.L"]["head"]; f *= 1 - .75 * np.exp(-((np.abs(X[:, 0]) - sh[0] * .95) / .075) ** 2 - ((z - sh[2] - .02) / .09) ** 2)
         s.heal = None
-        if getattr(s, "knot", None) is not None:          # the patch over the knot is a smooth skin between its edges
-            I = np.min([np.linalg.norm((X - s.knot * [k, 1, 1]) * [1, .5, 1], axis=1) for k in (-1, 1)], 0) < .050; Q = Smooth(edges(o), len(X), 1).L - sparse.identity(len(X)); A_ = (Q.T @ Q).tocsr(); i, b = np.where(I)[0], np.where(~I)[0]; s.heal = (i, b, sparse.linalg.splu(A_[i][:, i].tocsc()), A_[i][:, b]); s.knot = None
+        if getattr(s, "knot", None) is not None:          # the front of the chest is one sheet stretched between its edges
+            T = tris(o); W, mass = cotan(getattr(s, "raw0"), T); I = (X[:, 1] < -.012) & (np.abs(X[:, 0]) < .172 - .10 * step(.40, .47, z)) & (z > .225) & (z < .475) & (neck > .035) & (s.sleeve < .35); A_ = (W @ sparse.diags(1 / mass) @ W).tocsr(); i, b = np.where(I)[0], np.where(~I)[0]; s.heal = (i, b, sparse.linalg.splu(A_[i][:, i].tocsc()), A_[i][:, b]); s.knot = None
         if n in ("pants", "shorts", "trousers"): f *= step(.075, .0, z); crotch = np.exp(-(X[:, 0] / .05) ** 2 - ((z + .09) / .08) ** 2); f *= 1 - .8 * crotch
-        if n == "pants": f *= .25 + .75 * step(.0, .07, hem)
+        if n == "pants": f *= .06 + .94 * step(.0, .09, hem)
         return Cloth(X, edges(o), tris(o), f, inward=.0015 if n in ("jersey", "tee", "overall", "shirt") else .004)
     def shade(s):
         """Same colours; the surface gets the grain a camera would see up close."""
@@ -179,7 +264,7 @@ class Runner(Figure):
                 if m in done: continue
                 done.add(m); nt = m.node_tree; b = next((x for x in nt.nodes if x.type == "BSDF_PRINCIPLED"), None)
                 if not b: continue
-                n = m.name.split(".")[0]; P = M.pos(nt, "object") if not o.data.attributes.get("rest") else add(nt, "ShaderNodeAttribute", attribute_name="rest").outputs["Vector"]; nl = b.inputs["Normal"].links; before = nl[0].from_socket if nl else None
+                n = m.name.split(".")[0]; P = M.pos(nt, "object") if not o.data.attributes.get("rest") else add(nt, "ShaderNodeAttribute", attribute_name="rest").outputs["Vector"]; nl = b.inputs["Normal"].links; before = nl[0].from_socket if nl and not o.get("clean") else None
                 if n in ("overall", "trousers") and "astronaut" in str(s.look):          # quilted cloth: weave, stitched lines, creases, a little dust at the knees
                     x_, y_, z_ = M.xyz(nt, P); st = lambda v, k: M.math_(nt, "ABSOLUTE", M.math_(nt, "SUBTRACT", M.math_(nt, "FRACT", M.mul(nt, v, k)), .5)); wa = M.mul(nt, M.math_(nt, "SUBTRACT", M.noise(nt, P, 5, 3), .5), .05); ln = M.math_(nt, "MINIMUM", st(M.plus(nt, z_, wa), 9.5), st(M.plus(nt, x_, y_, wa), 8.)); q_ = M.ramp(nt, ln, 0., .13); wv = M.noise(nt, P, 420, 2); cr = M.noise(nt, P, 13, 7, .62, 1.6, (1, 1, 2.2)); h_ = M.plus(nt, M.mul(nt, q_, .55), M.mul(nt, cr, .85), M.mul(nt, wv, .05)); bc = b.inputs["Base Color"]; src = bc.links[0].from_socket if bc.links else tuple(bc.default_value); dm = M.mul(nt, M.ramp(nt, M.noise(nt, P, 4, 7, .7), .46, .74), M.ramp(nt, z_, .2, -.75, .25, .75)); src = M.mix(nt, M.mul(nt, M.inv(nt, q_), .30), src, (.16, .15, .13, 1)); M.put(nt, bc, M.mix(nt, dm, src, (.20, .175, .14, 1))); M.put(nt, b.inputs["Roughness"], M.plus(nt, .62, M.mul(nt, cr, .25))); b.inputs["Sheen Weight"].default_value = .25; nt.links.new(M.bump(nt, h_, .011, .8, before), b.inputs["Normal"])
                 elif n == "grey": r = M.plus(nt, .30, M.mul(nt, M.noise(nt, P, 14, 5, .6), .14)); M.put(nt, b.inputs["Roughness"], r)

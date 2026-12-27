@@ -23,7 +23,7 @@ def folded(b, m, p, w=.30, d=.22, n=4, seed=0):
 def bottle(b, m, p, lie=None, k=1.):
     q = b.at; b.place(p, (90, 0, lie) if lie is not None else (0, 0, 0)); z = -.0 if lie is None else 0
     b.cyl(m, (0, .035 * k if lie is not None else 0, z), .035 * k, .16 * k, seg=28); b.cyl(m, (0, .035 * k if lie is not None else 0, .16 * k), .035 * k, .02 * k, .018 * k, seg=28); b.cyl("black", (0, .035 * k if lie is not None else 0, .18 * k), .018 * k, .025 * k, seg=20); b.at = q
-def helmet(p, rot, col, stripe):
+def helmet(p, rot, col, stripe, worn=False):
     """A plain shell with a cage: no badge, no maker."""
     sh = M.paint(col, .16, .25, .3, 0, 0, .8, "object"); st = M.paint(stripe, .2, .2, .2, 0, 0, .6, "object"); V, F, Mi = [], [], []; nu, nv = 48, 28
     for j in range(nv + 1):
@@ -37,7 +37,7 @@ def helmet(p, rot, col, stripe):
     me = bpy.data.meshes.new("helmet"); me.from_pydata(V, [], F); me.polygons.foreach_set("use_smooth", [True] * len(F)); me.materials.append(sh); me.materials.append(st); me.polygons.foreach_set("material_index", Mi); o = link(bpy.data.objects.new("helmet", me)); s = o.modifiers.new("s", "SOLIDIFY"); s.thickness = .012; o.modifiers.new("v", "SUBSURF").render_levels = 1; b = Build("cage", dict(w=M.paint("#c9c6bb", .35, .3, .5), pad=M.paint("#15191a", .7, .3, 0, rust=0)))
     for z, y in ((-.02, -.165), (-.055, -.178), (-.088, -.170)): b.pipe("w", [(x, y + .9 * abs(x) ** 1.6 * 2.2, z) for x in np.linspace(-.118, .118, 15)], .0042, 8)
     for x in (-.035, .035): b.pipe("w", [(x, -.158, -.012), (x, -.172, -.055), (x, -.163, -.092)], .0042, 8)
-    b.ball("pad", (0, .012, -.02), .108, .75, 24); q = b.done()
+    worn or b.ball("pad", (0, .012, -.02), .108, .75, 24); q = b.done()
     for e in q: e.parent = o
     o.location = p; o.rotation_euler = [math.radians(a) for a in rot]; return o
 class Locker:

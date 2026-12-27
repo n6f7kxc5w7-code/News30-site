@@ -190,4 +190,4 @@ def s14(n):
     q = q_(n); eye = lambda i: A(1.05 - .45 * q(i), -41.1 + .35 * q(i), 1.22); pad.Pad(n); r = runner(tells(), TIME(n, .25), 0, (.35, -37.9, 0)); crew(n, [(-2.3, -34.2, "gaze"), (-3.3, -34.9, "talk", -70), (3.2, -32.5, "gaze"), (-1.2, -30.5, "phone"), (4.4, -33.4, "point"), (-5.6, -31.5, "tablet", 160), (2.0, -28.6, "gaze")], 10); vents(n, eye, 15.); keyed(n, (.35, -37.9, 1.3), (0, -1, 0), (1, 0, 0), 1.35)
     film.camera(n, FPS, eye, lambda i: A(.02, -37.4, 1.72 + .06 * q(i)), 31, lambda i: r.bone("head", i)[1], 3.2, 1.2, seed=26, roll=1.); return dict(n=n, head=head_of(r))
 SHOTS = {i: globals()["s%d" % i] for i in range(15)}
-WEIGHT = {1: 1.4, 4: 1.3, 6: 1.3, 7: 1.3, 10: 1.3, 13: 1.4}
+WEIGHT = {0: 1.37, 1: .60, 2: .63, 3: 1.56, 4: .54, 5: 1.11, 6: 1.44, 7: 1.44, 8: 1.05, 9: .51, 10: .81, 11: .68, 12: 1.39, 13: 2.26, 14: 1.29}          # how long a frame takes (measured, x 100 s at half size)

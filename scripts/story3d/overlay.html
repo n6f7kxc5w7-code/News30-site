@@ -11,7 +11,7 @@ body{width:1080px;height:1920px;overflow:hidden;background:#14262b;color:#ede9e0
 .wm{position:absolute;left:60px;top:236px;font:600 36px "IBM Plex Mono",monospace;text-shadow:0 2px 10px #000a}
 .il{position:absolute;right:140px;top:236px;font:600 24px "IBM Plex Mono",monospace;letter-spacing:.06em;text-transform:uppercase;padding:7px 14px;border:2px solid #ede9e090;border-radius:4px;background:#14262b99}
 #cap{position:absolute;left:40px;width:920px;top:1120px;height:350px;display:flex;align-items:center;justify-content:center;text-align:center;font-weight:700;font-size:112px;line-height:1.04;letter-spacing:-.01em;color:#fff;-webkit-text-stroke:20px #0b171b;paint-order:stroke fill;text-shadow:0 6px 22px #0008}
-#cap .on,#cap .em{color:#f2a93b}#cap .em{display:inline-block;font-size:1.2em;line-height:.98;margin:0 .07em}#cap.solo{font-size:190px}
+#cap .on,#cap .em{color:#f2a93b}#cap .em{display:inline-block;font-size:1.2em;line-height:.98;margin:0 .11em}#cap.solo{font-size:190px}
 /* Information on the picture: amber, Inter. */
 .info{position:absolute;font-family:Inter,Arial,sans-serif;color:#f2a93b}
 #tag{font-weight:700;font-size:44px;color:#14262b;background:#f2a93b;padding:10px 20px;border-radius:4px;white-space:nowrap;overflow:hidden}
@@ -133,7 +133,7 @@ window.render=(f)=>{
   show($(".il"),!end);show($(".wm"),!end);
   // ── captions ──
   const g=groups.find((g,i)=>t>=g[0].a-.04&&t<Math.min(g.at(-1).z+.3,groups[i+1]?groups[i+1][0].a-.04:1e9)), solo=g&&big&&T.words.filter(w=>w.line===s.line).length<=2;
-  const html=g&&!end?"<span>"+g.map((w,i)=>{const said=t>=w.a-.04,cls=w.em?"em":said&&(t<w.z-.04||i===g.length-1)?"on":"",pop=w.em&&said?1+.22*Math.exp(-(t-w.a+.04)*13)*Math.cos((t-w.a+.04)*22):1;return '<span class="'+cls+'"'+(w.em?' style="transform:scale('+pop.toFixed(3)+')"':"")+">"+esc(w.x)+"</span>"}).join(" ")+"</span>":"";
+  const html=g&&!end?"<span>"+g.map((w,i)=>{const said=t>=w.a-.04,cls=w.em?"em":said&&(t<w.z-.04||i===g.length-1)?"on":"",pop=w.em&&said?1+.10*Math.exp(-(t-w.a+.04)*13)*Math.cos((t-w.a+.04)*22):1;return '<span class="'+cls+'"'+(w.em?' style="transform:scale('+pop.toFixed(3)+')"':"")+">"+esc(w.x)+"</span>"}).join(" ")+"</span>":"";
   const cap=$("#cap");if(cap.innerHTML!==html)cap.innerHTML=html;cap.className=solo?"solo":"";cap.style.fontSize=g?(solo?Math.min(190,widest(g)):sizeOf(g))+"px":"";
   const age=g?t-g[0].a+.04:1;cap.style.transform="scale("+(solo?1+(parseFloat(cap.style.fontSize)<190?.14:.5)*Math.exp(-age*16):.92+.08*ease(age/.12))+")";
 };

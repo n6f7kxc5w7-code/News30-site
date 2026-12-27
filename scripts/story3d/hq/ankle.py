@@ -27,9 +27,14 @@ class Path:
         """Grass and soil fly where he lands and, more, where he pushes off."""
         for j, (t0, t1, p) in enumerate(s.steps(a, b)):
             fx.spray(at, t0 + .02, p, s.d * .7 + A(0, 0, .8), int(70 * amount), (.7, .7, .7), (.004, .015), "turf", 0, seed + j * 5); fx.spray(at, t1 - .02, p, -s.d * 2.6 + A(0, 0, 2.4), int(240 * amount), (.9, .9, .9), (.004, .017), "turf", 0, seed + j * 5 + 1); fx.spray(at, t1 - .02, p, -s.d * 2.2 + A(0, 0, 2.1), int(60 * amount), (.8, .8, .8), (.002, .0075), "clod", 0, seed + j * 5 + 2)
+def helm(r, n):
+    """The other player's helmet: plain, in his own colour, fixed to the head."""
+    import locker
+    o = locker.helmet((0, 0, 0), (0, 0, 0), "#a4523c", "#e4ddcd", worn=True); o.scale = (.94,) * 3; o.rotation_mode = "QUATERNION"; c = A(*actor.D["head"][0]) - A(*actor.D["bones"]["head"]["head"]); fx.put(o, [(p + R @ (c + A(0, -.004, .012)), R) for R, p in (r.frames[i]["head"] for i in range(n + 2))]); return o
 def star(n, at, path, ball="R", rival=False, look=(0, -14, 1.5), dur=3., wear="football"):
     r = actor.Runner(bpy.context.scene, wear, rival=rival); p = runner_take(r.pup, dur, ball=ball, look=look, **path.kw); r.act(lambda T: heading(r.pup.play(p, T), path.yaw, path.p), at, 0)
     if ball: b = fx.football(); fx.put(b, fx.carry(b, r, ball, n))
+    if rival: helm(r, n)
     return r
 def head_of(r): return lambda i: (r.bone("head", i)[1] + r.bone("head", i)[0] @ A(0, -.01, .12), .16)
 def night(n, focus, mood="tense", key=.8, sky=1., haze=None, shafts=.05, **kw):
@@ -57,23 +62,23 @@ def s0(n):
     lit(n, lambda i: f(T(i)), P.d, P.side); film.camera(n, FPS, lambda i: f(T(i)) + P.d * (4.3 - 1.75 * film.ease({0: 0, n: 1}, i)[0, 0]) + P.side * (.75 - .5 * i / n) + A(0, 0, .55 + .30 * i / n), lambda i: f(T(i)) + P.d * .25 + A(0, 0, 1.08 + .10 * i / n), 30, lambda i: r.bone("head", i)[1], 2.2, 1.5, seed=2, roll=2.); return dict(n=n, head=head_of(r))
 def s1(n):
     """The board, over the heads of the people who can hardly look."""
-    st = night(n, (0, -30), "tense", near=False, grass=0, haze=(12, 220, .26, (.030, .078, .095))); r = np.random.default_rng(4)
+    st = night(n, (0, -30), "tense", near=False, grass=0, haze=(12, 220, .26, (.030, .078, .095)), posts=False); r = np.random.default_rng(4)
     for i, (nm, ac, x, y, z) in enumerate((("m1", "cheer", -1.35, .2, 0), ("f1", "shock", .25, .55, -.08), ("m2", "clap", 1.55, .1, .03), ("m5", "phone", -.55, -1.1, -.36), ("f2", "shout", .95, -1.0, -.36), ("m3", "point", -2.3, -.9, -.36), ("m6", "cheer", 2.5, -.8, -.36))): q = folk.person(nm, ac, n, FPS, 40 + i * 9, fine=1, dye=["#2c7a84", "#17454d"] if i % 2 else ["#24292c"]); o = q.objs[0]; o.location = (x + 3.6, -37.5 + y, 1.1 + z); o.rotation_euler = (0, 0, r.uniform(-.2, .2))
     Build("rail", st.m).box("conc", (0, -40.2, .35), (14, .3, 1.7)).pipe("steel", [(-7, -40.2, 1.35), (7, -40.2, 1.35)], .035).done(); rim((4, -45, 9), (0, -38, 2), 700, 3, (1, .72, .42))
     film.camera(n, FPS, {0: (4.6, -32.6, 2.15), n / FPS: (3.9, -34.3, 2.55)}, {0: (.4, -79, 17.5), n / FPS: (0, -79, 19.8)}, {0: 40, n / FPS: 50}, lambda i: (0, -79, 20), 4., 1.3, seed=5, roll=-1.5); return dict(n=n)
 def s2(n):
     """Beside him along the sideline; time stretches when the foot digs in to cut."""
     at = ramp({0: .10, 20: .86, 40: 1.14, n: 1.72}, n); P = Path(body(), (18.8, 9.5), 4, freq=1.9, v=7.5, ph0=.05, lean=11); night(n, (19.5, 1), "tense", grass=10.5); r = star(n, at, P); P.turf(at, -.1, 2.0); C = Path(body(), (15.6, 12.6), 9, freq=1.97, v=7.55, ph0=.5, lean=13); star(n, at, C, None, True); C.turf(at, 0, 1.9, 60, .5)
-    c = lambda i: P.at(at[i + 1]); lit(n, c, A(-1, 0, 0), P.d, .8); film.camera(n, FPS, lambda i: c(i) + A(-3.75 + .5 * i / n, -1.1 + 1.5 * i / n, .62 + .15 * math.sin(i / n * 3)), lambda i: c(i) + A(.15, -.28, .96), {0: 32, n / FPS: 38}, lambda i: r.bone("spine03", i)[1], 2.4, 1.3, seed=3, roll=-1.2); return dict(n=n, head=head_of(r))
+    c = lambda i: P.at(at[i + 1]); lit(n, c, A(-1, 0, 0), P.d, .8); film.camera(n, FPS, lambda i: c(i) + A(-3.35 + .45 * i / n, -1.25 + 1.7 * i / n, .24 + .10 * math.sin(i / n * 3)), lambda i: c(i) + A(.15, -.22, .80), {0: 30, n / FPS: 35}, lambda i: r.bone("spine03", i)[1], 2.4, 1.3, seed=3, roll=-1.2); return dict(n=n, head=head_of(r))
 def s3(n):
     """Low behind him: the white line and the whole stand rush closer; the other one comes from the left."""
-    at = .16 + np.arange(-1, n + 1) / FPS * .62; P = Path(body(), (11.3, -.6), 74, freq=1.92, v=7.6, ph0=.2, lean=12); st = night(n, (19, -2), "tense", grass=9.5); r = star(n, at, P); P.turf(at, -.1, 1.9)
-    C = Path(body(), (21.8, 10.4), -8, freq=1.95, v=6.9, ph0=.55, lean=14); star(n, at, C, None, True, look=(0, -9, .9)); C.turf(at, -.1, 1.9, 60, .6)
-    c = lambda i: P.at(at[i + 1]); lit(n, c, -P.d, P.side, .55); film.camera(n, FPS, lambda i: c(i) - P.d * (2.9 - .55 * i / n) + P.side * (-.55 + .5 * i / n) + A(0, 0, .42 + .22 * i / n), lambda i: c(i) + P.d * .9 + A(0, 0, 1.12), {0: 26, n / FPS: 30}, lambda i: r.bone("spine03", i)[1], 2.8, 1.6, seed=8, roll=1.6); return dict(n=n, head=head_of(r))
+    at = ramp({0: .16, 26: .98, n: 1.52}, n); P = Path(body(), (11.3, -.6), 74, freq=1.92, v=7.6, ph0=.2, lean=12); st = night(n, (19, -2), "tense", grass=9.5); r = star(n, at, P); P.turf(at, -.1, 1.9)
+    v_ = 8.3; yb = 67.; d_ = rz(yb) @ A(0, -1, 0); e_ = P.at(1.52) - P.d * 1.15 - P.side * .80 - d_ * v_ * 1.52; C = Path(body(), e_[:2], yb, freq=1.97, v=v_, ph0=.55, lean=15); star(n, at, C, None, True, look=(0, -9, .9)); C.turf(at, -.1, 1.9, 60, .6)
+    c = lambda i: P.at(at[i + 1]); q = lambda i: film.ease({0: 0, 14: .06, n: 1}, i)[0, 0]; w_ = lambda i: math.radians(-8 + 74 * q(i)); lit(n, c, -P.d, P.side, .6); film.camera(n, FPS, lambda i: c(i) + (-P.d * math.cos(w_(i)) + P.side * math.sin(w_(i))) * (2.75 + .75 * q(i)) + A(0, 0, .36 + .22 * q(i)), lambda i: c(i) + P.d * (.9 - 1.42 * q(i)) - P.side * .22 * q(i) + A(0, 0, 1.06), {0: 26, n / FPS: 29}, lambda i: r.bone("spine03", i)[1], 2.8, 1.6, seed=8, roll=1.6); return dict(n=n, head=head_of(r))
 HERE, YAW = A(21.6, -2.6, 0), 74.
 def hit(n, at, focus=True, mood="tense", grass=6.5, **kw):
     """The tackle, on the same spot of the field in every shot that shows it. → set, him, the other, the place of the foot"""
-    X, Y = tackled(body()).XY; R = rz(YAW); off = HERE - R @ A(X, Y, 0); st = night(n, (HERE[0] - 1, HERE[1]), mood, grass=grass, **kw); a = actor.Runner(bpy.context.scene, "football"); b = actor.Runner(bpy.context.scene, "football", rival=True); a.act(lambda T: heading(crash(body_(a), T)[0], YAW, off), at, 0); b.act(lambda T: heading(crash(body_(a), T)[1], YAW, off), at, 0)
+    X, Y = tackled(body()).XY; R = rz(YAW); off = HERE - R @ A(X, Y, 0); st = night(n, (HERE[0] - 1, HERE[1]), mood, grass=grass, **kw); a = actor.Runner(bpy.context.scene, "football"); b = actor.Runner(bpy.context.scene, "football", rival=True); a.act(lambda T: heading(crash(body_(a), T)[0], YAW, off), at, 0); b.act(lambda T: heading(crash(body_(a), T)[1], YAW, off), at, 0); helm(b, n)
     ball = fx.football(); ps = fx.carry(ball, a, "R", n); t1 = HIT + .10; j = int(np.searchsorted(at, t1)); fwd = R @ A(0, -1, 0)
     if j < len(at):
         p0 = (ps[min(j, len(ps) - 1)][0] if at[0] < t1 else HERE + fwd * .75 + A(0, 0, 1.12)); R0 = ps[min(j, len(ps) - 1)][1]; loose = bounce(p0, fwd * 4.6 + R @ A(-1.3, 0, 0) + A(0, 0, 1.5), at - t1, R0); ps = [ps[i] if at[i] <= t1 else loose[i] for i in range(len(at))]
@@ -95,23 +100,29 @@ def s4(n):
     """The dive. Real speed until the shoulder lands, then time almost stops."""
     at = ramp({0: .40, 20: .94, 34: 1.075, n: 1.235}, n); st, a, b = hit(n, at); D = rz(YAW) @ A(0, -1, 0); X = rz(YAW) @ A(1, 0, 0); c = lambda i: np.array([*a.bone("root", i)[1][:2], 0]) * .55 + (HERE - D * .4) * .45
     q = lambda i: film.ease({0: 0, n: 1}, i)[0, 0]; mid = lambda i: a.bone("root", i)[1] * .5 + b.bone("root", i)[1] * .15 + a.bone("spine01", i)[1] * .35; g = lambda i: np.array([*mid(i)[:2], 0]); lit(n, g, X, D, .8)
-    film.camera(n, FPS, lambda i: g(i) * .75 + HERE * .25 + X * (3.9 - .7 * q(i)) + D * (1.5 - .5 * q(i)) + A(0, 0, .60 - .18 * q(i)), lambda i: g(i) + A(0, 0, .30 + .62 * mid(i)[2]), {0: 32, n / FPS: 35}, lambda i: a.bone("root", i)[1], 2.8, 1.4, seed=6, roll=-2.5, shake={34 / FPS: .9}); return dict(n=n, head=head_of(a))
+    film.camera(n, FPS, lambda i: g(i) * .75 + HERE * .25 + X * (3.9 - .7 * q(i)) + D * (1.5 - .5 * q(i)) + A(0, 0, .60 - .18 * q(i)), lambda i: g(i) + A(0, 0, .30 + .62 * mid(i)[2]), {0: 36, n / FPS: 41}, lambda i: a.bone("root", i)[1], 2.8, 1.4, seed=6, roll=-2.5, shake={34 / FPS: .9}); return dict(n=n, head=head_of(a))
 def s6(n):
     """Down in the grass: the shoe bites, soil lifts, the foot stays."""
-    at = ramp({0: HIT - .075, 10: HIT - .012, n: HIT + .115}, n); st, a, b = hit(n, at, grass=3.2); D = rz(YAW) @ A(0, -1, 0); X = rz(YAW) @ A(1, 0, 0); f = HERE - D * .02
+    at = ramp({0: HIT - .078, 9: HIT - .014, 17: HIT + .018, n: HIT + .050}, n); st, a, b = hit(n, at, grass=3.2); D = rz(YAW) @ A(0, -1, 0); X = rz(YAW) @ A(1, 0, 0); f = HERE - D * .02
     film.camera(n, FPS, lambda i: f - X * (.86 - .14 * i / n) + D * (.30 - .22 * i / n) + A(0, 0, .105 + .02 * i / n), lambda i: f + D * .04 + A(0, 0, .13 + .03 * i / n), 42, lambda i: a.bone("foot.R", i)[1], 5.6, .8, seed=7, roll=1.5, shake={10 / FPS: .5}); rim(f - X * 1.0 + D * .9 + A(0, 0, .9), f, 16, .5); rim(f + D * .8 + X * .9 + A(0, 0, .8), f, 30, .35, (.8, .92, 1)); return dict(n=n)
+def ground_of(n, at, **kw):
+    st, a, b = hit(n, at, mood="hush", **kw); R = rz(YAW); X, Y = a.pup.XY if hasattr(a.pup, "XY") else tackled(body()).XY; off = HERE - R @ A(X, Y, 0); P, u, r = tackled(body()).seat; return st, a, b, R @ P + off, R @ u, R @ r
 def s9(n):
-    """Rolling on his back, both hands on the ankle; help is already running."""
-    at = 1.95 + np.arange(-1, n + 1) / FPS * .72; st, a, b = hit(n, at, mood="hush", grass=6); D = rz(YAW) @ A(0, -1, 0); X = rz(YAW) @ A(1, 0, 0); c = HERE + D * 2.35; helper(n, at, c); q = lambda i: film.ease({0: 0, n: 1}, i)[0, 0]
-    film.camera(n, FPS, lambda i: c - X * (2.35 - .35 * q(i)) + D * (-.9 + 1.0 * q(i)) + A(0, 0, .42 + .10 * q(i)), lambda i: c + A(0, 0, .42), 34, lambda i: a.bone("wrist.R", i)[1], 2.6, 1.4, seed=9, roll=-1.); return dict(n=n, head=head_of(a))
+    """He sits up, gets hold of the ankle, folds over it, and his head goes back; help is running in."""
+    at = HIT + .92 + np.arange(-1, n + 1) / FPS * .72; st, a, b, c, u, r = ground_of(n, at, grass=6); helper(n, at, c, u, r); q = lambda i: film.ease({0: 0, n: 1}, i)[0, 0]; an = lambda i: math.radians(62 - 30 * q(i))
+    lit(n, lambda i: c, u, r, .55); film.camera(n, FPS, lambda i: c + (u * math.cos(an(i)) + r * math.sin(an(i))) * (2.55 - .55 * q(i)) + A(0, 0, .34 + .12 * q(i)), lambda i: c + u * .14 + A(0, 0, .47), 33, lambda i: a.bone("wrist.R", i)[1], 2.6, 1.4, seed=9, roll=-1.); return dict(n=n, head=head_of(a))
 def s10(n):
-    """Closer, from the other side: the hands, then the head going back."""
-    at = 3.0 + np.arange(-1, n + 1) / FPS * .62; st, a, b = hit(n, at, mood="hush", grass=5); D = rz(YAW) @ A(0, -1, 0); X = rz(YAW) @ A(1, 0, 0); c = HERE + D * 2.35; helper(n, at, c)
-    film.camera(n, FPS, lambda i: c - X * (1.15 - .15 * i / n) - D * (1.35 - .1 * i / n) + A(0, 0, .72), lambda i: a.bone("foot.R", 0)[1] * .5 + a.bone("head", 0)[1] * .5 + A(0, 0, .02), 38, lambda i: a.bone("wrist.L", i)[1], 2.4, 1.2, seed=10, roll=2.); return dict(n=n, head=head_of(a))
-def helper(n, at, c):
-    """Someone from the staff, bag in hand, sprinting in from the line."""
-    for nm, dye, start, yaw, kw in (("m3", ["#17454d"], c + A(6.2, 2.8, 0), None, dict(freq=1.6, v=4.4, ph0=.3, lean=9)), ("f1", ["#17454d", "#24292c"], c + A(7.6, 4.0, 0), None, dict(freq=1.55, v=4.2, ph0=.75, lean=8))):
-        to = c - start; yaw = math.degrees(math.atan2(to[0], -to[1])); w = actor.Person(nm, dye=dye, fine=1); p = runner_take(w.pup, 3, look=(0, -5, .6), **kw); R = rz(yaw); w.act(lambda T, w=w, p=p: heading(w.pup.play(p, T), yaw, start), at - at[0], 0, pre=0)
+    """Closer: the hands tighten, he folds over them. Someone kneels down beside him."""
+    at = HIT + 2.42 + np.arange(-1, n + 1) / FPS * .66; st, a, b, c, u, r = ground_of(n, at, grass=5); w = actor.Person("m3", dye=["#17454d", "#24292c"], fine=1); p0 = c - r * .62 + u * .30; yaw = math.degrees(math.atan2(*(r * .9 - u * .2)[:2] * A(1, -1))); w.act(lambda T: heading(w.pup.play(comfort(w.pup), T), yaw, p0), at - at[0] + .2, 0, pre=0)
+    q = lambda i: film.ease({0: 0, n: 1}, i)[0, 0]; an = lambda i: math.radians(24 + 14 * q(i)); lit(n, lambda i: c, u, r, .5); film.camera(n, FPS, lambda i: c + (u * math.cos(an(i)) + r * math.sin(an(i))) * (1.62 - .22 * q(i)) + A(0, 0, .46), lambda i: c + u * .12 + A(0, 0, .46), 36, lambda i: a.bone("wrist.R", i)[1], 2.4, 1.2, seed=10, roll=2.); return dict(n=n, head=head_of(a))
+def comfort(pup):
+    """On one knee, a hand on his shoulder, the other one towards the ankle, talking to him."""
+    p = Perf(3, base=dict(pel=(0, .10, .46), rp=(0, 12, 0, 0), rc=(-8, 20, 0), fL=(.15, -.30, 0, 6, 0, 0), fR=(-.12, .48, 0, 0, 56, 0), kR=(6, .3), look=(.05, -.7, .4, .9), hR=(-.05, -.43, .675, 1), pR=(.2, -1, -.25, 0, .1, -1, .9), eR=(40,), hL=(.26, -.42, .34, 1), pL=(-.2, -.9, -.4, 0, .2, -1, .7), eL=(30,), cR=(14, 20, 24, 28, 32, 5), cL=(16, 22, 26, 30, 34, 6)), live=1., seed=21)
+    p.key(0, rh=(0, 0, 0), hL=(.26, -.42, .36, 1)).key(.45, rh=(4, 8, 2), hL=(.24, -.50, .30, 1)).key(.8, rh=(-3, 2, -2), rc=(-8, 24, 0)).key(1.3, rh=(5, 7, 2), hL=(.25, -.46, .33, 1)); return p
+def helper(n, at, c, u, r):
+    """Two people from the staff come running from the far side, bag in hand."""
+    for nm, dye, (f, s_), kw in (("m3", ["#17454d", "#24292c"], (-7.2, -4.4), dict(freq=1.6, v=4.3, ph0=.3, lean=9)), ("f1", ["#17454d", "#24292c"], (-9.4, -2.6), dict(freq=1.55, v=4.4, ph0=.75, lean=8))):
+        start = c + u * f + r * s_; to = c - start; yaw = math.degrees(math.atan2(to[0], -to[1])); w = actor.Person(nm, dye=dye, fine=1); p = runner_take(w.pup, 3, look=(0, -5, .6), **kw); w.act(lambda T, w=w, p=p, yaw=yaw, start=start: heading(w.pup.play(p, T), yaw, start), at - at[0], 0, pre=0)
 
 # ── inside the ankle ──
 def rolling(pup):
@@ -153,11 +164,11 @@ def s12(n):
         for j in range(len(o.data.materials)): o.data.materials[j] = m
         if nm == "yoke": o.hide_render = True
     R = foot.Foot(r.frames, at, 0, tear={"ATFL": (-9, .01, 1.), "CFL": (-9, .01, .5)}, hot={"ATFL": [(0, .8), (24, .9), (31, 1.6), (n, .8)], "CFL": [(0, .5), (n, .6)]}); foot.Foot(r.frames, at, 0, side="L"); foot.pelvis(r.frames); f = r.bone("foot.R", 0)[1]; q = lambda i: i / n
-    film.camera(n, FPS, lambda i: A(-1.05 + .22 * q(i), -1.42 + .10 * q(i), .24), lambda i: A(-.05, -.02, .50 - .04 * q(i)), 40, lambda i: r.bone("foot.R", i)[1], 2.6, 1.1, seed=16, roll=1.5); inside(f, 1.6); key(A(1.6, 1.4, 2.0), A(0, 0, .9), 90, .8, (.45, .8, .95)); key(A(-1.8, .8, 1.6), A(0, 0, .8), 60, .6, (1, .62, .34)); return dict(n=n, head=head_of(r), label=lambda i: r.bone("foot.R", i)[1])
+    film.camera(n, FPS, lambda i: A(-1.05 + .22 * q(i), -1.42 + .10 * q(i), .24), lambda i: A(-.05, -.02, .90 - .04 * q(i)), 31, lambda i: r.bone("foot.R", i)[1], 2.6, 1.1, seed=16, roll=1.5); inside(f, 1.6); key(A(1.6, 1.4, 2.0), A(0, 0, .9), 90, .8, (.45, .8, .95)); key(A(-1.8, .8, 1.6), A(0, 0, .8), 60, .6, (1, .62, .34)); return dict(n=n, head=head_of(r), label=lambda i: r.bone("foot.R", i)[1])
 def benched(pup):
     """He sits bent over, breathes out, rubs his neck, looks at the ankle, shakes his head."""
-    p = Perf(3, base=dict(pel=(0, .40, .560), rp=(0, 12, 0, 0), rc=(0, 22, 0), rh=(0, 6, 0), fL=(.19, -.12, 0, 14, 0, 0), fR=(-.17, -.46, .048, -8, -22, 0), hL=(.17, -.07, .66, 1), pL=(-.55, -.65, -.45, 0, .3, -1, .9), hR=(-.16, -.02, .63, 1), pR=(.45, -.75, -.45, 0, .3, -1, .9), eL=(50,), eR=(50,), cL=(18, 24, 28, 30, 32, 3), cR=(18, 24, 28, 30, 32, 3)), live=1.1, seed=6); k = p.key
-    k(0, look=(-.17, -.5, .2, .85), rc=(2, 26, 0)); k(.55, rc=(2, 20, 0), rh=(0, 0, 0), sL=(8, 6), sR=(8, 6)); k(.95, rc=(3, 29, 0), rh=(0, 9, 0), sL=(0, 6), sR=(0, 6), cL=(26, 34, 40, 42, 44, 1), cR=(18, 24, 28, 30, 32, 3)); k(1.25, rh=(-16, 10, -3)); k(1.55, rh=(15, 11, 3)); k(1.85, rh=(-9, 10, -2)); k(2.2, rh=(2, 6, 0), rc=(2, 24, 0)); return p
+    p = Perf(3, base=dict(pel=(0, .40, .560), rp=(0, 12, 0, 0), rc=(0, 14, 0), rh=(0, 2, 0), fL=(.19, -.12, 0, 14, 0, 0), fR=(-.17, -.46, .048, -8, -22, 0), hL=(.17, -.07, .66, 1), pL=(-.55, -.65, -.45, 0, .3, -1, .9), hR=(-.16, -.02, .63, 1), pR=(.45, -.75, -.45, 0, .3, -1, .9), eL=(50,), eR=(50,), cL=(18, 24, 28, 30, 32, 3), cR=(18, 24, 28, 30, 32, 3)), live=1.1, seed=6); k = p.key
+    k(0, look=(-.17, -.75, .2, .75), rc=(2, 17, 0)); k(.55, rc=(2, 11, 0), rh=(0, -4, 0), sL=(8, 6), sR=(8, 6)); k(.95, rc=(3, 19, 0), rh=(0, 4, 0), sL=(0, 6), sR=(0, 6), cL=(26, 34, 40, 42, 44, 1), cR=(18, 24, 28, 30, 32, 3)); k(1.25, rh=(-16, 4, -3)); k(1.55, rh=(15, 5, 3)); k(1.85, rh=(-9, 4, -2)); k(2.2, rh=(2, 1, 0), rc=(2, 15, 0)); return p
 def physio(pup):
     p = Perf(3, base=dict(pel=(0, .12, .44), rp=(0, 14, 0, 0), rc=(0, 26, 0), fL=(.16, -.26, 0, 6, 0, 0), fR=(-.12, .50, 0, 0, 56, 0), kR=(6, .3), look=(.02, -.60, .16, .9), hL=(.075, -.52, .21, 1), hR=(-.06, -.50, .24, 1), pL=(-.55, -.8, -.2, -1, .2, 0, 1), pR=(.55, -.8, -.2, 1, .2, 0, 1), eL=(35,), eR=(35,), cL=(30, 30, 34, 38, 42, 2), cR=(30, 30, 34, 38, 42, 2)), live=.7, seed=8)
     def wrap(t, o):         # round and round the ankle, hand over hand
@@ -172,6 +183,6 @@ def s13(n):
     w = actor.Person("f1", dye=["#17454d", "#23292b"], fine=1); w.act(lambda T: heading(w.pup.play(physio(w.pup), T), 78, A(-.60, -.60, 0)), at, 0, pre=0)
     for nm, ac, p, y, sd, dye in (("m2", "talk", (2.35, .75), -60, 5, ["#2c7f8a", "#c9c2b0"]), ("m3", "crossed", (3.05, .30), -95, 9, ["#17454d", "#23292b"]), ("m1", "watch", (5.2, .5), -60, 12, None), ("m5", "sit", (-2.35, .62), 18, 14, ["#2c7f8a", "#c9c2b0"])):
         q = folk.person(nm, ac, n, FPS, sd, dye=dye); [(setattr(u, "location", (*p, 0)), setattr(u, "rotation_euler", (0, 0, math.radians(y)))) for u in q.objs]
-    q = lambda i: film.ease({0: 0, n: 1}, i)[0, 0]; film.camera(n, FPS, lambda i: A(.95 - .45 * q(i), -2.45 + .10 * q(i), .86 - .06 * q(i)), lambda i: A(-.12, .06, .84), 35, lambda i: r.bone("head", i)[1], 2.4, 1.2, seed=17, roll=-.8); rim((1.5, -1.6, 1.9), (0, .3, .9), 30, .8, (1, .86, .66)); rim((1.5, 1.05, 1.95), (0, .3, 1.0), 26, .4, (.6, .9, 1)); return dict(n=n, head=head_of(r))
+    q = lambda i: film.ease({0: 0, n: 1}, i)[0, 0]; film.camera(n, FPS, lambda i: A(.98 - .45 * q(i), -2.72 + .12 * q(i), .84 - .06 * q(i)), lambda i: A(-.13, .06, 1.02), 33, lambda i: r.bone("head", i)[1], 2.4, 1.2, seed=17, roll=-.8); rim((1.5, -1.6, 1.9), (0, .3, .9), 30, .8, (1, .86, .66)); rim((1.5, 1.05, 1.95), (0, .3, 1.0), 26, .4, (.6, .9, 1)); return dict(n=n, head=head_of(r))
 SHOTS = {13: s13, 0: s0, 1: s1, 2: s2, 3: s3, 4: s4, 5: s5, 6: s6, 7: s7, 8: s8, 9: s9, 10: s10, 11: s11, 12: s12}
-WEIGHT = {5: 2.6, 6: 2., 7: 1.2, 8: 1.4, 12: 1.6, 13: 1.6}          # how long a frame takes, next to a plain one
+WEIGHT = {0: 1.34, 1: .88, 2: 1.43, 3: 1.32, 4: 1.31, 5: 1.85, 6: 1.58, 7: 1.73, 8: 2.43, 9: 1.34, 10: 1.49, 11: 2.06, 12: 1.31, 13: .98}          # how long a frame takes (measured, x 100 s at half size)
