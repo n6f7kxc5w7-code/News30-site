@@ -114,6 +114,10 @@ on:
         description: "Nothing new: print the finished video of this run id in the log and, with upload on, put exactly that file on YouTube as a private draft. No Gemini, so look at it yourself first"
         type: string
         default: ""
+      approved_title:
+        description: "Only with video_from, and only after the owner approved that video: put it on YouTube with this title, public about 10 minutes later"
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -326,13 +330,14 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { pattern: "{prep,story3d-video}", run-id: "${{ inputs.video_from }}", github-token: "${{ github.token }}" }
       - name: The video in the log (base64 MP4, smaller file, same picture size)
+        if: ${{ !inputs.approved_title }}
         run: |
           FF=$(node -p "require('ffmpeg-static')")
           "$FF" -loglevel error -i story3d-video/story3d.mp4 -c:v libx264 -preset slow -crf 22 -maxrate 6M -bufsize 12M -pix_fmt yuv420p -c:a copy -movflags +faststart small.mp4; sha256sum story3d-video/story3d.mp4; ls -l small.mp4
           echo "VIDEO-BEGIN"; base64 -w 8000 small.mp4; echo "VIDEO-END"
-      - name: Upload (private draft, no publish date)
+      - name: Upload (private draft without a date, or the approved video)
         if: inputs.upload
-        env: { DRAFT: "true", YOUTUBE_CLIENT_ID: "${{ secrets.YOUTUBE_CLIENT_ID }}", YOUTUBE_CLIENT_SECRET: "${{ secrets.YOUTUBE_CLIENT_SECRET }}", YOUTUBE_REFRESH_TOKEN: "${{ secrets.YOUTUBE_REFRESH_TOKEN }}" }
+        env: { DRAFT: "true", APPROVED_TITLE: "${{ inputs.approved_title }}", YOUTUBE_CLIENT_ID: "${{ secrets.YOUTUBE_CLIENT_ID }}", YOUTUBE_CLIENT_SECRET: "${{ secrets.YOUTUBE_CLIENT_SECRET }}", YOUTUBE_REFRESH_TOKEN: "${{ secrets.YOUTUBE_REFRESH_TOKEN }}" }
         run: node scripts/story3d/upload.mjs prep story3d-video/story3d.mp4
 
   # Failed tries are counted, so a broken step is not paid for again and again

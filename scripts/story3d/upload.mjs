@@ -1,6 +1,9 @@
 // scripts/story3d/upload.mjs <preparedDir> <video.mp4>
 // Uploads PRIVATE (1600 quota units), never public.
 //   DRAFT=true  no publish date, title marked [Draft], story not marked
+//   APPROVED_TITLE  (with DRAFT) the owner has seen this video and said yes:
+//               this title, and YouTube makes it public 10 minutes later
+//               (time to finish processing). By hand only.
 //   otherwise   YouTube publishes it by itself at PUBLISH_AT (see slots.mjs),
 //               always at least 12 hours after the upload, so there is time
 //               to stop it in Studio. If the render took so long that this is
@@ -26,8 +29,9 @@ const description = clean([
   "Sources:", ...tl.sources.filter((s) => s.url && s.url !== story.article_url).map((s) => "- " + (s.title ? s.title + " " : "") + s.url), "",
   "Animation: News30, made with Blender. Base figure: MakeHuman (CC0). Reflections: Poly Haven (CC0). Sound effects: Wyzowl, Kenney and OpenGameArt (CC0). Music: News30.", "", "#News #News30 #Shorts",
 ].join("\n")).slice(0, 4900);
-const title = clean((DRAFT ? "[Draft] " : "") + tl.title).slice(0, 91) + " #Shorts";
-let publishAt = null;
+const APPROVED = DRAFT ? (process.env.APPROVED_TITLE || "").trim() : "";
+const title = clean(APPROVED || (DRAFT ? "[Draft] " : "") + tl.title).slice(0, 91) + " #Shorts";
+let publishAt = APPROVED ? new Date(Date.now() + 10 * 6e4).toISOString() : null;
 if (!DRAFT) {
   const at = Date.parse(process.env.PUBLISH_AT || ""); if (!at) throw new Error("PUBLISH_AT is missing");
   publishAt = new Date(at).toISOString();
