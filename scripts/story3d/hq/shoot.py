@@ -10,7 +10,7 @@ import sys, os, json, time, importlib
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [HERE, os.path.dirname(HERE)]
 import bpy
 A = sys.argv; name, tl, out, want = A[1], json.load(open(A[2])), A[3], A[4]; scale = int(A[5]) if len(A) > 5 else 100; samples = int(A[6]) if len(A) > 6 else 128; noise = float(A[7]) if len(A) > 7 else .012
-os.makedirs(out, exist_ok=True); film_ = importlib.import_module(name); shots = tl["shots"]; there = {s["frame0"] + k: i for i, s in enumerate(shots) if i in film_.SHOTS for k in range(s["frames"])}
+os.makedirs(out, exist_ok=True); film_ = importlib.import_module(name); shots = tl["shots"]; have = set(os.listdir(os.environ["HQ_HAVE"])) if os.path.isdir(os.environ.get("HQ_HAVE", "")) else set(); there = {s["frame0"] + k: i for i, s in enumerate(shots) if i in film_.SHOTS for k in range(s["frames"])}; there = {f: i for f, i in there.items() if "f%05d.jpg" % f not in have}          # drawn in an earlier run
 if want.startswith("part"):
     p, q = map(int, want.split()[1].split("/")); fr = sorted(there); W = [getattr(film_, "WEIGHT", {}).get(there[f], 1.) for f in fr]; T = sum(W); acc = 0; mine = []
     for f, w in zip(fr, W):

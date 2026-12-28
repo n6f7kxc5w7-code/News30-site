@@ -1,7 +1,7 @@
 # Quality work on the 3D videos: long, slow renders on the working branch.
 # No Gemini, no Fish, no upload, no secrets. It starts when run.json changes:
 #   {"job": "prep", "run": "<run id>"}      prints that run's timeline and voice
-#   {"job": "render", "video": "ankle", "parts": 12, "scale": 50, "samples": 64, "noise": 0.03, "run": "<go on with that run's frames>"}
+#   {"job": "render", "video": "ankle", "parts": 12, "scale": 50, "samples": 64, "noise": 0.03, "run": "<go on with that run's frames: what is missing is shared out evenly>"}
 #                                           draws hq/<video>.py, split over many jobs, and puts the film together
 name: 3D quality render
 on:
@@ -56,8 +56,8 @@ jobs:
           pip install -q bpy==5.3.1 numpy scipy
       - if: needs.read.outputs.run != ''
         uses: actions/download-artifact@v4
-        with: { name: "frames-${{ matrix.part }}", path: frames, run-id: "${{ needs.read.outputs.run }}", github-token: "${{ github.token }}" }
-      - env: { V: "${{ needs.read.outputs.video }}", P: "${{ matrix.part }}", N: "${{ needs.read.outputs.parts }}", F: "${{ needs.read.outputs.frames }}", SC: "${{ needs.read.outputs.scale }}", SA: "${{ needs.read.outputs.samples }}", NO: "${{ needs.read.outputs.noise }}", HQ_MINUTES: "325" }
+        with: { pattern: "frames-*", path: have, merge-multiple: true, run-id: "${{ needs.read.outputs.run }}", github-token: "${{ github.token }}" }
+      - env: { V: "${{ needs.read.outputs.video }}", P: "${{ matrix.part }}", N: "${{ needs.read.outputs.parts }}", F: "${{ needs.read.outputs.frames }}", SC: "${{ needs.read.outputs.scale }}", SA: "${{ needs.read.outputs.samples }}", NO: "${{ needs.read.outputs.noise }}", HQ_MINUTES: "325", HQ_HAVE: have }
         run: python scripts/story3d/hq/shoot.py "$V" "scripts/story3d/hq/stories/$V/timeline.json" frames "part $P/$N" "$SC" "$SA" "$NO" | grep --line-buffered -E "^\[hq\]|Error|line "
         shell: bash --noprofile --norc -eo pipefail {0}
       - if: ${{ !cancelled() }}
@@ -78,6 +78,12 @@ jobs:
           npx playwright install --with-deps chromium
       - uses: actions/download-artifact@v4
         with: { pattern: "frames-*", path: frames, merge-multiple: true }
+      - if: needs.read.outputs.run != ''
+        uses: actions/download-artifact@v4
+        with: { pattern: "frames-*", path: frames, merge-multiple: true, run-id: "${{ needs.read.outputs.run }}", github-token: "${{ github.token }}" }
+      - if: needs.read.outputs.run != '' # so a third pass finds everything in one place
+        uses: actions/upload-artifact@v4
+        with: { name: frames-all, path: frames, retention-days: 7 }
       - name: Join
         env: { V: "${{ needs.read.outputs.video }}" }
         run: |
