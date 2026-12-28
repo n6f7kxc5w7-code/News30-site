@@ -118,6 +118,7 @@ async function byHand(name, kept) {
   if (kept) return { ...kept, story };
   const script = settle(h.script), bad = problems(script, topic); if (bad.length) throw new Error("script breaks the rules: " + bad.join(" "));
   const { sources } = await research({ story, topic, target }); for (const s of sources) if (s.id !== "S1") log("read", s.id, s.url, "|", s.text.replace(/\s+/g, " ").slice(0, 700));
+  for (const re of h.show || []) for (const s of sources) { const m = s.text.match(new RegExp(".{0,160}" + re + ".{0,160}", "i")); if (m) log("in", s.id + ":", m[0]); }
   const checks = await factCheck(script, sources); logChecks(checks); const no = checks.filter((c) => c.verdict === "unsupported"); if (no.length) throw new Error(no.length + " claim(s) without a source: " + no.map((c) => c.line).join(" | "));
   return { story, topic, target, trend: null, made: { script, checks, sources: sources.map(({ text, ...x }) => x), look: h.look } };
 }

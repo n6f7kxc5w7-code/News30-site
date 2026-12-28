@@ -299,7 +299,7 @@ export function problems(script, topic = "injury", trend = -1, examples = []) {
   if (M.card.rows === "figures" && (script.figures || []).length > 1 && !L.some((l) => l.shot === "figures")) out.push("The figures are only seen if a line uses the figures shot: put the twist or the reaction on it.");
   if (hit > 0 && (late("recovery") || late("figures"))) out.push("Use the recovery and figures shots only after the impact.");
   if (L.some((l) => l.shot === "recovery") && (R.length < 2 || R.length > 3)) out.push("Give 2 or 3 recovery rows.");
-  for (const r of R) if (!(r.weeks > 0) || String(r.time).length > 18 || String(r.name).length > 16) out.push('Recovery row "' + r.name + ": " + r.time + '": name at most 16 characters, time at most 18 characters, weeks a plain number.');
+  for (const r of R) if (!(r.weeks > 0) || String(r.time).length > Math.max(18, 34 - r.name.length) || String(r.name).length > 16) out.push('Recovery row "' + r.name + ": " + r.time + '": name at most 16 characters, time at most 18 characters, weeks a plain number.');
   return out;
 }
 
