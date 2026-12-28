@@ -85,6 +85,12 @@ jobs:
           node scripts/story3d/assemble.mjs "scripts/story3d/hq/stories/$V" frames film.mp4
       - uses: actions/upload-artifact@v4
         with: { name: film, path: film.mp4, retention-days: 14, if-no-files-found: error }
+      # The two artifacts story3d.yml's video_from wants, to put a finished film on YouTube as a private draft.
+      - run: cp film.mp4 story3d.mp4
+      - uses: actions/upload-artifact@v4
+        with: { name: story3d-video, path: story3d.mp4, retention-days: 30, if-no-files-found: error }
+      - uses: actions/upload-artifact@v4
+        with: { name: prep, path: "scripts/story3d/hq/stories/${{ needs.read.outputs.video }}", retention-days: 90, if-no-files-found: error }
       - name: The film in the log (base64 MP4)
         run: |
           FF=$(node -p "require('ffmpeg-static')")
