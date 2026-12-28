@@ -51,8 +51,9 @@ def glued(n, p, to, e, size=1.4, col=(1, .93, .84)):
     for f in range(-1, n + 1): a, b = Vector(p(f)), Vector(to(f)); q = (b - a).to_track_quat("-Z", "Y"); q = -q if last and last.dot(q) < 0 else q; last = q; o.location = a; o.rotation_quaternion = q; o.keyframe_insert("location", frame=f); o.keyframe_insert("rotation_quaternion", frame=f)
     return o
 def lit(n, c, front, side, k=1.):
-    """Key from the front and one side, a cool edge from behind. front, side: unit vectors."""
-    glued(n, lambda i: c(i) + front * 2.6 + side * 2.2 + A(0, 0, 2.6), lambda i: c(i) + A(0, 0, 1.2), 150 * k, 1.6); glued(n, lambda i: c(i) - front * 2.8 - side * 2.0 + A(0, 0, 2.4), lambda i: c(i) + A(0, 0, 1.3), 210 * k, .9, (.72, .88, 1))
+    """Key from the front and one side, a cool edge from behind (vivid.py: an orange one, and a blue one opposite). front, side: unit vectors."""
+    glued(n, lambda i: c(i) + front * 2.6 + side * 2.2 + A(0, 0, 2.6), lambda i: c(i) + A(0, 0, 1.2), 150 * k, 1.6).data.name = "key"; glued(n, lambda i: c(i) - front * 2.8 - side * 2.0 + A(0, 0, 2.4), lambda i: c(i) + A(0, 0, 1.3), 210 * k, .9, (.72, .88, 1)).data.name = "edge"
+    glued(n, lambda i: c(i) - front * 2.4 + side * 2.5 + A(0, 0, 2.0), lambda i: c(i) + A(0, 0, 1.2), 0, .8).data.name = "edge2"          # off in the plain look; vivid.py turns it on in the opposite colour
 B0 = None
 def body():
     global B0; B0 = B0 or Puppet(actor.D["bones"], actor.D["sole"]); return B0

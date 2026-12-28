@@ -125,7 +125,7 @@ class Foot:
             for k in range(K - 1):
                 if k + 1 == c: continue
                 for m in range(SEG): F.append((((j * K + k) * SEG + m), ((j * K + k) * SEG + (m + 1) % SEG), ((j * K + k + 1) * SEG + (m + 1) % SEG), ((j * K + k + 1) * SEG + m)))
-        me = bpy.data.meshes.new(name); me.from_pydata(X[0].tolist(), [], F); me.polygons.foreach_set("use_smooth", [True] * len(F)); me.materials.append(lig_mat(name, hot)); me.attributes.new("own", "FLOAT", "POINT").data.foreach_set("value", np.repeat(own, K * SEG).astype(np.float32)); o = link(bpy.data.objects.new(name, me)); actor.cached(o, X.astype(np.float32), s.start - 1); s.objs.append(o); s.mid = getattr(s, "mid", {}); s.mid[name] = V.mean((1, 2))
+        me = bpy.data.meshes.new(name); me.from_pydata(X[0].tolist(), [], F); me.polygons.foreach_set("use_smooth", [True] * len(F)); me.materials.append(lig_mat(name, hot)); me.materials[0]["torn"] = bool(tear); me.attributes.new("own", "FLOAT", "POINT").data.foreach_set("value", np.repeat(own, K * SEG).astype(np.float32)); o = link(bpy.data.objects.new(name, me)); actor.cached(o, X.astype(np.float32), s.start - 1); s.objs.append(o); s.mid = getattr(s, "mid", {}); s.mid[name] = V.mean((1, 2))
 def pelvis(frames, start=0):
     """Hip bones, sacrum and the lowest vertebrae: enough to hold the legs up."""
     H = HIP * [1, 1, 1]; bm = bone_mat(); out = []; q = lambda x, y, z: A(x, H[1] + y, H[2] + z)
