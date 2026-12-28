@@ -1,0 +1,1015 @@
+{
+ "about": "about.contact.sports.football",
+ "fps": 24,
+ "width": 1080,
+ "height": 1920,
+ "samples": 5,
+ "seconds": 30.333333333333332,
+ "voiceSpeed": 1,
+ "topic": "contact",
+ "contact": true,
+ "look": "football",
+ "place": "",
+ "light": "day",
+ "target": "ankle",
+ "trend": null,
+ "subject": null,
+ "label": "Ankle ligaments",
+ "scene": {
+  "clock": "1:10",
+  "score": [
+   21,
+   21
+  ],
+  "period": "4TH"
+ },
+ "impact": 8,
+ "lines": [
+  {
+   "text": "Seventy seconds left.",
+   "shot": "sprint",
+   "delivery": "hook",
+   "pause_after_ms": 120,
+   "emphasis": [
+    "Seventy"
+   ],
+   "at": 0.12,
+   "dur": 1.343
+  },
+  {
+   "text": "Score tied.",
+   "shot": "board",
+   "delivery": "normal",
+   "pause_after_ms": 100,
+   "emphasis": [
+    "Score"
+   ],
+   "at": 1.583,
+   "dur": 0.902
+  },
+  {
+   "text": "One bad step can end his whole night.",
+   "shot": "sprint",
+   "delivery": "normal",
+   "pause_after_ms": 307,
+   "emphasis": [
+    "bad step"
+   ],
+   "at": 2.585,
+   "dur": 1.949
+  },
+  {
+   "text": "He takes off for the sideline, flat out.",
+   "shot": "sprint",
+   "delivery": "normal",
+   "pause_after_ms": 203,
+   "emphasis": [
+    "flat out"
+   ],
+   "at": 4.8407,
+   "dur": 2.105
+  },
+  {
+   "text": "Another player dives into his legs.",
+   "shot": "clash",
+   "delivery": "normal",
+   "pause_after_ms": 500,
+   "emphasis": [
+    "dives"
+   ],
+   "at": 7.149,
+   "dur": 1.939
+  },
+  {
+   "text": "Freeze.",
+   "shot": "xray",
+   "delivery": "slow",
+   "pause_after_ms": 200,
+   "emphasis": [
+    "Freeze"
+   ],
+   "label": "Ankle ligaments",
+   "at": 9.589,
+   "dur": 0.812
+  },
+  {
+   "text": "His foot sticks in the turf.",
+   "shot": "feet",
+   "delivery": "build",
+   "pause_after_ms": 120,
+   "emphasis": [
+    "sticks"
+   ],
+   "at": 10.6,
+   "dur": 1.348
+  },
+  {
+   "text": "And his ankle rolls under all his weight…",
+   "shot": "xray",
+   "delivery": "build",
+   "pause_after_ms": 525,
+   "emphasis": [
+    "rolls"
+   ],
+   "at": 12.069,
+   "dur": 1.809
+  },
+  {
+   "text": "Pop.",
+   "shot": "injury",
+   "delivery": "punch",
+   "pause_after_ms": 600,
+   "emphasis": [
+    "Pop"
+   ],
+   "label": "Ligament tear",
+   "at": 14.403,
+   "dur": 0.441
+  },
+  {
+   "text": "Now he can't put any weight on it.",
+   "shot": "down",
+   "delivery": "normal",
+   "pause_after_ms": 515,
+   "emphasis": [
+    "can't"
+   ],
+   "at": 15.444,
+   "dur": 1.709
+  },
+  {
+   "text": "And the cruel part?",
+   "shot": "down",
+   "delivery": "punch",
+   "pause_after_ms": 160,
+   "emphasis": [
+    "cruel"
+   ],
+   "at": 17.667,
+   "dur": 1.057
+  },
+  {
+   "text": "Long after the game is over…",
+   "shot": "recovery",
+   "delivery": "normal",
+   "pause_after_ms": 588,
+   "emphasis": [
+    "Long"
+   ],
+   "at": 18.885,
+   "dur": 1.579
+  },
+  {
+   "text": "that ankle can keep giving way.",
+   "shot": "recovery",
+   "delivery": "normal",
+   "pause_after_ms": 380,
+   "emphasis": [
+    "giving way"
+   ],
+   "at": 21.0513,
+   "dur": 1.804
+  },
+  {
+   "text": "That's the injury in this headline.",
+   "shot": "down",
+   "delivery": "normal",
+   "pause_after_ms": 410,
+   "emphasis": [
+    "headline"
+   ],
+   "headline": true,
+   "at": 23.2363,
+   "dur": 1.709
+  },
+  {
+   "text": "The rest of the story, in 30 seconds, on news30.live.",
+   "shot": "end",
+   "delivery": "outro",
+   "pause_after_ms": 0,
+   "emphasis": [],
+   "at": 25.3543,
+   "dur": 3.989
+  }
+ ],
+ "words": [
+  {
+   "x": "Seventy",
+   "line": 0,
+   "a": 0.12,
+   "z": 0.56
+  },
+  {
+   "x": "seconds",
+   "line": 0,
+   "a": 0.56,
+   "z": 0.9
+  },
+  {
+   "x": "left.",
+   "line": 0,
+   "a": 0.9,
+   "z": 1.4
+  },
+  {
+   "x": "Score",
+   "line": 1,
+   "a": 1.84,
+   "z": 1.92
+  },
+  {
+   "x": "tied.",
+   "line": 1,
+   "a": 1.92,
+   "z": 2.26
+  },
+  {
+   "x": "One",
+   "line": 2,
+   "a": 2.585,
+   "z": 2.8
+  },
+  {
+   "x": "bad",
+   "line": 2,
+   "a": 2.8,
+   "z": 3.04
+  },
+  {
+   "x": "step",
+   "line": 2,
+   "a": 3.04,
+   "z": 3.4
+  },
+  {
+   "x": "can",
+   "line": 2,
+   "a": 3.4,
+   "z": 3.62
+  },
+  {
+   "x": "end",
+   "line": 2,
+   "a": 3.62,
+   "z": 3.82
+  },
+  {
+   "x": "his",
+   "line": 2,
+   "a": 3.82,
+   "z": 3.98
+  },
+  {
+   "x": "whole",
+   "line": 2,
+   "a": 3.98,
+   "z": 4.18
+  },
+  {
+   "x": "night.",
+   "line": 2,
+   "a": 4.18,
+   "z": 4.48
+  },
+  {
+   "x": "He",
+   "line": 3,
+   "a": 4.8467,
+   "z": 4.9667
+  },
+  {
+   "x": "takes",
+   "line": 3,
+   "a": 4.9667,
+   "z": 5.1667
+  },
+  {
+   "x": "off",
+   "line": 3,
+   "a": 5.1667,
+   "z": 5.4067
+  },
+  {
+   "x": "for",
+   "line": 3,
+   "a": 5.4067,
+   "z": 5.5467
+  },
+  {
+   "x": "the",
+   "line": 3,
+   "a": 5.5467,
+   "z": 5.6667
+  },
+  {
+   "x": "sideline,",
+   "line": 3,
+   "a": 5.6667,
+   "z": 6.0267
+  },
+  {
+   "x": "flat",
+   "line": 3,
+   "a": 6.4067,
+   "z": 6.6267
+  },
+  {
+   "x": "out.",
+   "line": 3,
+   "a": 6.6267,
+   "z": 6.9067
+  },
+  {
+   "x": "Another",
+   "line": 4,
+   "a": 7.21,
+   "z": 7.43
+  },
+  {
+   "x": "player",
+   "line": 4,
+   "a": 7.43,
+   "z": 7.79
+  },
+  {
+   "x": "dives",
+   "line": 4,
+   "a": 7.79,
+   "z": 8.11
+  },
+  {
+   "x": "into",
+   "line": 4,
+   "a": 8.11,
+   "z": 8.39
+  },
+  {
+   "x": "his",
+   "line": 4,
+   "a": 8.39,
+   "z": 8.57
+  },
+  {
+   "x": "legs.",
+   "line": 4,
+   "a": 8.57,
+   "z": 8.95
+  },
+  {
+   "x": "Freeze.",
+   "line": 5,
+   "a": 9.589,
+   "z": 10.4
+  },
+  {
+   "x": "His",
+   "line": 6,
+   "a": 10.6,
+   "z": 10.75
+  },
+  {
+   "x": "foot",
+   "line": 6,
+   "a": 10.75,
+   "z": 10.97
+  },
+  {
+   "x": "sticks",
+   "line": 6,
+   "a": 10.97,
+   "z": 11.27
+  },
+  {
+   "x": "in",
+   "line": 6,
+   "a": 11.27,
+   "z": 11.45
+  },
+  {
+   "x": "the",
+   "line": 6,
+   "a": 11.45,
+   "z": 11.57
+  },
+  {
+   "x": "turf.",
+   "line": 6,
+   "a": 11.57,
+   "z": 11.81
+  },
+  {
+   "x": "And",
+   "line": 7,
+   "a": 12.09,
+   "z": 12.19
+  },
+  {
+   "x": "his",
+   "line": 7,
+   "a": 12.19,
+   "z": 12.33
+  },
+  {
+   "x": "ankle",
+   "line": 7,
+   "a": 12.33,
+   "z": 12.61
+  },
+  {
+   "x": "rolls",
+   "line": 7,
+   "a": 12.61,
+   "z": 12.93
+  },
+  {
+   "x": "under",
+   "line": 7,
+   "a": 12.93,
+   "z": 13.17
+  },
+  {
+   "x": "all",
+   "line": 7,
+   "a": 13.17,
+   "z": 13.39
+  },
+  {
+   "x": "his",
+   "line": 7,
+   "a": 13.39,
+   "z": 13.55
+  },
+  {
+   "x": "weight…",
+   "line": 7,
+   "a": 13.55,
+   "z": 13.85
+  },
+  {
+   "x": "Pop.",
+   "line": 8,
+   "a": 14.403,
+   "z": 14.844
+  },
+  {
+   "x": "Now",
+   "line": 9,
+   "a": 15.444,
+   "z": 15.755
+  },
+  {
+   "x": "he",
+   "line": 9,
+   "a": 15.755,
+   "z": 15.975
+  },
+  {
+   "x": "can't",
+   "line": 9,
+   "a": 15.975,
+   "z": 16.215
+  },
+  {
+   "x": "put",
+   "line": 9,
+   "a": 16.215,
+   "z": 16.315
+  },
+  {
+   "x": "any",
+   "line": 9,
+   "a": 16.315,
+   "z": 16.555
+  },
+  {
+   "x": "weight",
+   "line": 9,
+   "a": 16.555,
+   "z": 16.795
+  },
+  {
+   "x": "on",
+   "line": 9,
+   "a": 16.795,
+   "z": 17.015
+  },
+  {
+   "x": "it.",
+   "line": 9,
+   "a": 17.015,
+   "z": 17.152
+  },
+  {
+   "x": "And",
+   "line": 10,
+   "a": 17.667,
+   "z": 17.83
+  },
+  {
+   "x": "the",
+   "line": 10,
+   "a": 17.83,
+   "z": 17.97
+  },
+  {
+   "x": "cruel",
+   "line": 10,
+   "a": 17.97,
+   "z": 18.21
+  },
+  {
+   "x": "part?",
+   "line": 10,
+   "a": 18.21,
+   "z": 18.55
+  },
+  {
+   "x": "Long",
+   "line": 11,
+   "a": 18.99,
+   "z": 19.17
+  },
+  {
+   "x": "after",
+   "line": 11,
+   "a": 19.17,
+   "z": 19.47
+  },
+  {
+   "x": "the",
+   "line": 11,
+   "a": 19.47,
+   "z": 19.63
+  },
+  {
+   "x": "game",
+   "line": 11,
+   "a": 19.63,
+   "z": 19.81
+  },
+  {
+   "x": "is",
+   "line": 11,
+   "a": 19.81,
+   "z": 19.97
+  },
+  {
+   "x": "over…",
+   "line": 11,
+   "a": 19.97,
+   "z": 20.35
+  },
+  {
+   "x": "that",
+   "line": 12,
+   "a": 21.0513,
+   "z": 21.2383
+  },
+  {
+   "x": "ankle",
+   "line": 12,
+   "a": 21.2383,
+   "z": 21.5983
+  },
+  {
+   "x": "can",
+   "line": 12,
+   "a": 21.5983,
+   "z": 21.8383
+  },
+  {
+   "x": "keep",
+   "line": 12,
+   "a": 21.8383,
+   "z": 22.0383
+  },
+  {
+   "x": "giving",
+   "line": 12,
+   "a": 22.0383,
+   "z": 22.3383
+  },
+  {
+   "x": "way.",
+   "line": 12,
+   "a": 22.3383,
+   "z": 22.7183
+  },
+  {
+   "x": "That's",
+   "line": 13,
+   "a": 23.2363,
+   "z": 23.5583
+  },
+  {
+   "x": "the",
+   "line": 13,
+   "a": 23.5583,
+   "z": 23.6783
+  },
+  {
+   "x": "injury",
+   "line": 13,
+   "a": 23.6783,
+   "z": 23.9583
+  },
+  {
+   "x": "in",
+   "line": 13,
+   "a": 23.9583,
+   "z": 24.1783
+  },
+  {
+   "x": "this",
+   "line": 13,
+   "a": 24.1783,
+   "z": 24.3383
+  },
+  {
+   "x": "headline.",
+   "line": 13,
+   "a": 24.3383,
+   "z": 24.7383
+  },
+  {
+   "x": "The",
+   "line": 14,
+   "a": 25.3543,
+   "z": 25.4883
+  },
+  {
+   "x": "rest",
+   "line": 14,
+   "a": 25.4883,
+   "z": 25.6883
+  },
+  {
+   "x": "of",
+   "line": 14,
+   "a": 25.6883,
+   "z": 25.8883
+  },
+  {
+   "x": "the",
+   "line": 14,
+   "a": 25.8883,
+   "z": 25.9883
+  },
+  {
+   "x": "story,",
+   "line": 14,
+   "a": 25.9883,
+   "z": 26.2683
+  },
+  {
+   "x": "in",
+   "line": 14,
+   "a": 26.2683,
+   "z": 26.6683
+  },
+  {
+   "x": "30",
+   "line": 14,
+   "a": 26.6683,
+   "z": 26.9883
+  },
+  {
+   "x": "seconds,",
+   "line": 14,
+   "a": 26.9883,
+   "z": 27.3883
+  },
+  {
+   "x": "on",
+   "line": 14,
+   "a": 27.3883,
+   "z": 27.7283
+  },
+  {
+   "x": "news30.live.",
+   "line": 14,
+   "a": 27.7283,
+   "z": 29.1083
+  }
+ ],
+ "shots": [
+  {
+   "kind": "sprint",
+   "line": 0,
+   "frame0": 0,
+   "frames": 37,
+   "variant": 0,
+   "k0": 0,
+   "k1": 1,
+   "set": "place"
+  },
+  {
+   "kind": "board",
+   "line": 1,
+   "frame0": 37,
+   "frames": 24,
+   "variant": 0,
+   "k0": 0,
+   "k1": 1,
+   "set": "place"
+  },
+  {
+   "kind": "sprint",
+   "line": 2,
+   "frame0": 61,
+   "frames": 54,
+   "variant": 1,
+   "k0": 0,
+   "k1": 0.5,
+   "set": "place",
+   "whip": 1
+  },
+  {
+   "kind": "sprint",
+   "line": 3,
+   "frame0": 115,
+   "frames": 55,
+   "variant": 2,
+   "k0": 0.5,
+   "k1": 1,
+   "set": "place"
+  },
+  {
+   "kind": "clash",
+   "line": 4,
+   "frame0": 170,
+   "frames": 59,
+   "variant": 0,
+   "k0": 0,
+   "k1": 1,
+   "set": "place",
+   "whip": -1,
+   "dive": true
+  },
+  {
+   "kind": "xray",
+   "line": 5,
+   "frame0": 229,
+   "frames": 24,
+   "variant": 0,
+   "k0": 0,
+   "k1": 1,
+   "set": "lab",
+   "rate": 0.3,
+   "emerge": true,
+   "place": "locker room"
+  },
+  {
+   "kind": "feet",
+   "line": 6,
+   "frame0": 253,
+   "frames": 35,
+   "variant": 0,
+   "k0": 0,
+   "k1": 1,
+   "set": "place",
+   "dutch": 3
+  },
+  {
+   "kind": "xray",
+   "line": 7,
+   "frame0": 288,
+   "frames": 56,
+   "variant": 1,
+   "k0": 0,
+   "k1": 1,
+   "set": "lab",
+   "wipe": true,
+   "dutch": -3,
+   "freeze": 8,
+   "place": "locker room"
+  },
+  {
+   "kind": "injury",
+   "line": 8,
+   "frame0": 344,
+   "frames": 25,
+   "variant": 0,
+   "k0": 0,
+   "k1": 1,
+   "set": "lab",
+   "hit": 0.08607999999999946,
+   "shakeat": 0.08966666666666612,
+   "impact": true,
+   "dutch": 9,
+   "freeze": 15,
+   "place": "locker room"
+  },
+  {
+   "kind": "down",
+   "line": 9,
+   "frame0": 369,
+   "frames": 54,
+   "variant": 0,
+   "k0": 0,
+   "k1": 0.5,
+   "set": "place"
+  },
+  {
+   "kind": "down",
+   "line": 10,
+   "frame0": 423,
+   "frames": 29,
+   "variant": 1,
+   "k0": 0.5,
+   "k1": 1,
+   "set": "place",
+   "dutch": -7,
+   "shakeat": 0.34499999999999886
+  },
+  {
+   "kind": "recovery",
+   "line": 11,
+   "frame0": 452,
+   "frames": 52,
+   "variant": 0,
+   "k0": 0,
+   "k1": 0.5,
+   "set": "lab",
+   "run": [
+    0,
+    2
+   ],
+   "wipe": true,
+   "place": "locker room"
+  },
+  {
+   "kind": "recovery",
+   "line": 12,
+   "frame0": 504,
+   "frames": 52,
+   "variant": 0,
+   "k0": 0.5,
+   "k1": 1,
+   "set": "lab",
+   "run": [
+    1,
+    2
+   ],
+   "place": "locker room"
+  },
+  {
+   "kind": "scene",
+   "line": 13,
+   "frame0": 556,
+   "frames": 51,
+   "variant": 0,
+   "k0": 0,
+   "k1": 1,
+   "set": "place",
+   "headline": true,
+   "place": "locker room",
+   "was": "down",
+   "move": "sit talk",
+   "start": 0
+  },
+  {
+   "kind": "end",
+   "line": 14,
+   "frame0": 607,
+   "frames": 121,
+   "variant": 0,
+   "k0": 0,
+   "k1": 1,
+   "set": "place"
+  }
+ ],
+ "overlays": [
+  {
+   "type": "label",
+   "text": "Ankle ligaments",
+   "from": 9.741666666666665,
+   "to": 10.541666666666666,
+   "line": 5
+  },
+  {
+   "type": "label",
+   "text": "Ligament tear",
+   "from": 14.453333333333333,
+   "to": 15.375,
+   "line": 8
+  },
+  {
+   "type": "tension",
+   "from": 10.6,
+   "to": 14.423
+  },
+  {
+   "type": "slowmo",
+   "from": 9.589,
+   "to": 10.6
+  },
+  {
+   "type": "sweep",
+   "from": 27.81,
+   "to": 28.41
+  },
+  {
+   "type": "sweep",
+   "from": 26.549999999999997,
+   "to": 27.15
+  },
+  {
+   "type": "sweep",
+   "from": 29.07,
+   "to": 29.67
+  }
+ ],
+ "check": {
+  "window": 2.5,
+  "changes": 32,
+  "longest": 2.29,
+  "average": 0.95,
+  "added": [
+   "27.8s: light sweep on the end card",
+   "26.5s: light sweep on the end card",
+   "29.1s: light sweep on the end card"
+  ],
+  "ok": true
+ },
+ "narration": "narration.m4a",
+ "card": {
+  "kick": "Ankle ligaments injury",
+  "title": "How long does it take to heal?",
+  "rows": [
+   {
+    "name": "Mild sprain",
+    "time": "1 to 2 weeks",
+    "weeks": 2
+   },
+   {
+    "name": "Severe tear",
+    "time": "up to several months",
+    "weeks": 16
+   }
+  ],
+  "note": "General guide, not about any one player"
+ },
+ "show": [
+  "label",
+  "speed",
+  "tension",
+  "slowmo",
+  "recovery"
+ ],
+ "headline": {
+  "text": "Titans WR Carnell Tate has low-grade ankle sprain, is week-to-week",
+  "by": "Reported by ESPN, 21 December 2026"
+ },
+ "title": "When an Ankle Rolls: The Split-Second Sprain",
+ "sources": [
+  {
+   "id": "S1",
+   "title": "ESPN: Source: Titans WR Carnell Tate has low-grade ankle sprain, is week-to-week",
+   "url": "https://www.espn.com/nfl/story/_/id/50848741/titans-star-rookie-wr-carnell-tate-low-ankle-sprain"
+  },
+  {
+   "id": "S2",
+   "title": "Sprained Ankle: Symptoms, Treatment & Recovery Time",
+   "url": "https://my.clevelandclinic.org/health/diseases/22048-sprained-ankle"
+  },
+  {
+   "id": "S3",
+   "title": "Sprained ankle - Symptoms and causes - Mayo Clinic",
+   "url": "https://www.mayoclinic.org/diseases-conditions/sprained-ankle/symptoms-causes/syc-20353225"
+  },
+  {
+   "id": "S4",
+   "title": "High Ankle Sprain: Symptoms, Causes and Treatment",
+   "url": "https://my.clevelandclinic.org/health/diseases/22249-high-ankle-sprains"
+  },
+  {
+   "id": "S5",
+   "title": "Ankle sprain - aftercare: MedlinePlus Medical Encyclopedia",
+   "url": "https://medlineplus.gov/ency/patientinstructions/000574.htm"
+  },
+  {
+   "id": "S6",
+   "title": "Biomechanics of ankle giving way: A case report of accidental ankle giving way during the drop landing test",
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6742755/"
+  },
+  {
+   "id": "S7",
+   "title": "Carnell Tate (ankle) officially out for Week 16 - NBC Sports",
+   "url": "https://www.nbcsports.com/fantasy/football/player-news/2026-12-25/carnell-tate-ankle-officially-out-for-week-16"
+  }
+ ],
+ "story": {
+  "id": "hand:tate-ankle",
+  "headline": "Source: Titans WR Carnell Tate has low-grade ankle sprain, is week-to-week",
+  "description": "",
+  "source": "ESPN",
+  "category": "sports",
+  "article_url": "https://www.espn.com/nfl/story/_/id/50848741/titans-star-rookie-wr-carnell-tate-low-ankle-sprain",
+  "entities": [
+   "Carnell Tate",
+   "Tennessee Titans",
+   "NFL"
+  ]
+ }
+}
