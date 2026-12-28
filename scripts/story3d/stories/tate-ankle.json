@@ -1,0 +1,36 @@
+{
+ "story": {
+  "id": "hand:tate-ankle",
+  "headline": "Source: Titans WR Carnell Tate has low-grade ankle sprain, is week-to-week",
+  "description": "",
+  "source": "ESPN",
+  "category": "sports",
+  "article_url": "https://www.espn.com/nfl/story/_/id/50848741/titans-star-rookie-wr-carnell-tate-low-ankle-sprain",
+  "article_published": "2026-12-21T18:00:00Z",
+  "entities": ["Carnell Tate", "Tennessee Titans", "NFL"]
+ },
+ "topic": "contact", "target": "ankle", "look": "football",
+ "script": {
+  "title": "When an Ankle Rolls: The Split-Second Sprain",
+  "headline_card": "Titans WR Carnell Tate has low-grade ankle sprain, is week-to-week",
+  "scene": { "clock": "1:10", "score": [21, 21], "period": "4TH" },
+  "recovery": [ { "name": "Mild sprain", "time": "1 to 2 weeks", "weeks": 2 }, { "name": "Severe tear", "time": "several months", "weeks": 16 } ],
+  "lines": [
+   { "text": "Seventy seconds left.", "shot": "sprint", "delivery": "hook", "pause_after_ms": 120, "emphasis": ["Seventy"] },
+   { "text": "Score tied.", "shot": "board", "delivery": "normal", "pause_after_ms": 100, "emphasis": ["Score"] },
+   { "text": "One bad step can end his whole night.", "shot": "sprint", "delivery": "normal", "pause_after_ms": 140, "emphasis": ["bad step"] },
+   { "text": "He takes off for the sideline, flat out.", "shot": "sprint", "delivery": "normal", "pause_after_ms": 120, "emphasis": ["flat out"] },
+   { "text": "Another player dives into his legs.", "shot": "clash", "delivery": "normal", "pause_after_ms": 500, "emphasis": ["dives"] },
+   { "text": "Freeze.", "shot": "xray", "delivery": "slow", "pause_after_ms": 200, "emphasis": ["Freeze"], "label": "Ankle ligaments" },
+   { "text": "His foot sticks in the turf.", "shot": "feet", "delivery": "build", "pause_after_ms": 120, "emphasis": ["sticks"] },
+   { "text": "And his ankle rolls under all his weight…", "shot": "xray", "delivery": "build", "pause_after_ms": 400, "emphasis": ["rolls"] },
+   { "text": "Pop.", "shot": "injury", "delivery": "punch", "pause_after_ms": 600, "emphasis": ["Pop"], "label": "Ligament tear" },
+   { "text": "Now he can't put any weight on it.", "shot": "down", "delivery": "normal", "pause_after_ms": 140, "emphasis": ["can't"] },
+   { "text": "And the cruel part?", "shot": "down", "delivery": "punch", "pause_after_ms": 160, "emphasis": ["cruel"] },
+   { "text": "Even after the pain is gone…", "shot": "recovery", "delivery": "normal", "pause_after_ms": 380, "emphasis": ["gone"] },
+   { "text": "that ankle can stay weak and unsteady.", "shot": "recovery", "delivery": "normal", "pause_after_ms": 380, "emphasis": ["weak"] },
+   { "text": "That's the injury in this headline.", "shot": "down", "delivery": "normal", "pause_after_ms": 160, "emphasis": ["headline"], "headline": true },
+   { "text": "The rest of the story, in 30 seconds, on news30.live.", "shot": "end", "delivery": "outro", "pause_after_ms": 0, "emphasis": [] }
+  ]
+ }
+}

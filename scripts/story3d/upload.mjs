@@ -21,7 +21,7 @@ const ABOUT = process.env.ABOUT || tl.about || aboutName(aboutOf(templateOf(tl.t
 const clean = (s) => String(s).replace(/[<>]/g, "");
 const description = clean([
   "Watch the day's news in 30 seconds at https://www.news30.live", "",
-  "The story behind the headline: " + story.headline, storyUrl(story), "Reported by " + story.source + (story.article_url ? ": " + story.article_url : ""), "",
+  "The story behind the headline: " + story.headline, ...(/^hand:/.test(story.id) ? [] : [storyUrl(story)]), "Reported by " + story.source + (story.article_url ? ": " + story.article_url : ""), "",
   fill(templateOf(tl.topic).youtube.note, { key: (tl.subject && tl.subject.key) || "Generic models" }), "",
   "Sources:", ...tl.sources.filter((s) => s.url && s.url !== story.article_url).map((s) => "- " + (s.title ? s.title + " " : "") + s.url), "",
   "Animation: News30, made with Blender. Base figure: MakeHuman (CC0). Reflections: Poly Haven (CC0). Sound effects: Wyzowl, Kenney and OpenGameArt (CC0). Music: News30.", "", "#News #News30 #Shorts",

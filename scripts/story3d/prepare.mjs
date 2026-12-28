@@ -6,6 +6,9 @@
 // Env: SUPABASE_*, GEMINI_API_KEY, FISH_API_KEY, STORY_VOICE_ID
 //      STORY_ID   optional: use this story (a script in drafts.json wins
 //                 over the generator)
+//                 "hand:<name>" uses stories/<name>.json, a real story that is
+//                 not on the site, with a script written by hand: its sources
+//                 are read and every line is fact-checked before the voice
 //      TEMPLATE   optional: only use stories for this template; this is how
 //                 one that is still being tested gets its test draft
 //      NOT_AGAIN  JSON { templates, categories, sets }: what the videos right
@@ -36,7 +39,7 @@ import { createRequire } from "module";
 import { promisify } from "util";
 import { fileURLToPath } from "url";
 import { FPS, TARGETS, SHOTS, ORGANS, STRESS, isInjury, targetOf, stockOf, lookOf, subjectOf, planShots, problems, settle, wordCount } from "./library.mjs";
-import { choose, makeScript, geminiCost, MAX_USD } from "./script.mjs";
+import { choose, makeScript, research, factCheck, logChecks, geminiCost, MAX_USD } from "./script.mjs";
 import * as saved from "./saved.mjs";
 import { DAY_LIMIT_GBP } from "../../api/_gemini-budget.js";
 import { TEMPLATES, T, live, fill, way } from "./registry.mjs";
@@ -66,6 +69,7 @@ async function pick() {
   if (stub) { const id = STORY_ID || Object.keys(drafts)[0], d = drafts[id]; return { topic: topicOf(d), story: { id, headline: "(stub)", source: "ESPN", category: "sports", article_url: "https://www.espn.com/x", article_published: "2026-11-26T22:23:00Z" }, made: { ...d, checks: [] }, target: d.target || null, trend: d.trend }; }
   // No point in writing a script we can't have read out.
   if (!old) await checkFish();
+  if (/^hand:[\w-]+$/.test(STORY_ID || "")) return byHand(STORY_ID.slice(5), kept);
   const { createClient } = await import("@supabase/supabase-js");
   const db = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY);
   let q = db.from("published_stories").select("*");
@@ -105,6 +109,17 @@ async function pick() {
     catch (e) { if (!e.unfit) throw e; log("skip:", c.story.headline, "|", e.message); await saved.put({ ["out:" + key]: { why: e.message.slice(0, 300) } }); if (auto) await saved.take("writing"); }
   }
   await nothing("no story passed the checks");
+}
+
+/** A story and script written by hand. Nothing is repaired here: a line the
+ *  sources do not support stops the run, before any voice is recorded. */
+async function byHand(name, kept) {
+  const h = JSON.parse(await fs.readFile(fileURLToPath(new URL("./stories/" + name + ".json", import.meta.url)), "utf8")), { story, topic, target } = h;
+  if (kept) return { ...kept, story };
+  const script = settle(h.script), bad = problems(script, topic); if (bad.length) throw new Error("script breaks the rules: " + bad.join(" "));
+  const { sources } = await research({ story, topic, target }); for (const s of sources) if (s.id !== "S1") log("read", s.id, s.url, "|", s.text.replace(/\s+/g, " ").slice(0, 700));
+  const checks = await factCheck(script, sources); logChecks(checks); const no = checks.filter((c) => c.verdict === "unsupported"); if (no.length) throw new Error(no.length + " claim(s) without a source: " + no.map((c) => c.line).join(" | "));
+  return { story, topic, target, trend: null, made: { script, checks, sources: sources.map(({ text, ...x }) => x), look: h.look } };
 }
 
 async function waiting(e) {
