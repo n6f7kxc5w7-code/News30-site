@@ -10,8 +10,12 @@ from moves import *
 from build import *
 FPS = 24
 even = lambda a, b, n: a + (b - a) * np.arange(-1, n + 1) / FPS if b is None else np.linspace(a, b, n + 2)
-def ramp(points, n):
-    """{frame: moment} → the moment every frame shows; speed changes are smooth."""
+def ramp(points, n, start=0, end=0):
+    """{frame: moment} → the moment every frame shows; speed changes are smooth.
+    start, end: how fast it already goes at the cut (1 = real time); 0 = out of, or into, a standstill."""
+    points = dict(points); t0, t1 = points[0], points[n]
+    if start: points[-12] = t0 - 12 / FPS * start
+    if end: points[n + 12] = t1 + 12 / FPS * end
     ks = np.array(sorted(points), float); return film.curve(ks, np.array([[points[int(k)]] for k in ks], float), np.arange(-1, n + 1).astype(float), True)[:, 0] + np.minimum(0, np.arange(-1, n + 1)) * 1e-3 + np.maximum(0, np.arange(-1, n + 1) - ks[-1]) * 1e-3
 class Path:
     """His run as a line on the field: where he is, where his feet land."""
@@ -69,11 +73,11 @@ def s1(n):
     film.camera(n, FPS, {0: (4.5, -34.0, 2.40), n / FPS: (3.9, -35.0, 2.62)}, {0: (.4, -79, 15.4), n / FPS: (0, -79, 17.6)}, {0: 40, n / FPS: 50}, lambda i: (0, -79, 20), 4., 1.3, seed=5, roll=-1.5); return dict(n=n)
 def s2(n):
     """Beside him along the sideline; time stretches when the foot digs in to cut."""
-    at = ramp({0: .10, 20: .86, 40: 1.14, n: 1.72}, n); P = Path(body(), (18.8, 9.5), 4, freq=1.9, v=7.5, ph0=.05, lean=11); night(n, (19.5, 1), "tense", grass=10.5); r = star(n, at, P); P.turf(at, -.1, 2.0); C = Path(body(), (15.6, 12.6), 9, freq=1.97, v=7.55, ph0=.5, lean=13); star(n, at, C, None, True); C.turf(at, 0, 1.9, 60, .5)
+    at = ramp({0: .10, 20: .86, 40: 1.14, n: 1.66}, n, 1., .95); P = Path(body(), (18.8, 9.5), 4, freq=1.9, v=7.5, ph0=.05, lean=11); night(n, (19.5, 1), "tense", grass=10.5); r = star(n, at, P); P.turf(at, -.1, 2.0); C = Path(body(), (15.6, 12.6), 9, freq=1.97, v=7.55, ph0=.5, lean=13); star(n, at, C, None, True); C.turf(at, 0, 1.9, 60, .5)
     c = lambda i: P.at(at[i + 1]); lit(n, c, A(-1, 0, 0), P.d, .8); film.camera(n, FPS, lambda i: c(i) + A(-3.35 + .45 * i / n, -1.25 + 1.7 * i / n, .24 + .10 * math.sin(i / n * 3)), lambda i: c(i) + A(.15, -.22, .80), {0: 30, n / FPS: 35}, lambda i: r.bone("spine03", i)[1], 2.4, 1.3, seed=3, roll=-1.2); return dict(n=n, head=head_of(r))
 def s3(n):
     """Low behind him: the white line and the whole stand rush closer; the other one comes from the left."""
-    at = ramp({0: .16, 26: .98, n: 1.52}, n); P = Path(body(), (11.3, -.6), 74, freq=1.92, v=7.6, ph0=.2, lean=12); st = night(n, (19, -2), "tense", grass=9.5); r = star(n, at, P); P.turf(at, -.1, 1.9)
+    at = ramp({0: .16, 26: .98, n: 1.52}, n, .9, .5); P = Path(body(), (11.3, -.6), 74, freq=1.92, v=7.6, ph0=.2, lean=12); st = night(n, (19, -2), "tense", grass=9.5); r = star(n, at, P); P.turf(at, -.1, 1.9)
     v_ = 8.3; yb = 80.; d_ = rz(yb) @ A(0, -1, 0); e_ = P.at(1.52) - P.d * 1.15 - P.side * .80 - d_ * v_ * 1.52; C = Path(body(), e_[:2], yb, freq=1.97, v=v_, ph0=.55, lean=15); star(n, at, C, None, True, look=(0, -9, .9)); C.turf(at, -.1, 1.9, 60, .6)
     c = lambda i: P.at(at[i + 1]); q = lambda i: film.ease({0: 0, 14: .06, n: 1}, i)[0, 0]; w_ = lambda i: math.radians(-8 + 74 * q(i)); lit(n, c, -P.d, P.side, .6); film.camera(n, FPS, lambda i: c(i) + (-P.d * math.cos(w_(i)) + P.side * math.sin(w_(i))) * (2.75 + .32 * q(i)) + A(0, 0, .36 + .22 * q(i)), lambda i: c(i) + P.d * (.9 - 1.42 * q(i)) - P.side * .22 * q(i) + A(0, 0, 1.06), {0: 26, n / FPS: 29}, lambda i: r.bone("spine03", i)[1], 2.8, 1.6, seed=8, roll=1.6); return dict(n=n, head=head_of(r))
 HERE, YAW = A(21.6, -2.6, 0), 74.
@@ -99,7 +103,7 @@ def bounce(p, v, ts, R0):
     return res
 def s4(n):
     """The dive. Real speed until the shoulder lands, then time almost stops."""
-    at = ramp({0: .40, 20: .94, 34: 1.075, n: 1.235}, n); st, a, b = hit(n, at); D = rz(YAW) @ A(0, -1, 0); X = rz(YAW) @ A(1, 0, 0); c = lambda i: np.array([*a.bone("root", i)[1][:2], 0]) * .55 + (HERE - D * .4) * .45
+    at = ramp({0: .40, 20: .94, 34: 1.075, n: 1.235}, n, .9); st, a, b = hit(n, at); D = rz(YAW) @ A(0, -1, 0); X = rz(YAW) @ A(1, 0, 0); c = lambda i: np.array([*a.bone("root", i)[1][:2], 0]) * .55 + (HERE - D * .4) * .45
     q = lambda i: film.ease({0: 0, n: 1}, i)[0, 0]; mid = lambda i: a.bone("root", i)[1] * .5 + b.bone("root", i)[1] * .15 * q(i) + a.bone("spine01", i)[1] * (.50 - .15 * q(i)); g = lambda i: np.array([*mid(i)[:2], 0]); lit(n, g, X, D, .8)
     film.camera(n, FPS, lambda i: g(i) * .75 + HERE * .25 + X * (3.9 - .7 * q(i)) + D * (1.5 - .5 * q(i)) + A(0, 0, .60 - .18 * q(i)), lambda i: g(i) + A(0, 0, .30 + .62 * mid(i)[2] - .34 * q(i) ** .7), {0: 36, n / FPS: 42}, lambda i: a.bone("root", i)[1], 2.8, 1.4, seed=6, roll=-2.5, shake={34 / FPS: .9}); return dict(n=n, head=head_of(a))
 def s6(n):
@@ -173,7 +177,7 @@ def testing(pup):
     p = Perf(2.6, base=dict(pel=(.10, .02, .935), fL=(.13, .02, 0, 10, 0, 0), fR=(-.15, -.10, .03, -12, 14, 0), rp=(0, 4, -2, 0), rc=(0, 4, 2), rh=(0, 24, 0), aL=(8, 22, 14, 34), aR=(6, 24, 14, 38)), live=.7, seed=4); k = p.key
     k(0, fR=(-.15, -.10, .035, -12, 16, 0)); k(.40, pel=(.08, .01, .93), fR=(-.15, -.12, 0, -12, 6, 0)); k(.85, pel=(.01, -.02, .925), fR=(-.15, -.12, 0, -12, 0, 1), aL=(12, 30, 14, 40)); k(1.22, pel=(-.05, -.04, .915), fR=(-.15, -.12, 0, -13, 0, 8), rc=(0, 6, 4)); k(1.42, pel=(-.085, -.05, .885), fR=(-.15, -.12, 0, -14, 0, 31), aL=(24, 64, 10, 36), aR=(30, 52, 10, 50), rc=(-6, 12, 10), rp=(0, 8, -6, 0)); k(1.72, pel=(.03, -.02, .90), fR=(-.15, -.12, .012, -13, 6, 14), aL=(14, 50, 14, 44), aR=(18, 40, 14, 60)); k(2.1, pel=(.10, .01, .93), fR=(-.15, -.10, .05, -12, 18, 0), aL=(8, 26, 14, 34), aR=(8, 28, 14, 40), rc=(0, 5, 2), rp=(0, 5, -2, 0)); return p
 def s12(n):
-    at = ramp({0: .30, 20: 1.10, 30: 1.40, n: 1.98}, n); lab.Lab(n, seed=1, t0=6.); r = actor.Runner(bpy.context.scene, "football"); r.act(lambda T: r.pup.play(testing(r.pup), T), at, 0); g = foot.ghost(1.5); g2 = foot.ghost(.42, (.95, .55, .22), 0); g3 = foot.ghost(.8, (.28, .62, .70), 0)
+    at = ramp({0: .30, 20: 1.10, 30: 1.40, n: 1.98}, n, .9, .5); lab.Lab(n, seed=1, t0=6.); r = actor.Runner(bpy.context.scene, "football"); r.act(lambda T: r.pup.play(testing(r.pup), T), at, 0); g = foot.ghost(1.5); g2 = foot.ghost(.42, (.95, .55, .22), 0); g3 = foot.ghost(.8, (.28, .62, .70), 0)
     for o in r.objs:
         nm = o.name.split(".")[0]; m = g2 if nm.startswith("shoe") else g3 if nm in ("jersey", "pants", "socks", "belt") else g
         for j in range(len(o.data.materials)): o.data.materials[j] = m
