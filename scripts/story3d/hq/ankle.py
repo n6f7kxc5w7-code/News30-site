@@ -41,8 +41,8 @@ def star(n, at, path, ball="R", rival=False, look=(0, -14, 1.5), dur=3., wear="f
     if rival: helm(r, n)
     return r
 def head_of(r): return lambda i: (r.bone("head", i)[1] + r.bone("head", i)[0] @ A(0, -.01, .12), .16)
-def night(n, focus, mood="tense", key=.8, sky=1., haze=None, shafts=.05, **kw):
-    st = stadium.Stadium(n, focus, mood=mood, **kw); stadium.flood(st, focus, key); stadium.shafts(st, focus, shafts); film.lens(**(dict(haze=haze) if haze else {})); return st
+def night(n, focus, mood="tense", key=.8, sky=1., haze=None, shafts=.05, late=True, **kw):          # late: the board has ticked on to 1:09 (from the third shot)
+    st = stadium.Stadium(n, focus, mood=mood, **kw); [setattr(o, "hide_render", k != 1) for k, o in enumerate(st.clock) if late]; stadium.flood(st, focus, key); stadium.shafts(st, focus, shafts); film.lens(**(dict(haze=haze) if haze else {})); return st
 def rim(p, to, e, size=1.2, col=(1, .95, .86), follow=None):
     L = bpy.data.lights.new("rim", "AREA"); L.shape = "DISK"; L.energy = e; L.size = size; L.color = col; o = link(bpy.data.objects.new("rim", L)); o.location = p; o.rotation_euler = (Vector(to) - Vector(p)).to_track_quat("-Z", "Y").to_euler(); o.visible_camera = False; return o
 def glued(n, p, to, e, size=1.4, col=(1, .93, .84)):
@@ -60,13 +60,13 @@ def body():
 # ── on the field ──
 def s0(n):
     """Straight at us, out of the pack, somebody on his heels."""
-    at = .30 + even(0, None, n) if False else .30 + np.arange(-1, n + 1) / FPS; P = Path(body(), (6.0, 4.0), 40, freq=1.95, v=7.4, ph0=.1, lean=12); night(n, (11, -1.5), "wild", near=True, grass=9.5); r = star(n, at, P); P.turf(at, .0, 2.0)
+    at = .30 + even(0, None, n) if False else .30 + np.arange(-1, n + 1) / FPS; P = Path(body(), (6.0, 4.0), 40, freq=1.95, v=7.4, ph0=.1, lean=12); night(n, (11, -1.5), "wild", late=False, near=True, grass=9.5); r = star(n, at, P); P.turf(at, .0, 2.0)
     for (x, y), q in (((3.4, 6.6), dict(freq=1.9, v=7.1, ph0=.42, lean=13)), ((7.3, 8.4), dict(freq=2.0, v=7.2, ph0=.77, lean=12))): C = Path(body(), (x, y), 42, **q); star(n, at, C, None, True); C.turf(at, .2, 1.9, 40, .5)
     f = lambda t: P.at(t); T = lambda i: .30 + i / FPS
     lit(n, lambda i: f(T(i)), P.d, P.side); film.camera(n, FPS, lambda i: f(T(i)) + P.d * (3.15 - 1.15 * film.ease({0: 0, n: 1}, i)[0, 0]) + P.side * (.75 - .5 * i / n) + A(0, 0, .42 + .30 * i / n), lambda i: f(T(i)) + P.d * .25 + A(0, 0, .98 + .10 * i / n), 30, lambda i: r.bone("head", i)[1], 2.2, 1.5, seed=2, roll=2.); return dict(n=n, head=head_of(r))
 def s1(n):
     """The board, over the heads of the people who can hardly look."""
-    st = night(n, (0, -30), "tense", near=False, grass=0, haze=(12, 220, .26, (.030, .078, .095)), posts=False); r = np.random.default_rng(4); c0, c1 = st.clock          # a second goes by
+    st = night(n, (0, -30), "tense", late=False, near=False, grass=0, haze=(12, 220, .26, (.030, .078, .095)), posts=False); r = np.random.default_rng(4); c0, c1 = st.clock          # a second goes by
     for o, on in ((c0, (0, 13)), (c1, (13, n + 2))): [(setattr(o, "hide_render", not on[0] <= f < on[1]), o.keyframe_insert("hide_render", frame=f)) for f in (-1, 0, 13)]
     for i, (nm, ac, x, y, z) in enumerate((("m1", "cheer", -1.35, .2, 0), ("f1", "shock", .25, .55, -.08), ("m2", "clap", 1.55, .1, .03), ("m5", "phone", -.55, -1.1, -.36), ("f2", "shout", .95, -1.0, -.36), ("m3", "point", -2.3, -.9, -.36), ("m6", "cheer", 2.5, -.8, -.36))): q = folk.person(nm, ac, n, FPS, 40 + i * 9, fine=1, dye=["#2c7a84", "#17454d"] if i % 2 else ["#24292c"]); o = q.objs[0]; o.location = (x + 3.6, -37.5 + y, 1.1 + z); o.rotation_euler = (0, 0, r.uniform(-.2, .2))
     Build("rail", st.m).box("conc", (0, -40.2, .35), (14, .3, 1.7)).pipe("steel", [(-7, -40.2, 1.35), (7, -40.2, 1.35)], .035).done(); rim((4, -45, 9), (0, -38, 2), 700, 3, (1, .72, .42))
