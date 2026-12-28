@@ -25,6 +25,23 @@ const KEY = "n30-consent";
 
 const BOT_RE = /bot|crawler|spider|crawling|googlebot|headlesschrome|lighthouse|slurp|facebookexternalhit/i;
 
+/* The owner's own devices: open any page with ?me=1 once (?me=0 undoes it).
+   Remembered in this browser only. */
+const ME_KEY = "n30-me";
+try {
+  const me = new URLSearchParams(window.location.search).get("me");
+  if (me === "1") localStorage.setItem(ME_KEY, "1");
+  if (me === "0") localStorage.removeItem(ME_KEY);
+} catch (e) { /* no storage */ }
+
+export function isMe() {
+  try {
+    return localStorage.getItem(ME_KEY) === "1";
+  } catch (e) {
+    return false;
+  }
+}
+
 /** Automated browsers and crawlers: no GA, no banner, no Supabase events. */
 export function isBot() {
   try {
@@ -36,8 +53,8 @@ export function isBot() {
   }
 }
 
-/** GA is configured for this build and this visitor isn't a bot. */
-export const consentEnabled = () => !!GA_ID && !isBot();
+/** GA is configured for this build and this visitor isn't a bot or the owner. */
+export const consentEnabled = () => !!GA_ID && !isBot() && !isMe();
 
 function readChoice() {
   try {

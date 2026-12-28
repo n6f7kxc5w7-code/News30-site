@@ -19,7 +19,7 @@ import { createPortal, flushSync } from "react-dom";
 import { createClient } from "@supabase/supabase-js";
 import { Analytics } from '@vercel/analytics/react';
 import { storyPath, uuidFromSlug } from "./slug.js";
-import { isBot, consentEnabled, openConsent, storyView } from "./consent.js";
+import { isBot, isMe, consentEnabled, openConsent, storyView } from "./consent.js";
 import { storyCategory } from "./category.js";
 
 /* ════════════════════════ 1 · CONFIG ═══════════════════════════════ */
@@ -109,7 +109,7 @@ const analytics = {
 
   log(event, payload) {
     try {
-      if (!supabase || isBot()) return;
+      if (!supabase || isBot() || isMe()) return;
       const p = payload && typeof payload === "object" ? payload : {};
       // story_id is a uuid column: only pipeline stories ("pub-<uuid>") fit.
       const rawStory = String(p.storyId || "").replace(/^pub-/, "");
@@ -131,10 +131,31 @@ const analytics = {
     }
   },
 
+  /** "human", once per page load: the first real tap, scroll, key press or
+      mouse movement. Autoplay causes none of these, and isTrusted drops
+      events made by scripts. No "scroll" listener: scrolling done by code
+      is trusted too; wheel and touch are how a person scrolls. */
+  watchForHuman() {
+    const types = ["pointerdown", "touchstart", "wheel", "keydown", "mousemove"];
+    const opts = { capture: true, passive: true };
+    let from = null; // a mouse that only rests over the page doesn't count
+    const seen = (e) => {
+      if (!e.isTrusted) return;
+      if (e.type === "mousemove") {
+        if (!from) from = e.screenX + "," + e.screenY;
+        if (from === e.screenX + "," + e.screenY) return;
+      }
+      types.forEach((t) => window.removeEventListener(t, seen, opts));
+      analytics.log("human", { via: e.type });
+    };
+    types.forEach((t) => window.addEventListener(t, seen, opts));
+  },
+
   /** Once per page load: where the visit came from. */
   sessionStart() {
     if (analytics.started) return;
     analytics.started = true;
+    analytics.watchForHuman();
     try {
       const params = new URLSearchParams(window.location.search);
       let referrer = null;
@@ -4452,7 +4473,7 @@ is restored when the player closes. */
       {googleOpen && <GoogleModal onPick={onGooglePick} onClose={() => setGoogleOpen(false)} />}
 
       <Toasts items={toasts} />
-      <Analytics />
+      <Analytics beforeSend={(e) => (isMe() ? null : e)} />
        
     </React.Fragment>
   );
