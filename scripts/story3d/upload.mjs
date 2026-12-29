@@ -45,6 +45,9 @@ if (!DRAFT) {
   const about = readAbout(ABOUT) || {}; console.log("[list] " + JSON.stringify({ link: "https://studio.youtube.com/video/" + id + "/edit", at: publishAt, title: tl.title, headline: story.headline, source: story.source, article: story.article_url, ...about, seconds: tl.seconds, gemini: cost ? cost.gemini.tokensUsd + cost.gemini.searchUsd : null, lines: tl.lines.map((l) => l.text) }));
   if (process.env.GITHUB_OUTPUT) await fs.appendFile(process.env.GITHUB_OUTPUT, "slot=" + nameOf(publishAt) + "\nabout=" + ABOUT + "\n");
   console.log("::notice::Uploaded (private), publishes " + osloTime(publishAt) + ": https://studio.youtube.com/video/" + id + "/edit");
+}
+// A story that was used is never picked again.
+if ((!DRAFT || APPROVED) && !/^hand:/.test(story.id)) {
   const { createClient } = await import("@supabase/supabase-js");
   const { error } = await createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY).from("published_stories").update({ showcased_at: new Date().toISOString() }).eq("id", story.id);
   if (error) throw new Error("uploaded " + id + " but could not set showcased_at: " + error.message);

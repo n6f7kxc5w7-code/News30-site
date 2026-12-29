@@ -337,7 +337,7 @@ jobs:
           echo "VIDEO-BEGIN"; base64 -w 8000 small.mp4; echo "VIDEO-END"
       - name: Upload (private draft without a date, or the approved video)
         if: inputs.upload
-        env: { DRAFT: "true", APPROVED_TITLE: "${{ inputs.approved_title }}", YOUTUBE_CLIENT_ID: "${{ secrets.YOUTUBE_CLIENT_ID }}", YOUTUBE_CLIENT_SECRET: "${{ secrets.YOUTUBE_CLIENT_SECRET }}", YOUTUBE_REFRESH_TOKEN: "${{ secrets.YOUTUBE_REFRESH_TOKEN }}" }
+        env: { DRAFT: "true", APPROVED_TITLE: "${{ inputs.approved_title }}", SUPABASE_URL: "${{ secrets.SUPABASE_URL }}", SUPABASE_SERVICE_ROLE_KEY: "${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}", YOUTUBE_CLIENT_ID: "${{ secrets.YOUTUBE_CLIENT_ID }}", YOUTUBE_CLIENT_SECRET: "${{ secrets.YOUTUBE_CLIENT_SECRET }}", YOUTUBE_REFRESH_TOKEN: "${{ secrets.YOUTUBE_REFRESH_TOKEN }}" }
         run: node scripts/story3d/upload.mjs prep story3d-video/story3d.mp4
 
   # Failed tries are counted, so a broken step is not paid for again and again
