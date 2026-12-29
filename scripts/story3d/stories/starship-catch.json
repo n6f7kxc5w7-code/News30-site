@@ -1,6 +1,6 @@
 {
  "story": {
-  "id": "hand:starship-catch",
+  "id": "ba1957f2-1377-4537-9e33-f6ef6e661c98",
   "headline": "SpaceX recovers its entire Starship launch vehicle for the first time",
   "description": "",
   "source": "Engadget",
@@ -12,7 +12,6 @@
    "Starship"
   ]
  },
- "site": "starship",
  "topic": "scale",
  "object": "rocket",
  "target": null,
