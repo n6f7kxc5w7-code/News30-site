@@ -28,7 +28,9 @@ body{width:1080px;height:1920px;overflow:hidden;background:#14262b;color:#ede9e0
 #card h1{font:700 58px/1.04 "Newsreader",Georgia,serif;margin:8px 0 22px}
 .row{margin-bottom:22px;font-family:Inter,Arial,sans-serif}.row>div:first-child{display:flex;justify-content:space-between;align-items:baseline}
 .row b{font-size:40px;font-weight:700}.row span{font-weight:700;font-size:38px}
-#rows.big .row{border-top:2px solid #f2a93b44;padding-top:10px;margin-bottom:10px}#rows.big b{font-size:36px;font-weight:600}#rows.big span{font:700 78px/1.05 "Newsreader",Georgia,serif}#rows.big .ticks{display:none}
+#rows.big .row{border-top:2px solid #f2a93b44;padding-top:10px;margin-bottom:10px}#rows.big b{font-size:36px;font-weight:600}#rows.big span{font:700 78px/1.05 "Newsreader",Georgia,serif}#rows.big .ticks{display:none}.row span{white-space:nowrap}
+/* Little room beside his head: the same card at full width, flatter. */
+#card.tight{background:#0d1b1fe6;padding:16px 30px 14px}#card.tight .kick{display:none}#card.tight h1{font-size:46px;margin:0 0 10px}#card.tight #rows.big .row{padding-top:4px;margin-bottom:4px}#card.tight #rows.big b{font-size:40px}#card.tight #rows.big span{font-size:66px}
 .note{font-size:25px;color:#a9bbba}
 #head{position:absolute;left:60px;top:330px;width:880px;background:#14262bf2;border-left:10px solid #f2a93b;padding:34px 40px 32px;border-radius:0 6px 6px 0}
 #head p{font:700 66px/1.06 "Newsreader",Georgia,serif;margin:14px 0 18px}#head .note{font-size:28px}
@@ -59,7 +61,8 @@ let cardSet=false;
 function clearOfFace(){
   if(cardSet)return;cardSet=true;const c=$("#card"),top=318,low=1150,gap=22,heads=T.shots.filter(s=>s.run).flatMap(s=>Array.from({length:s.frames},(_,i)=>(TR[s.frame0+i]||[])[3])).filter(h=>h&&h[1]+h[2]>top/1920&&h[1]-h[2]<low/1920);
   let a=top,b=low;if(heads.length){const t=Math.min(...heads.map(h=>h[1]-h[2]))*1920-gap,e=Math.max(...heads.map(h=>h[1]+h[2]))*1920+gap;if(low-e>=t-top)a=e;else b=t}
-  c.style.top=a+"px";const k=Math.min(1,(b-a)/c.offsetHeight);c.style.transformOrigin="0 0";c.dataset.k=k;
+  c.style.top=a+"px";if(c.offsetHeight>b-a)c.classList.add("tight");
+  let k=1;while(k>.5&&c.offsetHeight*k>b-a){k-=.02;c.style.width=Math.round(880/k)+"px"}c.style.transformOrigin="0 0";c.dataset.k=k;
   window.cardAt={top:a,bottom:a+c.offsetHeight*k,size:k,heads:heads.length};
 }
 // Captions: 1-3 words at a time, big; each word turns amber as it is said.
