@@ -66,6 +66,7 @@ def lens(sc, k, samples):
     n = add(g, "CompositorNodeGlare"); g.links.new(mx, n.inputs["Image"]); n.inputs["Type"].default_value = "Bloom"
     for q, x in (("Threshold", 1.1), ("Strength", .40), ("Size", .5)): n.inputs[q].default_value = x
     g.links.new(n.outputs[0], add(g, "NodeGroupOutput").inputs[0])
+    colours.mood(sc, "place", colours.FROM)          # once more, now that the lens is there
 
 def build(name, night=False, look=None, move=None, seconds=3., fps=12, runner=True, new=True):
     """→ (kit, scene, camera): everything in place, ready to tick."""

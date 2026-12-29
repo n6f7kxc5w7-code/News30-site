@@ -30,3 +30,7 @@ Two hero videos, staged, acted and filmed by hand: `ankle.py` (sport) and `rocke
 - Slow motion is more moments, never stretched frames (`ramp()`).
 - A garment that folds double can show its inside: trace the point with a ray before changing the light.
 - No motion capture: the free libraries we can reach are not CC0. Everything is keyed by hand.
+
+## Colours
+
+`vivid.py` changes a finished scene: Khronos PBR Neutral, a hero colour for the place, lamps in opposite colours, blue x-rays. A video opens at strength 3 and ends at strength 1 (`strength()` in `../look.py`). A film file names its places in `WHERE`; a new place needs a line in `PLACE`. `HQ_VIVID=0` = the old look.

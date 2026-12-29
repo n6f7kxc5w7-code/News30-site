@@ -15,7 +15,8 @@ import colorsys, os
 import bpy
 LEVEL = int(os.environ.get("STORY_LOOK", "3"))
 FROM, TO = 3., 1.                                              # strength of the first and of the last 3D shot
-VIEW, EXPOSURE = "Khronos PBR Neutral", .35
+VIEW = "Khronos PBR Neutral"
+EXPOSURE, DEPTH = (.12, .40), (.96, 1.13)                     # brightness, and how far colours stand from grey in the light itself: at strength 1, at strength 3
 lin = lambda h: tuple(((c / 12.92) if c <= .04045 else ((c + .055) / 1.055) ** 2.4) for c in (int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)))
 base = lambda s: s.split(".")[0]
 
@@ -119,7 +120,7 @@ def ours():
 def apply(sc, place):
     if not LEVEL: return
     fam = HERO.get(place or "football", "blue"); cool, tint, amount, rim, other = FAMILY[fam]; sc["look_rim"], sc["look_other"] = rim, other
-    v = sc.view_settings; v.view_transform, v.look, v.exposure = VIEW, "None", EXPOSURE; DIALS.clear(); HURT.clear(); mine, rival = ours()
+    v = sc.view_settings; v.view_transform, v.look, v.exposure = VIEW, "None", EXPOSURE[1]; DIALS.clear(); HURT.clear(); mine, rival = ours()
     env = _step("look place", cool / 360, 1.75, .92, lin(tint), amount); glow = _step("look light", cool / 360, 1.7, 1.); warm = fam in ("home", "gold", "amber", "red", "fire", "flesh"); hero = _step("look runner", .535 if warm else .50, 2.4, 1.6); suit = _step("look suit", .535 if warm else .522, 2.0, 8., cap=.93, cut=(.55, .58, .68, .72));          # under warm lamps a turquoise needs more blue to stay one
     foe = _step("look rival", None, 1.9, 1.5); skin = _step("look skin", cool / 360, 1.12, 1.08, cap=.72)
     lab = _step("look lab", .60, 1.9, .9, lin("#2F6BFF"), .7); labglow = _step("look labglow", .575, 1.8, 1.1)
@@ -168,6 +169,16 @@ def apply(sc, place):
         if o.type != "LIGHT" or base(o.data.name) in ("key", "rim", "fill"): continue
         h, s, w = colorsys.rgb_to_hsv(*o.data.color); h = cool / 360 if .42 < h < .60 and s > .08 else h; o.data.color = colorsys.hsv_to_rgb(h, 1 - (1 - s) ** (1.15 if warm and h < .2 else 2.), w)
     sc["look_power"] = 0.; mood(sc, "place", FROM)
+def _depth(sc, k):
+    """The last step of the lens. It works on light, before the view transform, so highlights keep their detail."""
+    g = sc.compositing_node_group
+    if not g: return
+    n = g.nodes.get("look")
+    if not n:
+        out = next(q for q in g.nodes if q.type == "GROUP_OUTPUT").inputs[0]
+        if not out.links: return
+        src = out.links[0].from_socket; n = g.nodes.new("CompositorNodeHueSat"); n.name = "look"; g.links.new(src, n.inputs["Image"]); g.links.new(n.outputs[0], out)
+    n.inputs["Saturation"].default_value = k
 def mood(sc, which, power=None, hurt=True):
     """Two rim lights in opposite colours; the front stays neutral, so grey stays grey."""
     if not LEVEL: return
@@ -175,7 +186,7 @@ def mood(sc, which, power=None, hurt=True):
     if power is not None and power != sc.get("look_power"):
         sc["look_power"] = power; w = (power - 1) / 2
         for v, lo, hi in DIALS: v.default_value = lo + (hi - lo) * w
-    w = .55 + .45 * (sc.get("look_power", FROM) - 1) / 2; soft = lambda c: tuple(1 + (x - 1) * w for x in lin(c))
+    w = (sc.get("look_power", FROM) - 1) / 2; _depth(sc, DEPTH[0] + (DEPTH[1] - DEPTH[0]) * w); sc.view_settings.exposure = EXPOSURE[0] + (EXPOSURE[1] - EXPOSURE[0]) * w; w = .55 + .45 * w; soft = lambda c: tuple(1 + (x - 1) * w for x in lin(c))
     rim, other = LAB if which == "lab" else (sc.get("look_rim", ORANGE), sc.get("look_other", BLUE))
     for l in bpy.data.lights:
         n = base(l.name)

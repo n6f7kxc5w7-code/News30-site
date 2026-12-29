@@ -24,10 +24,10 @@ PLACE = {
         sky=((.016, .055, .230), (.0025, .012, .075), (.030, .060, .190)), haze=(.30, (.010, .036, .150)),
         lamps={"flood": ((.95, .97, 1), .74), "spill": ((1, .82, .60), 1.0), "key": ((1, .97, .94), 1.9), "edge": ((1, .27, .02), 3.2), "edge2": ((.08, .45, 1), 230.), "glow": ((1, .62, .25), .7), "rim": 1.3}),
     # Hero: the orange of flame and floodlight, against a deep blue sky and blue steel.
-    "pad": dict(mats={"person": (0, 1.3, 1.1), "lamp": (0, 1.1, 1.)}, dye={"hq_concrete": (.50, .70, 1.35)},
+    "pad": dict(mats={"person": (0, 1.3, 1.1), "lamp": (0, 1.1, 1.)}, dye={"hq_concrete": (.78, .88, 1.14)},
         sky=((.030, .080, .30), (.004, .018, .11), (.050, .080, .24)), haze=(.45, (.014, .045, .17)),
-        lamps={"key": ((1, .97, .94), 1.3), "edge": ((1, .30, .035), 2.4), "edge2": ((.08, .45, 1), 150.), "rim": 1.5}),
-    # Hero: royal blue walls. Against them: warm wood and lamps.
+        lamps={"key": ((1, .97, .94), 1.3), "edge": ((1, .30, .035), 2.4), "edge2": ((.08, .45, 1), 90.), "rim": 1.5}),
+    # Hero: the turquoise of his own team. Against it: warm wood and lamps.
     "locker": dict(mats={"person": (0, 1.25, 1.1), "hq_oak": (-4, 1.35, 1.1), "lamp": (0, 1., 1.)}, dye={"hq_concrete": (.70, .84, 1.2)},
         sky=((.02, .05, .16),) * 3, haze=(.35, (.012, .035, .11)),
         lamps={"key": ((1, .96, .92), 1.25), "edge": ((1, .36, .06), 2.2), "edge2": ((.08, .45, 1), 120.), "rim": 1.4}),
