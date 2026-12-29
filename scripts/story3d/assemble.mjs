@@ -34,7 +34,7 @@ const total = Math.round(tl.seconds * tl.fps); const t0 = Date.now();
 try {
   const page = await browser.newPage({ viewport: { width: 1080, height: 1920 }, deviceScaleFactor: 1 });
   const errors = []; page.on("pageerror", (e) => errors.push(e.message));
-  const data = JSON.stringify({ tl, track }).replace(/</g, "\\u003c");
+  const data = JSON.stringify({ tl, track, vivid: Number(process.env.HQ_VIVID || track.look || 0) }).replace(/</g, "\\u003c");
   const html = (await fs.readFile(fileURLToPath(new URL("./overlay.html", import.meta.url)), "utf8")).replace("</head>", () => "<script>window.DATA=" + data + "</script></head>");
   await page.setContent(html, { waitUntil: "networkidle", timeout: 60000 });
   const fonts = await page.evaluate(async () => { const f = ["700 40px Newsreader", "700 40px 'IBM Plex Sans'", "600 40px 'IBM Plex Mono'", "700 40px Inter"]; await Promise.all(f.map((x) => document.fonts.load(x))); return f.every((x) => document.fonts.check(x)); });
@@ -57,7 +57,9 @@ if (only) process.exit(0);
 const audio = path.join(work, "a.m4a"); const r = await mix({ tl, voice: path.join(prep, tl.narration), speech: tl.lines.map((l) => [l.at, l.at + l.dur]), out: audio, work });
 console.log("[story3d] sound:", r.lufs, "LUFS,", r.peak, "dBTP, music", r.musicUnderVoice, "dB under the voice,", r.cues.length, "effects; music:", JSON.stringify(r.recipe));
 console.log("[story3d] cues:", r.cues.map((c) => c.t.toFixed(2) + " " + c.name).join(", "));
-await exec(ffmpeg, ["-hide_banner", "-loglevel", "error", "-y", "-framerate", String(tl.fps), "-i", path.join(work, "%05d.jpg"), "-i", audio, "-map", "0:v", "-map", "1:a", "-vf", "unsharp=5:5:0.45:5:5:0", "-c:v", "libx264", "-preset", "slow", "-crf", "16", "-pix_fmt", "yuv420p", "-r", String(tl.fps), "-c:a", "copy", "-t", String(tl.seconds), "-movflags", "+faststart", outFile], { maxBuffer: 1 << 24 });
+// The pictures are JPEG (BT.601, full range). An HD video is read as BT.709, so it is converted and says so;
+// without that YouTube guesses, and every colour shifts. aq-mode 3 gives dark skies more bits: no banding.
+await exec(ffmpeg, ["-hide_banner", "-loglevel", "error", "-y", "-framerate", String(tl.fps), "-i", path.join(work, "%05d.jpg"), "-i", audio, "-map", "0:v", "-map", "1:a", "-vf", "scale=in_color_matrix=bt601:in_range=full:out_color_matrix=bt709:out_range=limited:flags=accurate_rnd+full_chroma_int,unsharp=5:5:0.45:5:5:0,format=yuv420p,setparams=range=limited:color_primaries=bt709:color_trc=bt709:colorspace=bt709", "-c:v", "libx264", "-preset", "slow", "-crf", "16", "-x264-params", "aq-mode=3", "-pix_fmt", "yuv420p", "-color_range", "tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-r", String(tl.fps), "-c:a", "copy", "-t", String(tl.seconds), "-movflags", "+faststart", outFile], { maxBuffer: 1 << 24 });
 const info = await probe(outFile); const { size } = await fs.stat(outFile);
 if (!info.hasAudio || Math.abs(info.seconds - tl.seconds) > 0.5) throw new Error("bad output: " + JSON.stringify(info));
 // Six stills for the quality check (qc.mjs), and to look at afterwards.

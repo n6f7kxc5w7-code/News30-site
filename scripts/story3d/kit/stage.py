@@ -13,6 +13,7 @@ import bpy
 from mathutils import Vector, Matrix
 from .core import *
 from . import core, people, moves, load
+import look as colours
 load.all_()
 
 def world(sc, k):
@@ -60,11 +61,12 @@ Kit.act, Kit.view, Kit.mood = _act, _view, lambda k: (k.sky_["amb"], k.key["powe
 def lens(sc, k, samples):
     """The same film look as render.py."""
     r, c = sc.render, sc.cycles; r.engine = "CYCLES"; c.device = "CPU"; c.samples = samples; c.use_adaptive_sampling = True; c.adaptive_threshold = .06; c.adaptive_min_samples = 3; c.use_denoising = True; c.denoiser = "OPENIMAGEDENOISE"; c.denoising_quality = "BALANCED"; c.denoising_prefilter = "FAST"; c.max_bounces = 3; c.diffuse_bounces = 1; c.glossy_bounces = 1; c.transmission_bounces = 0; c.transparent_max_bounces = c.min_transparent_bounces = SEE; c.sample_clamp_indirect = 3; c.sample_clamp_direct = 12; c.caustics_reflective = c.caustics_refractive = False; r.use_persistent_data = True
-    v = sc.view_settings; v.view_transform = "AgX"; v.look = "AgX - High Contrast"; v.exposure = .35; r.image_settings.file_format = "JPEG"; r.image_settings.quality = 92; sc.view_layers[0].pass_alpha_threshold = 1.; sc.view_layers[0].use_pass_mist = sc.view_layers[0].use_pass_z = True; ms = sc.world.mist_settings; ms.falloff = "LINEAR"; a, dep, amt, col = k.haze; ms.start, ms.depth = a, dep
+    v = sc.view_settings; v.view_transform = "AgX"; v.look = "AgX - High Contrast"; v.exposure = .35; sc["look_place"] = k.name; colours.apply(sc, k.name); r.image_settings.file_format = "JPEG"; r.image_settings.quality = 92; sc.view_layers[0].pass_alpha_threshold = 1.; sc.view_layers[0].use_pass_mist = sc.view_layers[0].use_pass_z = True; ms = sc.world.mist_settings; ms.falloff = "LINEAR"; a, dep, amt, col = k.haze; ms.start, ms.depth = a, dep
     g = bpy.data.node_groups.new("lens", "CompositorNodeTree"); g.interface.new_socket("Image", in_out="OUTPUT", socket_type="NodeSocketColor"); sc.compositing_node_group = g; r.compositor_device = "CPU"; r.use_compositing = True; rl = add(g, "CompositorNodeRLayers"); far = add(g, "ShaderNodeMath", {0: rl.outputs["Mist"], 1: amt}, operation="MULTIPLY"); near = add(g, "ShaderNodeMath", {0: rl.outputs["Depth"], 1: 5900.}, operation="LESS_THAN"); far = add(g, "ShaderNodeMath", {0: far.outputs[0], 1: near.outputs[0]}, operation="MULTIPLY"); mx = mixc(g, far.outputs[0], rl.outputs["Image"], srgb(col))
     n = add(g, "CompositorNodeGlare"); g.links.new(mx, n.inputs["Image"]); n.inputs["Type"].default_value = "Bloom"
     for q, x in (("Threshold", 1.1), ("Strength", .40), ("Size", .5)): n.inputs[q].default_value = x
     g.links.new(n.outputs[0], add(g, "NodeGroupOutput").inputs[0])
+    colours.mood(sc, "place", colours.FROM)          # once more, now that the lens is there
 
 def build(name, night=False, look=None, move=None, seconds=3., fps=12, runner=True, new=True):
     """→ (kit, scene, camera): everything in place, ready to tick."""
