@@ -329,6 +329,10 @@ jobs:
       - run: npm install @supabase/supabase-js ffmpeg-static --no-save
       - uses: actions/download-artifact@v4
         with: { pattern: "{prep,story3d-video}", run-id: "${{ inputs.video_from }}", github-token: "${{ github.token }}" }
+      # A video put together again (frames_from) has its script and sources in the run that drew the frames.
+      - if: inputs.frames_from
+        uses: actions/download-artifact@v4
+        with: { name: prep, path: prep, run-id: "${{ inputs.frames_from }}", github-token: "${{ github.token }}" }
       - name: The video in the log (base64 MP4, smaller file, same picture size)
         if: ${{ !inputs.approved_title }}
         run: |
