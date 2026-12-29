@@ -242,4 +242,5 @@ def s14(n):
     q = q_(n); eye = lambda i: A(1.95 - 2.05 * q(i), -41.05 + .30 * q(i), 1.16 + .10 * q(i)); pad.Pad(n); r = runner(tells(), TIME(n, .25), 0, (.35, -37.9, 0)); crew(n, [(-2.3, -34.2, "gaze"), (-3.3, -34.9, "talk", -70), (3.2, -32.5, "gaze"), (-1.2, -30.5, "phone"), (4.4, -33.4, "point"), (-5.6, -31.5, "tablet", 160), (2.0, -28.6, "gaze")], 10); vents(n, eye, 15.); keyed(n, (.35, -37.9, 1.3), (0, -1, 0), (1, 0, 0), 1.35)
     film.camera(n, FPS, eye, lambda i: A(.30 + .06 * q(i), -37.4, 1.46 + .06 * q(i)), 33, lambda i: r.bone("head", i)[1], 3.2, 1.2, seed=26, roll=1.); return dict(n=n, head=head_of(r))
 SHOTS = {i: globals()["s%d" % i] for i in range(15)}
+WHERE = {i: "lab" if i in (11, 12) else "pad" for i in range(15)}
 WEIGHT = {0: 1.2, 1: 1.0, 2: 1.0, 3: 1.7, 4: .7, 5: .9, 6: 1.6, 7: 4.9, 8: .8, 9: .45, 10: .7, 11: 1.1, 12: 2.1, 13: 2.8, 14: 1.6}          # how long a frame takes (measured, x 100 s at half size)

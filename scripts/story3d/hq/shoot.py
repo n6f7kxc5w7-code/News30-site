@@ -27,8 +27,9 @@ for i in sorted({there[f] for f in fr}):
     t0 = time.time(); bpy.ops.wm.read_factory_settings(use_empty=True)
     import mat, actor, film, fx
     for m in (mat.reset, actor._pm.clear, fx._m.clear, actor.fresh): m()
-    sc = bpy.context.scene; sc.world = bpy.data.worlds.new("w"); sh = shots[i]; sc.render.fps = tl["fps"]; film.look(samples, 0, (tl["width"] * scale // 100, tl["height"] * scale // 100), noise=noise); got = film_.SHOTS[i](sh["frames"]); vivid.LEVEL and vivid.apply(getattr(film_, "WHERE", {}).get(i) or ("lab" if sh.get("set") == "lab" else "stadium")); print("[hq] shot %d built in %.0fs" % (i, time.time() - t0), flush=True)
+    sc = bpy.context.scene; sc.world = bpy.data.worlds.new("w"); sh = shots[i]; sc.render.fps = tl["fps"]; film.look(samples, 0, (tl["width"] * scale // 100, tl["height"] * scale // 100), noise=noise); got = film_.SHOTS[i](sh["frames"]); vivid.LEVEL and vivid.apply(getattr(film_, "WHERE", {}).get(i) or ("lab" if sh.get("set") == "lab" else "stadium"), vivid.strength([q for j, q in enumerate(shots) if j in film_.SHOTS], [j for j in range(len(shots)) if j in film_.SHOTS].index(i))); print("[hq] shot %d built in %.0fs" % (i, time.time() - t0), flush=True)
     for f in [f for f in fr if there[f] == i]:
         if time.time() - START > LIMIT: print("[hq] time is up at frame", f, flush=True); break
         k = f - sh["frame0"]; t1 = time.time(); sc.frame_set(k); sc.render.image_settings.file_format = "JPEG"; sc.render.image_settings.quality = 97; sc.render.filepath = os.path.join(out, "f%05d.jpg" % f); bpy.ops.render.render(write_still=True); track[f] = film.where(got, k); print("[hq] frame %d %.0fs" % (f, time.time() - t1), flush=True)
+if track and vivid.LEVEL: track["look"] = vivid.LEVEL          # tells overlay.html to leave the colours alone
 if track: json.dump(track, open(os.path.join(out, "track-%d.json" % (fr[0] if fr else 0)), "w"))

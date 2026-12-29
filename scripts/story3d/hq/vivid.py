@@ -1,13 +1,14 @@
 """The colour standard: strong, clean colour, made in the render.
 
-    vivid.apply("stadium", 2)      # after the scene is built; 1 vibrant, 2 very vibrant, 3 maximum
+    vivid.apply("stadium", 2.4)    # after the scene is built; 1 vibrant, 2 very vibrant, 3 maximum
 
 It changes a finished scene in five ways: the view transform, the colours of the
 materials, the colour of the lamps, the sky, and the haze. Every place has one
 hero colour and the colour opposite it; the Runner is never dyed like his
 surroundings. Can be called again with another strength (the test pictures do)."""
-import os, bpy
-LEVEL = int(os.environ.get("HQ_VIVID", "0"))
+import math, os, bpy
+from look import strength          # the owner's choice: from 3 in the first shot down to 1 in the last
+LEVEL = int(os.environ.get("HQ_VIVID", "3"))          # 0 = the old film look
 VIEW = os.environ.get("HQ_VIEW", "Khronos PBR Neutral")
 K = {1: .36, 2: 1., 3: 1.8}
 DEPTH = {1: .92, 2: 1.02, 3: 1.14}          # how far colours stand from grey in the light itself, before the view transform
@@ -22,6 +23,14 @@ PLACE = {
     "stadium": dict(mats={"turfbed": (16, 1.26, 1.72), "blade": (16, 1.24, 1.78), "lamp": (0, 1., 1.), "person": (0, 1.35, 1.15), "led:cool": (34, 1.3, 1.2), "led:warm": (-4, 1.1, 1.5), "ledt": (0, 1.1, 1.2)}, dye={"hq_concrete": (.30, .66, 1.45), "hq_paint": (.50, .78, 1.35)},
         sky=((.016, .055, .230), (.0025, .012, .075), (.030, .060, .190)), haze=(.30, (.010, .036, .150)),
         lamps={"flood": ((.95, .97, 1), .74), "spill": ((1, .82, .60), 1.0), "key": ((1, .97, .94), 1.9), "edge": ((1, .27, .02), 3.2), "edge2": ((.08, .45, 1), 230.), "glow": ((1, .62, .25), .7), "rim": 1.3}),
+    # Hero: the orange of flame and floodlight, against a deep blue sky and blue steel.
+    "pad": dict(mats={"person": (0, 1.3, 1.1), "lamp": (0, 1.1, 1.)}, dye={"hq_concrete": (.50, .70, 1.35)},
+        sky=((.030, .080, .30), (.004, .018, .11), (.050, .080, .24)), haze=(.45, (.014, .045, .17)),
+        lamps={"key": ((1, .97, .94), 1.3), "edge": ((1, .30, .035), 2.4), "edge2": ((.08, .45, 1), 150.), "rim": 1.5}),
+    # Hero: royal blue walls. Against them: warm wood and lamps.
+    "locker": dict(mats={"person": (0, 1.25, 1.1), "hq_oak": (-4, 1.35, 1.1), "lamp": (0, 1., 1.)}, dye={"hq_concrete": (.70, .84, 1.2)},
+        sky=((.02, .05, .16),) * 3, haze=(.35, (.012, .035, .11)),
+        lamps={"key": ((1, .96, .92), 1.25), "edge": ((1, .36, .06), 2.2), "edge2": ((.08, .45, 1), 120.), "rim": 1.4}),
     # Hero: electric blue. Against it: amber for strain, coral-red for the injury, and nothing else warm.
     "lab": dict(mats={"labfloor": (34, 1.7, .42), "ghost": (14, 1.7, 1.35), "ghost:warm": (172, 1.2, .9), "lampA": (205, .85, .9), "lampW": (175, 6., .9), "lampC": (12, 1.5, 1.2), "dust": (185, 1.5, 1.), "screen": (10, 1.5, 1.3), "hq_brushed": (34, 1.7, .6)}, glow={"labfloor": 192},
         sky=((.006, .018, .085),) * 3, haze=(.42, (.004, .016, .085)),
@@ -113,16 +122,19 @@ def depth(k):
         out = next(q for q in g.nodes if q.type == "GROUP_OUTPUT").inputs[0]; src = out.links[0].from_socket; n = g.nodes.new("CompositorNodeHueSat"); n.name = "vivid"; g.links.new(src, n.inputs["Image"]); g.links.new(n.outputs[0], out)
     n.inputs["Saturation"].default_value = k
 
+def at(table, x):
+    """The value between two strengths."""
+    a = min(2, max(1, math.floor(x))); return table[a] + (table[a + 1] - table[a]) * (x - a)
 def apply(place, level=None, view=None):
     level = LEVEL if level is None else level
     if not level: return
-    P, sc = PLACE[place], bpy.context.scene; k = P.get("k", K).get(level, K[level]); v = sc.view_settings; how = (view or VIEW).split(" + "); v.view_transform = how[0]; v.look = how[1] if len(how) > 1 else "None"
+    P, sc = PLACE[place], bpy.context.scene; k = at({**K, **P.get("k", {})}, level); v = sc.view_settings; how = (view or VIEW).split(" + "); v.view_transform = how[0]; v.look = how[1] if len(how) > 1 else "None"
     v.exposure = P.get("exposure", 0.)
     T = {**COMMON, **P["mats"], **RUNNER}
     for m in bpy.data.materials:
         if not m.node_tree or not m.users: continue
         n = base(m.name)
-        if n.startswith("lig"): fibres(m, k); continue
+        if n.startswith("lig") and any(q.type == "VALTORGB" for q in m.node_tree.nodes): fibres(m, k); continue
         if n in P.get("dye", {}): dye(m, lerp((1, 1, 1), P["dye"][n], min(1.15, .35 + .65 * k)))
         if n in GLASS: tissue(m, *GLASS[n], k); continue
         if n == "person" and _skin(m): n = "person:skin"
@@ -133,7 +145,7 @@ def apply(place, level=None, view=None):
             e = next(q for q in m.node_tree.nodes if q.type == "EMISSION"); lk = e.inputs["Color"].links; c = lk[0].from_node.inputs["Color"].default_value if lk else e.inputs["Color"].default_value; n = ("led:warm" if n != "hq_glow" else "lamp") if c[0] > c[2] else "led:cool"
         if n == "ghost" and any(i.type == "RGBA" and not i.links and i.default_value[0] > i.default_value[2] * 1.5 for q in m.node_tree.nodes for i in q.inputs): n = "ghost:warm"          # an amber outline would look like strain
         h, s, b = T.get(n, (0, 1., 1.) if n.startswith(("hair", "shoes")) else (0, 1.35, 1.))
-        grade(m, h * (1 if n == "ghost:warm" else min(1, .6 + .4 * k)), 1 + (s - 1) * (min(k, 1.3) if n == "person:skin" else k), 1 + (b - 1) * min(k, 1.5), P.get("glow", {}).get(n))
+        grade(m, h * (1 if n == "ghost:warm" else min(1, .6 + .4 * k)), 1 + (s - 1) * (min(k, 1.) if n == "person:skin" else k), 1 + (b - 1) * min(k, 1.5), P.get("glow", {}).get(n))
         if n in RUNNER:
             for q in m.node_tree.nodes:
                 if q.type == "BSDF_PRINCIPLED": q.inputs["Sheen Weight"].default_value = 0          # white fluff would bleach the shirt in the rim light
@@ -144,7 +156,7 @@ def apply(place, level=None, view=None):
                     if c[1] > c[0] * 1.8 and c[2] > c[0] * 1.8: r.inputs[6].default_value = (*lerp(c, (.030, .075, .34), min(1, .7 + .3 * k)), 1)
                 if r.type == "VALTORGB" and len(r.color_ramp.elements) == len(CROWD):
                     for i, (e, c) in enumerate(zip(r.color_ramp.elements, CROWD)): e.color = (*lerp(_keep(m, "c%d" % i, tuple(e.color)[:3]), _lin(c), min(1, k)), 1)
-    lamps(P, k); sky(P, k); haze(P, k); depth(DEPTH[level])
+    lamps(P, k); sky(P, k); haze(P, k); depth(at(DEPTH, level))
 def _lin(h): return tuple(((c / 12.92) if c <= .04045 else ((c + .055) / 1.055) ** 2.4) for c in (int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)))
 # A crowd in warm colours with dark blue between them: everything his shirt is not.
 CROWD = ["#1b2450", "#f0642a", "#2f4bb0", "#f7efe2", "#16204a", "#e03a2c", "#2a3a86", "#ff7a30", "#3a2f86", "#ffffff", "#1c2140", "#3a72ea", "#f3e3cc", "#c22c3c", "#24306a", "#2a56c0"]

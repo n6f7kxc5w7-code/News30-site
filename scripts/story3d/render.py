@@ -5,14 +5,14 @@
 frames: optional comma list of video frame numbers, for quick previews.
 Frozen frames are not drawn twice, and the end card has no 3D: the overlay
 repeats or draws those. A video can be filmed in several places: the set of one
-place is built, its frames are drawn, then comes the next one. The look: AgX with high contrast, real motion blur
+place is built, its frames are drawn, then comes the next one. The look: strong, clean colours (look.py), real motion blur
 and depth of field, bloom, lens ghosts from the floodlights and haze that
 grows with distance. Vignette, grain and the colour of each set come later
 (overlay.html), so a change there needs no new render.
 """
 import json, os, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import bpy, scene
+import bpy, scene, look
 from bl import add, srgb
 
 A = sys.argv; tl = json.load(open(A[1])); out = A[2]; part, parts = int(A[3]), int(A[4])
@@ -21,6 +21,8 @@ want = [int(x) for x in A[7].split(",")] if len(A) > 7 else None
 only = {i for i, s in enumerate(tl["shots"]) for f in want if s["frame0"] <= f < s["frame0"] + s["frames"]} if want else None
 # Which frames have a 3D picture, and in which place each is filmed.
 shot3d = [s for s in tl["shots"] if s["kind"] in scene.KINDS]; frames = {f: scene.place_of(tl, s) for s in shot3d for f in range(s["frame0"], s["frame0"] + s["frames"] - s.get("freeze", 0))}
+# How strong the colours are, and whether what we look at is hurt (coral-red) or still holds (amber).
+power = {f: (look.strength(shot3d, i), not (s["kind"] in ("scan", "organ", "engine") or s["kind"] == "xray" and not s.get("after"))) for i, s in enumerate(shot3d) for f in range(s["frame0"], s["frame0"] + s["frames"])}
 mine = [f for f in sorted(frames) if f in want] if want else sorted(frames)[part::parts]
 # The first part also writes down where the labels point, for the whole video.
 todo = list(dict.fromkeys(frames[f] for f in (sorted(frames) if part == 0 and not want else mine)))
@@ -34,6 +36,7 @@ def ready(sc, place):
     if sc.get("see_through"): c.min_transparent_bounces = sc["see_through"]; sc.view_layers[0].pass_alpha_threshold = 1.     # library sets: smoke is no wall for the haze
     r.use_persistent_data = True; r.use_motion_blur = True; r.motion_blur_shutter = .5
     sc.view_settings.view_transform = "AgX"; sc.view_settings.look = "AgX - High Contrast"; sc.view_settings.exposure = .35
+    sc["look_place"] = place or tl.get("look") or "football"; look.apply(sc, sc["look_place"])          # strong colours (look.py)
     r.image_settings.file_format = "JPEG"; r.image_settings.quality = 95
 
     # ── lens: haze, bloom, ghosts, a trace of colour fringing ──
@@ -49,8 +52,8 @@ def ready(sc, place):
     if place and place not in scene.places.MOOD:      # a set of the asset library brings its own haze
         from kit import stage; a_, d_, k_, c_ = stage.LIB.haze; HAZE["place"] = (a_, d_, k_, srgb(c_), .40, 0.)
         vl.use_pass_z = True; near = add(g, "ShaderNodeMath", {0: rl.outputs["Depth"], 1: 5900.}, operation="LESS_THAN"); g.links.new(add(g, "ShaderNodeMath", {0: far.outputs[0], 1: near.outputs[0]}, operation="MULTIPLY").outputs[0], mx.inputs[0])
-    def mood(s):
-        a, d, k, col, b, gh = HAZE[s]; ms.start, ms.depth = a, d; far.inputs[1].default_value = k; mx.inputs[7].default_value = (*col, 1); bloom.inputs["Strength"].default_value = b; ghost.inputs["Strength"].default_value = gh; ghost.mute = gh == 0
+    def mood(s, *power):
+        a, d, k, col, b, gh = HAZE[s]; col, k = look.haze(col, k); look.mood(sc, s, *power); ms.start, ms.depth = a, d; far.inputs[1].default_value = k; mx.inputs[7].default_value = (*col, 1); bloom.inputs["Strength"].default_value = b; ghost.inputs["Strength"].default_value = gh; ghost.mute = gh == 0
     return mood
 
 for place in todo:
@@ -58,8 +61,9 @@ for place in todo:
     if not own: continue
     mood = ready(sc, place); r = sc.render
     for g_ in own:
-        t = time.time(); sc.frame_set(at[g_]); tick(at[g_]); mood(sc.get("set", "place")); r.filepath = os.path.join(out, "f%05d.jpg" % g_); bpy.ops.render.render(write_still=True); took.append(time.time() - t)
+        t = time.time(); sc.frame_set(at[g_]); tick(at[g_]); mood(sc.get("set", "place"), *power[g_]); r.filepath = os.path.join(out, "f%05d.jpg" % g_); bpy.ops.render.render(write_still=True); took.append(time.time() - t)
         print("[story3d] frame %d %.1fs" % (g_, took[-1]), flush=True)
 if want and os.path.exists(os.path.join(out, "track.json")): track = {**json.load(open(os.path.join(out, "track.json"))), **{str(k): v for k, v in track.items()}}
+if look.LEVEL: track["look"] = look.LEVEL          # tells overlay.html to leave the colours alone
 if part == 0: json.dump(track, open(os.path.join(out, "track.json"), "w"))
 if took: print("[story3d] PART %d: %d frames, %.1fs a frame on average, %.0fs in all" % (part, len(took), sum(took) / len(took), time.time() - t0), flush=True)

@@ -34,7 +34,7 @@ const total = Math.round(tl.seconds * tl.fps); const t0 = Date.now();
 try {
   const page = await browser.newPage({ viewport: { width: 1080, height: 1920 }, deviceScaleFactor: 1 });
   const errors = []; page.on("pageerror", (e) => errors.push(e.message));
-  const data = JSON.stringify({ tl, track, vivid: Number(process.env.HQ_VIVID || 0) }).replace(/</g, "\\u003c");
+  const data = JSON.stringify({ tl, track, vivid: Number(process.env.HQ_VIVID || track.look || 0) }).replace(/</g, "\\u003c");
   const html = (await fs.readFile(fileURLToPath(new URL("./overlay.html", import.meta.url)), "utf8")).replace("</head>", () => "<script>window.DATA=" + data + "</script></head>");
   await page.setContent(html, { waitUntil: "networkidle", timeout: 60000 });
   const fonts = await page.evaluate(async () => { const f = ["700 40px Newsreader", "700 40px 'IBM Plex Sans'", "600 40px 'IBM Plex Mono'", "700 40px Inter"]; await Promise.all(f.map((x) => document.fonts.load(x))); return f.every((x) => document.fonts.check(x)); });
