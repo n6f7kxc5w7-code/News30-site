@@ -111,16 +111,26 @@ async function pick() {
   await nothing("no story passed the checks");
 }
 
+/** Is the story on our own site, too? Then the description links to it.
+ *  "site": words from the headline that only this story has. */
+async function onSite({ story, site }) {
+  if (!site || !process.env.SUPABASE_URL) return story;
+  const { createClient } = await import("@supabase/supabase-js");
+  const { data, error } = await createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY).from("published_stories").select("id, headline, created_at").eq("status", "ready").ilike("headline", "%" + site + "%").gte("created_at", new Date(Date.parse(story.article_published) - 864e5).toISOString()).order("created_at", { ascending: true }).limit(8);
+  if (error) throw new Error("could not look for the story on the site: " + error.message);
+  for (const d of data) log("on our site:", d.created_at.slice(0, 16), d.id, d.headline); if (!data.length) log("on our site: nothing about", site);
+  return story;
+}
 /** A story and script written by hand. Nothing is repaired here: a line the
  *  sources do not support stops the run, before any voice is recorded. */
 async function byHand(name, kept) {
-  const h = JSON.parse(await fs.readFile(fileURLToPath(new URL("./stories/" + name + ".json", import.meta.url)), "utf8")), { story, topic, target } = h;
+  const h = JSON.parse(await fs.readFile(fileURLToPath(new URL("./stories/" + name + ".json", import.meta.url)), "utf8")), { topic, target } = h, story = await onSite(h);
   if (kept) return { ...kept, story };
   const script = settle(h.script), bad = problems(script, topic); if (bad.length) throw new Error("script breaks the rules: " + bad.join(" "));
-  const { sources } = await research({ story, topic, target }); for (const s of sources) if (s.id !== "S1") log("read", s.id, s.url, "|", s.text.replace(/\s+/g, " ").slice(0, 700));
+  const { sources } = await research({ story, topic, target, object: h.object, urls: h.urls }); for (const s of sources) if (s.id !== "S1") log("read", s.id, s.url, "|", s.text.replace(/\s+/g, " ").slice(0, 700));
   for (const re of h.show || []) for (const s of sources) { const m = s.text.match(new RegExp(".{0,160}" + re + ".{0,160}", "i")); if (m) log("in", s.id + ":", m[0]); }
   const checks = await factCheck(script, sources); logChecks(checks); const no = checks.filter((c) => c.verdict === "unsupported"); if (no.length) throw new Error(no.length + " claim(s) without a source: " + no.map((c) => c.line).join(" | "));
-  return { story, topic, target, trend: null, made: { script, checks, sources: sources.map(({ text, ...x }) => x), look: h.look } };
+  return { story, topic, target, object: h.object, trend: null, made: { script, checks, sources: sources.map(({ text, ...x }) => x), look: h.look } };
 }
 
 async function waiting(e) {
@@ -161,7 +171,7 @@ const about = aboutOf(M, story, cast, place || look); // also in the timeline, f
 const tl = {
   about: aboutName(about), fps: FPS, width: 1080, height: 1920, samples: 5, seconds: total, voiceSpeed: Number(process.env.VOICE_SPEED || 1), topic, contact: !!M.shots.clash, look, place, light: M.light || (cast && cast.light) || undefined, target: part, trend, subject, label, scene: script.scene || null, impact: plan.impact, lines, words, shots, overlays: plan.overlays, check, narration: "narration.wav",
   card: M.card.rows === "recovery" ? { kick: TARGETS[target].name || TARGETS[target].label + " injury", title: M.card.title, rows: script.recovery, note: M.card.note }
-    : { kick: "By the numbers", big: true, rows: script.figures || [], title: way(M.card.title, trend), note: fill(M.card.note, { key: subject && subject.key ? (/^Real size/.test(subject.key) ? subject.key : "In this video, " + subject.key) : "" }) },
+    : { kick: "By the numbers", big: true, rows: script.figures || [], title: script.card_title || way(M.card.title, trend), note: fill(M.card.note, { key: subject && subject.key ? (/^Real size/.test(subject.key) ? subject.key : "In this video, " + subject.key) : "" }) },
   show: M.overlays,
   headline: { text: script.headline_card, by: test ? "Test video, not a real story" : "Reported by " + story.source + (pub ? ", " + new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric" }).format(new Date(pub)) : "") },
   title: script.title, sources: (made.sources || []).map(({ id, title, url }) => ({ id, title, url })), story: row,

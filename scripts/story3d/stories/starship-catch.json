@@ -1,0 +1,204 @@
+{
+ "story": {
+  "id": "hand:starship-catch",
+  "headline": "SpaceX recovers its entire Starship launch vehicle for the first time",
+  "description": "",
+  "source": "Engadget",
+  "category": "science",
+  "article_url": "https://www.engadget.com/2354936/spacex-recovers-starship-launch-vehicle-first-time/",
+  "article_published": "2026-12-22T20:30:00Z",
+  "entities": [
+   "SpaceX",
+   "Starship"
+  ]
+ },
+ "site": "starship",
+ "topic": "scale",
+ "object": "rocket",
+ "target": null,
+ "urls": [
+  "https://www.space.com/space-exploration/launches-spacecraft/spacex-starship-flight-16-super-heavy-catch-starlink-satellites",
+  "https://newatlas.com/space-systems/spacex-starship-historic-full-orbital-recovery/",
+  "https://spacenews.com/spacex-catches-starship-upper-stage-demonstrating-full-vehicle-recovery/",
+  "https://www.space.com/space-exploration/launches-spacecraft/the-worlds-biggest-rocket-how-spacexs-new-starship-v3-differs-from-its-predecessors",
+  "https://www.spacex.com/launches/starship-flight-16"
+ ],
+ "show": [
+  "40[078] ?-?f(?:ee|oo)t",
+  "33 (?:Raptor )?engines|33 Raptor",
+  "6\\.5 minutes|six and a half|seven minutes",
+  "24 (?:Starlink|satellites)"
+ ],
+ "script": {
+  "title": "SpaceX just caught an entire rocket",
+  "headline_card": "SpaceX recovers its entire Starship launch vehicle for the first time",
+  "recovery": [],
+  "object": {
+   "kind": "rocket",
+   "name": "Starship rocket",
+   "meters": 124,
+   "say": "408 feet"
+  },
+  "figures": [
+   {
+    "name": "Booster engines",
+    "value": "33"
+   },
+   {
+    "name": "Satellites on board",
+    "value": "24"
+   },
+   {
+    "name": "Booster caught after",
+    "value": "6.5 minutes"
+   }
+  ],
+  "lines": [
+   {
+    "text": "This giant just fell out of the sky.",
+    "shot": "stand",
+    "delivery": "hook",
+    "pause_after_ms": 140,
+    "emphasis": [
+     "sky"
+    ],
+    "headline": false
+   },
+   {
+    "text": "And you're standing right under it.",
+    "shot": "stand",
+    "delivery": "normal",
+    "pause_after_ms": 120,
+    "emphasis": [
+     "under"
+    ],
+    "headline": false
+   },
+   {
+    "text": "You tip your head all the way back.",
+    "shot": "meet",
+    "delivery": "normal",
+    "pause_after_ms": 100,
+    "emphasis": [],
+    "headline": false
+   },
+   {
+    "text": "You still can't see the top.",
+    "shot": "meet",
+    "delivery": "normal",
+    "pause_after_ms": 400,
+    "emphasis": [
+     "top"
+    ],
+    "headline": false
+   },
+   {
+    "text": "Freeze, and look up.",
+    "shot": "meet",
+    "delivery": "slow",
+    "pause_after_ms": 250,
+    "emphasis": [
+     "look up"
+    ],
+    "headline": false
+   },
+   {
+    "text": "Past the crew, past the floodlights.",
+    "shot": "rise",
+    "delivery": "build",
+    "pause_after_ms": 100,
+    "emphasis": [],
+    "headline": false
+   },
+   {
+    "text": "Past the very last cloud of steam…",
+    "shot": "rise",
+    "delivery": "build",
+    "pause_after_ms": 400,
+    "emphasis": [
+     "last"
+    ],
+    "headline": false
+   },
+   {
+    "text": "Gigantic.",
+    "shot": "compare",
+    "delivery": "punch",
+    "pause_after_ms": 600,
+    "emphasis": [
+     "Gigantic"
+    ],
+    "headline": false
+   },
+   {
+    "text": "You're a mouse next to a lamp post.",
+    "shot": "shock",
+    "delivery": "normal",
+    "pause_after_ms": 250,
+    "emphasis": [
+     "mouse"
+    ],
+    "headline": false
+   },
+   {
+    "text": "And the crazy part?",
+    "shot": "figures",
+    "delivery": "punch",
+    "pause_after_ms": 200,
+    "emphasis": [
+     "crazy"
+    ],
+    "headline": false
+   },
+   {
+    "text": "The bottom came down first, then the top.",
+    "shot": "figures",
+    "delivery": "normal",
+    "pause_after_ms": 150,
+    "emphasis": [
+     "first"
+    ],
+    "headline": false
+   },
+   {
+    "text": "And a tower caught them both in mid-air.",
+    "shot": "around",
+    "delivery": "normal",
+    "pause_after_ms": 200,
+    "emphasis": [
+     "caught"
+    ],
+    "headline": false
+   },
+   {
+    "text": "Nobody had ever caught a whole rocket before.",
+    "shot": "stand",
+    "delivery": "normal",
+    "pause_after_ms": 200,
+    "emphasis": [
+     "ever"
+    ],
+    "headline": false
+   },
+   {
+    "text": "That's the catch behind the headline.",
+    "shot": "stand",
+    "delivery": "normal",
+    "pause_after_ms": 150,
+    "emphasis": [
+     "catch"
+    ],
+    "headline": true
+   },
+   {
+    "text": "The rest of the story, in 30 seconds, on news30.live.",
+    "shot": "end",
+    "delivery": "outro",
+    "pause_after_ms": 0,
+    "emphasis": [],
+    "headline": false
+   }
+  ],
+  "card_title": "The catch, in numbers"
+ }
+}

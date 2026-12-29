@@ -267,7 +267,7 @@ export async function research(c) {
   const { text, grounding, version: model } = await ask({ what: "research", search: true, requireSearch: true, contents: [{ role: "user", text: question + "\nGood places to look: " + M.sources.lookAt.join(", ") + ". Use at least 3 different sites. Answer in at most 500 words." + (target ? '\nEnd with one line: "CONTACT: yes", "CONTACT: no" or "CONTACT: unknown", and in a few words why: was the injury in this story caused by a tackle, a collision, a blow or a fall onto someone?' : "") }] }); notes = text;
   const chunks = ((grounding && grounding.groundingChunks) || []).map((c) => c.web && c.web.uri).filter(Boolean);
   if (!chunks.length) throw new Error("Gemini answered without Google Search sources");
-  const urls = [...new Set([story.article_url, ...(target ? TARGETS[target].curated : []), ...chunks].filter(Boolean))].slice(0, 24);
+  const urls = [...new Set([story.article_url, ...(c.urls || []), ...(target ? TARGETS[target].curated : []), ...chunks].filter(Boolean))].slice(0, 24);
   const pages = await Promise.all(urls.filter((u) => !tried.has(u)).map((u) => (tried.add(u), fetchPage(u))));
   for (const p of pages) {
     const key = p.url.split(/[?#]/)[0]; const ok = isReliable(p.url, story) || known(p.url); const body = ok ? relevant(p.text, target, PAGE) : "";
