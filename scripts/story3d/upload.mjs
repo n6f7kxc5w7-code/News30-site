@@ -17,6 +17,7 @@ import { nextSlot, avoidFor, readAbout, aboutName, nameOf, osloTime, LEAD_HOURS 
 import { clash, aboutOf } from "./cast.mjs";
 import { templateOf } from "./library.mjs";
 import { fill } from "./registry.mjs";
+import * as saved from "./saved.mjs";
 import { buildTags, storyUrl } from "../youtube-metadata.js";
 const [prep, file] = process.argv.slice(2); const DRAFT = process.env.DRAFT !== "false";
 const tl = JSON.parse(await fs.readFile(path.join(prep, "timeline.json"), "utf8")); const { story } = tl;
@@ -45,6 +46,11 @@ if (!DRAFT) {
   const about = readAbout(ABOUT) || {}; console.log("[list] " + JSON.stringify({ link: "https://studio.youtube.com/video/" + id + "/edit", at: publishAt, title: tl.title, headline: story.headline, source: story.source, article: story.article_url, ...about, seconds: tl.seconds, gemini: cost ? cost.gemini.tokensUsd + cost.gemini.searchUsd : null, lines: tl.lines.map((l) => l.text) }));
   if (process.env.GITHUB_OUTPUT) await fs.appendFile(process.env.GITHUB_OUTPUT, "slot=" + nameOf(publishAt) + "\nabout=" + ABOUT + "\n");
   console.log("::notice::Uploaded (private), publishes " + osloTime(publishAt) + ": https://studio.youtube.com/video/" + id + "/edit");
+}
+// For the rules on topics (variety.mjs). results.json has the views.
+if (!DRAFT || APPROVED) {
+  const had = (await saved.get("shorts")) || [], row = { at: publishAt, id, theme: tl.theme || "world", part: tl.part || null, title: APPROVED || tl.title, opening: tl.lines[0].text };
+  await saved.put({ shorts: [...had.filter((r) => r.id !== id), row].slice(-60) }); console.log("[results] " + JSON.stringify(row));
 }
 // A story that was used is never picked again.
 if ((!DRAFT || APPROVED) && !/^hand:/.test(story.id)) {

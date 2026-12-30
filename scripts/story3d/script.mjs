@@ -23,7 +23,8 @@
 import { geminiGenerate } from "../../api/_gemini.js";
 import { submit, collect, book, cancel, costOf, mostOf } from "../../api/_gemini-batch.js";
 import * as saved from "./saved.mjs";
-import { SHOTS, TARGETS, LOOKS, LAST_LINE, WORDS, DELIVERY, impactOf, settle, OBJECTS, LONG, SIZE, ORGANS, AGENTS, MOVES, HIT_TARGETS, problems, isMedical, isReliable, avoid, targetOf, stockOf, headHit, STRESS } from "./library.mjs";
+import { SHOTS, TARGETS, LOOKS, LAST_LINE, WORDS, DELIVERY, impactOf, settle, OBJECTS, LONG, SIZE, ORGANS, AGENTS, MOVES, HIT_TARGETS, problems, isMedical, isReliable, avoid, targetOf, stockOf, headHit, STRESS, isInjury } from "./library.mjs";
+import { THEMES, TITLE_RULE, titleProblems, whatWorked } from "./variety.mjs";
 import { TEMPLATES, T, live, fill, way } from "./registry.mjs";
 
 const log = (...a) => console.log("[story3d]", ...a);
@@ -43,7 +44,7 @@ let before = 0;                                   // spent by an earlier run; se
 // writing, so the cheaper Flash-Lite may do it. Not the fact-check: Flash-Lite
 // let false claims through there.
 const STEPS = {
-  "story pick": { max: 3000, lite: true }, research: { max: 2500 }, drafts: { max: 6500 }, scores: { max: 2500, lite: true }, "final script": { max: 16000, thinking: "medium" },
+  "story pick": { max: 4000, lite: true }, research: { max: 2500 }, drafts: { max: 6500 }, scores: { max: 2500, lite: true }, "final script": { max: 16000, thinking: "medium" },
   "fact-check": { max: 4000 }, "final scores": { max: 1000, lite: true }, pictures: { max: 1500, lite: true },
 };
 const FLASH = process.env.GEMINI_MODEL || "gemini-flash-latest", FLASH_LITE = "gemini-flash-lite-latest";
@@ -128,6 +129,7 @@ const norm = (s) => String(s).toLowerCase().normalize("NFKD").replace(/[^a-z0-9]
 
 /* ── which story fits which template? ── */
 const list = (o) => Object.entries(o).map(([k, v]) => k + " (" + v + ")").join(", "), any = (a) => a.map((k) => JSON.stringify(k)).join("|");
+export const FRIEND = 8;   // the friend test, out of 10; below this there is no video either
 export const FIT = 7;      // out of 10; below this there is no video
 const SPORT = LOOKS.filter((l) => l !== "office");
 // What a template can ask the picker to add, and what our own text and models
@@ -151,16 +153,16 @@ const catalog = (ids) => ids.map((id) => { const t = T(id), v = { objects: list(
  *  use: the templates in the list; not: the templates of the videos next to
  *  this one. A story whose best template is taken waits for a later slot.
  *  news: false = only stories judged before; asks nothing. */
-export async function choose(stories, made = [], use = live(), not = [], news = true) {
-  const rules = saved.hash([catalog(use), use]), key = (s) => "pick:" + rules + ":" + s.id, all = stories.filter((s) => !avoid(s, use)).slice(0, use.length > 1 ? 240 : 160), known = await saved.getMany(all.map(key));
+export async function choose(stories, made = [], use = live(), not = [], news = true, shorts = []) {
+  const rules = saved.hash([catalog(use), use, THEMES, "friend test 1"]), key = (s) => "pick:" + rules + ":" + s.id, all = stories.filter((s) => !avoid(s, use)).slice(0, use.length > 1 ? 240 : 160), known = await saved.getMany(all.map(key));
   const fresh = all.filter((s) => !(key(s) in known)); log("picker:", all.length, "stories,", all.length - fresh.length, "already judged");
   // A list that was sent has to be asked for again word for word, also when
   // there are newer stories by now: so the lists are kept until they are answered.
   const asked = "picking:" + rules; let parts = await saved.get(asked);
-  if (!news) parts = null; else if (!parts && fresh.length) { parts = []; for (let i = 0; i < Math.min(fresh.length, 120); i += 40) { const part = fresh.slice(i, i + 40); parts.push({ ids: part.map((s) => s.id), o: pickQuestion(part, made, use) }); } await saved.put({ [asked]: parts }); }
+  if (!news) parts = null; else if (!parts && fresh.length) { parts = []; for (let i = 0; i < Math.min(fresh.length, 120); i += 40) { const part = fresh.slice(i, i + 40); parts.push({ ids: part.map((s) => s.id), o: pickQuestion(part, made, use, shorts) }); } await saved.put({ [asked]: parts }); }
   if (parts) { let got; try { got = await together(parts.map((p) => pickFrom(p))); } catch (e) { if (!e.waiting) await saved.take(asked); throw e; } const put = Object.fromEntries(parts.flatMap((p, k) => p.ids.map((id, i) => ["pick:" + rules + ":" + id, got[k][i] || { template: "skip", fit: 0, reason: "no answer" }]))); await saved.put(put); await saved.take(asked); Object.assign(known, put); }
   const out = []; for (const s of all) { const p = known[key(s)], c = p && settlePick(s, p, use); if (c && !not.includes(c.topic) && !made.some((h) => sameEvent(s, h))) out.push(c); }
-  return out.sort((a, b) => b.score - a.score);
+  return out.sort((a, b) => b.friend + b.score - a.friend - a.score);
 }
 /** Our own check against recent videos, because a saved answer is older. */
 const big = (t) => new Set(String(t).toLowerCase().replace(/['’]s\b/g, "").split(/[^a-z0-9$]+/).filter((w) => w.length > 3));
@@ -171,7 +173,7 @@ async function pickFrom({ ids, o }) {
   // Read entry by entry, so one broken entry does not cost the whole answer.
   const out = []; for (const m of text.match(/\{[^{}]*"n"[^{}]*\}/g) || []) try { const p = JSON.parse(m); if (ids[p.n - 1]) out[p.n - 1] ??= p; } catch { /* that story counts as skipped */ } if (!out.some(Boolean)) throw new Error("the story picker gave no usable answer"); return out;
 }
-function pickQuestion(all, made, use) {
+function pickQuestion(all, made, use, shorts) {
   return { system: `You pick stories for "Story behind the headline": 30-second 3D animations that show ONE physical moment behind a news story. Read EVERY story and give it the one template that shows it best, or "skip".
 TEMPLATES
 ${catalog(use)}
@@ -179,19 +181,24 @@ RULES
 - "skip" when the story is mainly about deaths or victims, violent crime, war violence or terror, also when a template would technically fit. A disaster only if the story is about the science, not the people hurt. "skip" celebrity gossip and a real person's private illness. When in doubt, skip.
 - The template must explain the story, not just decorate it. Is there a moment that makes someone hold their breath, or say "I had no idea"?
 - fit, 1 to 10: 10 = the story is exactly this, vivid and surprising; 7 = good, worth a video; 5 = forced. Be honest: only 7 and higher gets made, and a day without a strong story simply has no video. Never raise a score to fill the list.
+- friend, 1 to 10, is THE FRIEND TEST: did something huge, surprising or almost unbelievable really happen this week, and would a 15-year-old tell a friend about it today? 10 = "no way, that's real?" (a tower caught a whole rocket in mid-air); 8 = they would bring it up themselves; 5 = interesting if you follow the subject; 2 = routine (a normal injury report, a price move, a lottery draw, advice, plans, opinions). Judge what happened, not how loud the headline is. Only 8 and higher gets made.
+- theme: what the story is about. ${Object.entries(THEMES).map(([k, v]) => k + " = " + v).join("; ")}.
 - If several templates fit, take the one that shows this story most directly. The more special template wins from a general one.
 - Go through the stories one by one and ask what physical thing is behind each: the injury in a team report, the ball in a record kick, the money in a transfer, the size of the machine, the organ in a health story.
 - ALREADY MADE lists our recent videos. "skip" a story about the same event or the same person's same injury, also when another outlet reports it. Take 2 points off a story that would show the same thing (the same body part, object or organ) as one of the newest 4.
 A hint from our text check means the words are there; judge the story yourself.
-Reply as JSON with one entry for EVERY story, in order: {"stories": [{"n": 1, "template": "skip", "fit": 0, "reason": "at most 5 words"}, {"n": 2, "template": "${use[0]}", "fit": 8, "reason": "at most 10 words", …what that template says to also give}]}`,
-    contents: [{ role: "user", text: (made.length ? "ALREADY MADE, newest first\n" + made.map((h) => "- " + h).join("\n") + "\n\n" : "") + "STORIES\n" + all.map((s, i) => i + 1 + ". [" + s.category + "] " + s.headline + (s.description ? " | " + String(s.description).slice(0, 260) : "") + hint(s)).join("\n") }] };
+Reply as JSON with one entry for EVERY story, in order: {"stories": [{"n": 1, "template": "skip", "fit": 0, "friend": 2, "theme": "world", "reason": "at most 5 words"}, {"n": 2, "template": "${use[0]}", "fit": 8, "friend": 9, "theme": "space", "reason": "at most 10 words", …what that template says to also give}]}`,
+    contents: [{ role: "user", text: whatWorked(shorts) + (made.length ? "ALREADY MADE, newest first\n" + made.map((h) => "- " + h).join("\n") + "\n\n" : "") + "STORIES\n" + all.map((s, i) => i + 1 + ". [" + s.category + "] " + s.headline + (s.description ? " | " + String(s.description).slice(0, 260) : "") + hint(s)).join("\n") }] };
 }
 /** One saved answer → a candidate, or null. The model proposes; our own
  *  stored text and models have to agree. */
 function settlePick(story, p, use) {
   const no = (why) => { log("  not used:", story.headline, "|", p.template, "|", why); return null; }; if (p.template === "skip") return null; if (!use.includes(p.template)) return no("not a template we can use now");
   const c = { story, topic: p.template, score: Number(p.fit) || 0, reason: String(p.reason || ""), target: null, trend: null }; if (c.score < FIT) return no("fit " + c.score + ": " + c.reason);
-  const t = T(c.topic), why = (t.pick || []).filter((k) => FIELDS[k]).map((k) => FIELDS[k].check(c, p, t)).find((r) => r !== true); return why ? no(why) : c;
+  c.friend = Number(p.friend) || 0; if (c.friend < FRIEND) return no("friend test " + c.friend + ": " + c.reason);
+  const t = T(c.topic), why = (t.pick || []).filter((k) => FIELDS[k]).map((k) => FIELDS[k].check(c, p, t)).find((r) => r !== true); if (why) return no(why);
+  // Our own text check decides what an injury is, not the model.
+  c.part = targetOf(story) || c.target || null; c.theme = c.part || p.theme === "injury" || isInjury(c.topic) ? "injury" : THEMES[p.theme] ? p.theme : "world"; return c;
 }
 
 /** After the research: a hit needs the collision shots, and only then. */
@@ -327,7 +334,7 @@ ${EXAMPLES.map((e, i) => i + 1 + '. "' + e + '"').join("\n")}`; };
 
 const ANGLES = ["Open on time running out.", "Open on one small, ordinary movement that is about to go wrong.", "Open with the body or the thing itself as the danger nobody sees coming."];
 const shapeOf = (c) => { const a = about(c); return `Reply as JSON:
-{"title": "YouTube title, under 70 characters, a hook, true", "lines": [{"text": "...", "shot": "...", "delivery": "${DELIVERY.join('"|"')}", "pause_after_ms": 120, "emphasis": ["word"], "label": "", "headline": false}],
+{"title": "YouTube title, ${TITLE_RULE.replace(/"/g, "'")}", "lines": [{"text": "...", "shot": "...", "delivery": "${DELIVERY.join('"|"')}", "pause_after_ms": 120, "emphasis": ["word"], "label": "", "headline": false}],
  ${a.shape} "headline_card": "the headline in under 70 characters, with the name"}
 delivery: line 1 "hook"; the line that stops time "slow"; the last one or more before the impact "build"; the impact and the line that sets up the twist "punch"; one chilling, quiet line may be "whisper"; the last "outro"; everything else "normal".
 pause_after_ms: silence after the line, 60 to 400. emphasis: 1 or 2 key words exactly as they stand in the line, or none.
@@ -352,7 +359,7 @@ async function final(c, sources, notes, best, feedback, second) {
 }
 /** Every rule code can check, names included. */
 function broken(s, c) {
-  const bad = problems(s, c.topic, c.trend, EXAMPLES);
+  const bad = [...problems(s, c.topic, c.trend, EXAMPLES), ...titleProblems(s.title)];
   for (const p of (c.story.entities && c.story.entities.people) || []) if (p && s.lines.some((l) => l.text.toLowerCase().includes(String(p).toLowerCase()))) bad.push("Take the name " + p + " out of the lines; it belongs in headline_card.");
   return bad;
 }
@@ -434,7 +441,7 @@ HOW STRICT
 - The scene is made up: a nameless player ("he", "she") or an ordinary person ("you"), the time left, a tied score, the crowd, being tired. That is "no_claim". But what happens inside the body, and anything about players or people in general, must be in the sources.
 - The line about the headline must not say or suggest that this made-up scene is what happened to the person in the news. Echoing the opening's wording is fine as long as it only names the kind of injury or event; a correction keeps that echo.
 - A one-word sound like "Pop." or "Snap." is "no_claim" if a source says the injury can pop, snap or tear.
-- The title and the hook may be dramatic but must be true. A title needs no quote of its own words, only a source for what it claims.
+- The title and the hook may be dramatic but must be true. A title needs no quote of its own words, only a source for what it claims, and it says what really happened: "first", "biggest", "entire" or "nobody" need a source. A fix for a title has 3 to 7 everyday words, no colon.
 - A fix keeps the script's voice: a short line of the story, present tense, 2 to 10 words. It never explains, defines or lectures, and a spoken line never gets a number, a healing time or a medical name (those are only for labels, cards and the title). If a spoken line can only be saved by explaining more, give "".
 Reply as JSON: {"checks": [{"n": 1, "verdict": "...", "source": "S2", "quote": "...", "fix": "", "why": "short"}]}`, contents: [{ role: "user", text: `SOURCES\n${pack(sources)}\n\nITEMS\n${items.map((t, i) => i + 1 + ". " + t.line).join("\n")}` }] });
   const got = parse(text).checks || []; const pages = Object.fromEntries(sources.map((s) => [s.id, norm(s.text)]));
@@ -466,7 +473,7 @@ function repairScreen(c, script, fails) {
   const s = { ...script, lines: script.lines.map((l) => ({ ...l })) }, left = [];
   for (const f of fails) {
     const kind = (String(f.line).match(/^(Title|Headline card|Recovery card|Figures card|Meter on screen|Label on screen, next to)/) || [])[1], fix = String(f.fix || "").replace(/^(Title|Headline card|Recovery card|Figures card|Label[^:]*): */i, "").replace(/^"|"$|\.$/g, "").trim();
-    if (kind === "Title" && fix.length >= 10 && fix.length <= 90) s.title = fix;
+    if (kind === "Title" && !titleProblems(fix).length) s.title = fix;
     else if (kind === "Headline card" && (fix.length >= 10 ? fix.length <= 90 : c.story.headline.length <= 90)) s.headline_card = fix.length >= 10 ? fix : c.story.headline;
     else if (kind === "Meter on screen") delete s.meter;
     else if (kind === "Recovery card" || kind === "Figures card") {

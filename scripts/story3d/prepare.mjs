@@ -45,7 +45,8 @@ import { DAY_LIMIT_GBP } from "../../api/_gemini-budget.js";
 import { TEMPLATES, T, live, fill, way } from "./registry.mjs";
 import { CATALOG, PLACE } from "./blocks.mjs";
 import { castOf, aboutOf, clash } from "./cast.mjs";
-import { canWait, osloTime, aboutName, perDay } from "./slots.mjs";
+import { published, repeats, titleProblems } from "./variety.mjs";
+import { canWait, osloTime, aboutName, perDay, dayOf } from "./slots.mjs";
 import { narrate, says, checkFish, fishCost } from "./narrate.mjs";
 import { geminiConfigured } from "../../api/_gemini.js";
 
@@ -82,14 +83,18 @@ async function pick() {
   if (!data.length) await nothing("no unused stories from the last " + DAYS + " days");
   const { data: done, error: e2 } = await db.from("published_stories").select("headline").gte("showcased_at", new Date(Date.now() - 14 * 864e5).toISOString()).order("showcased_at", { ascending: false }).limit(40); if (e2) throw new Error("could not read the stories already used: " + e2.message);
   const use = ONLY ? [ONLY] : live().filter((t) => !NOT.templates.includes(t)); log("templates:", use.join(", ")); for (const k in NOT) if (NOT[k].length) log("not again on this day or in a row,", k + ":", NOT[k].join(", "));
-  const id = (c) => c.story.id + ":" + c.topic, auto = !ONLY && !STORY_ID, writing = auto && (await saved.get("writing")), judge = (news) => choose(data, STORY_ID ? [] : done.map((d) => d.headline), ONLY ? [ONLY] : live(), ONLY ? [] : NOT.templates, news);
+  // The owner's rules on topics (variety.mjs). A run by hand may break them.
+  const shorts = published((await saved.get("shorts")) || []), at = Date.parse(process.env.SLOT_AT || "") || Date.now(), again = (c) => (ONLY || STORY_ID ? "" : repeats(c, shorts, at)); for (const r of shorts.slice(0, 5)) log("shown before:", String(r.at).slice(0, 10), r.theme + (r.part ? " (" + r.part + ")" : ""), "|", r.title);
+  // A video made by hand counts, too: never more a day than planned.
+  if (process.env.SLOT_AT && !ONLY && !STORY_ID && shorts.filter((r) => dayOf(r.at) === dayOf(at)).length >= perDay()) await nothing("that day already has its Short");
+  const id = (c) => c.story.id + ":" + c.topic, auto = !ONLY && !STORY_ID, writing = auto && (await saved.get("writing")), judge = (news) => choose(data, STORY_ID ? [] : done.map((d) => d.headline), ONLY ? [ONLY] : live(), ONLY ? [] : NOT.templates, news, shorts);
   // The set is chosen here, for free, so that no two videos of a day share one.
-  const other = (c) => { const t = T(c.topic); c.cast = castOf(t, c.story, c, ONLY ? [] : NOT.sets); if (c.cast && c.cast.taken) return "the set " + c.cast.taken; return ONLY ? "" : clash(aboutOf(t, c.story, c.cast), NOT); };
+  const other = (c) => { const t = T(c.topic), no = again(c); if (no) return no; c.cast = castOf(t, c.story, c, ONLY ? [] : NOT.sets); if (c.cast && c.cast.taken) return "the set " + c.cast.taken; return ONLY ? "" : clash(aboutOf(t, c.story, c.cast), NOT); };
   // A script that is half done comes first: its steps are paid for, and new
   // stories would only add another wait.
   let all = writing ? (await judge(false)).filter((c) => id(c) === writing.id && !other(c)) : []; if (all.length) log("going on with the script of an earlier run"); else all = await judge(true);
   // Asked for by name: then our own text check is enough.
-  if (STORY_ID && !all.length && targetOf(data[0]) && use.some(isInjury)) all.push({ story: data[0], topic: use.find((t) => isInjury(t) && T(t).targets.includes(targetOf(data[0]))) || "injury", score: 0, reason: "asked for", target: targetOf(data[0]), trend: null, sport: lookOf(data[0]) }); const fits = all.filter((c) => !ONLY || c.topic === ONLY); log(data.length, "stories,", all.length, "fit a 3D template" + (ONLY ? ", " + fits.length + " of them " + ONLY : "") + ":"); for (const c of all) log("  ", c.score + "/10", c.topic, "|", c.story.headline, "|", c.reason);
+  if (STORY_ID && !all.length && targetOf(data[0]) && use.some(isInjury)) all.push({ story: data[0], topic: use.find((t) => isInjury(t) && T(t).targets.includes(targetOf(data[0]))) || "injury", score: 0, reason: "asked for", target: targetOf(data[0]), trend: null, sport: lookOf(data[0]) }); const fits = all.filter((c) => !ONLY || c.topic === ONLY); log(data.length, "stories,", all.length, "fit a 3D template" + (ONLY ? ", " + fits.length + " of them " + ONLY : "") + ":"); for (const c of all) log("  ", c.score + "/10, friend test " + (c.friend || "-"), c.theme || "", c.topic, "|", c.story.headline, "|", c.reason);
   if (!fits.length) await nothing("no story is strong enough for a 3D video");
   // Best first. At most two stories a run, and one that failed is never paid for again.
   const had = await saved.getMany(fits.slice(0, 40).flatMap((c) => ["script:" + id(c), "out:" + id(c)])); let tried = 0;
@@ -98,7 +103,8 @@ async function pick() {
     const key = id(c), done = had["script:" + key], out = had["out:" + key];
     if (out && REUSE !== "script") { log("skipped, failed before:", c.story.headline, "|", out.why); continue; }
     // A finished script was written for one set, so it has to be free on this day.
-    const used = done && REUSE !== "script" && !ONLY ? clash(aboutOf(T(c.topic), c.story, done.pick.cast), NOT) : other(c); if (used) { log("kept for another day,", used, "is taken:", c.story.headline); continue; }
+    const used = done && REUSE !== "script" && !ONLY ? again(c) || clash(aboutOf(T(c.topic), c.story, done.pick.cast), NOT) : other(c); if (used) { log("kept for another day:", c.story.headline, "|", used); continue; }
+    if (done && REUSE !== "script" && !ONLY && titleProblems(done.made.script.title).length) { log("skipped, its saved title breaks the rules:", done.made.script.title); continue; }
     if (done && REUSE !== "script") { log("saved script, no Gemini needed:", c.topic, "|", c.story.headline); return { ...c, ...done.pick, story: c.story, made: done.made }; }
     if (++tried > 2) break;
     // Never the whole day's Gemini money on stories that turn out too weak.
@@ -126,11 +132,11 @@ async function onSite({ story, site }) {
 async function byHand(name, kept) {
   const h = JSON.parse(await fs.readFile(fileURLToPath(new URL("./stories/" + name + ".json", import.meta.url)), "utf8")), { topic, target } = h, story = await onSite(h);
   if (kept) return { ...kept, story };
-  const script = settle(h.script), bad = problems(script, topic); if (bad.length) throw new Error("script breaks the rules: " + bad.join(" "));
+  const script = settle(h.script), bad = [...problems(script, topic), ...titleProblems(script.title)]; if (bad.length) throw new Error("script breaks the rules: " + bad.join(" "));
   const { sources } = await research({ story, topic, target, object: h.object, urls: h.urls }); for (const s of sources) if (s.id !== "S1") log("read", s.id, s.url, "|", s.text.replace(/\s+/g, " ").slice(0, 700));
   for (const re of h.show || []) for (const s of sources) { const m = s.text.match(new RegExp(".{0,160}" + re + ".{0,160}", "i")); if (m) log("in", s.id + ":", m[0]); }
   const checks = await factCheck(script, sources); logChecks(checks); const no = checks.filter((c) => c.verdict === "unsupported"); if (no.length) throw new Error(no.length + " claim(s) without a source: " + no.map((c) => c.line).join(" | "));
-  return { story, topic, target, object: h.object, trend: null, made: { script, checks, sources: sources.map(({ text, ...x }) => x), look: h.look } };
+  return { story, topic, target, theme: h.theme, part: target || null, object: h.object, trend: null, made: { script, checks, sources: sources.map(({ text, ...x }) => x), look: h.look } };
 }
 
 async function waiting(e) {
@@ -145,7 +151,9 @@ if (cast) log("set:", cast.place + (cast.words ? " (" + cast.words + " points fr
 log("topic:", topic, "| shows:", part || (subject && (subject.object ? subject.object + " " + subject.size + " m" : subject.ball ? subject.ball + " " + subject.move : subject.count + " " + (subject.thing || subject.unit) + ", " + subject.key)) || "", "| place and outfit:", place || look, look);
 for (const r of made.scores || []) log("score:", "round " + r.round + " script " + r.n + (r.chosen ? " (chosen)" : ""), "hook", r.hook, "tension", r.tension, "clarity", r.clarity, "pacing", r.pacing, "accuracy", r.accuracy, "swipe flags", (r.flagged || []).length); const bad = problems(script, topic, trend); if (bad.length) throw new Error("script breaks the rules: " + bad.join(" "));
 log("story:", story.headline, "(" + story.source + ")"); log("script:", wordCount(script.lines), "words"); if (made.note) log("note:", made.note); for (const l of script.lines) log("  ", l.shot.padEnd(9), l.delivery.padEnd(8), l.text);
-await fs.writeFile(path.join(out, "script.json"), JSON.stringify({ ...made, story: story.id, topic, target, trend, look, pick: { ...(got.cast ? { cast: got.cast } : {}), organ: got.organ, agent: got.agent, place: got.place, side: got.side, sport: got.sport, move: got.move }, sources: (made.sources || []).map(({ text, ...x }) => x) }, null, 1));
+// What the video is about, for the rules on topics and the results table.
+const hurt = got.part || target || null, theme = got.theme || (hurt || isInjury(topic) ? "injury" : "world");
+await fs.writeFile(path.join(out, "script.json"), JSON.stringify({ ...made, story: story.id, topic, target, trend, look, pick: { ...(got.cast ? { cast: got.cast } : {}), organ: got.organ, agent: got.agent, place: got.place, side: got.side, sport: got.sport, move: got.move, theme, part: hurt }, sources: (made.sources || []).map(({ text, ...x }) => x) }, null, 1));
 
 // One voice take per script: record it once, then keep it. A test render only
 // ever uses the take in fixtures/voice/ (a free stand-in voice): no Fish.
@@ -169,7 +177,7 @@ log("change check: something new at", check.changes, "moments, on average every 
 const pub = story.article_published || story.created_at; const row = Object.fromEntries(["id", "headline", "description", "source", "category", "article_url", "slug", "created_at", "entities"].filter((k) => story[k] != null).map((k) => [k, story[k]]));
 const about = aboutOf(M, story, cast, place || look); // also in the timeline, for a redo of the last step
 const tl = {
-  about: aboutName(about), fps: FPS, width: 1080, height: 1920, samples: 5, seconds: total, voiceSpeed: Number(process.env.VOICE_SPEED || 1), topic, contact: !!M.shots.clash, look, place, light: M.light || (cast && cast.light) || undefined, target: part, trend, subject, label, scene: script.scene || null, impact: plan.impact, lines, words, shots, overlays: plan.overlays, check, narration: "narration.wav",
+  about: aboutName(about), theme, part: hurt, fps: FPS, width: 1080, height: 1920, samples: 5, seconds: total, voiceSpeed: Number(process.env.VOICE_SPEED || 1), topic, contact: !!M.shots.clash, look, place, light: M.light || (cast && cast.light) || undefined, target: part, trend, subject, label, scene: script.scene || null, impact: plan.impact, lines, words, shots, overlays: plan.overlays, check, narration: "narration.wav",
   card: M.card.rows === "recovery" ? { kick: TARGETS[target].name || TARGETS[target].label + " injury", title: M.card.title, rows: script.recovery, note: M.card.note }
     : { kick: "By the numbers", big: true, rows: script.figures || [], title: script.card_title || way(M.card.title, trend), note: fill(M.card.note, { key: subject && subject.key ? (/^Real size/.test(subject.key) ? subject.key : "In this video, " + subject.key) : "" }) },
   show: M.overlays,
