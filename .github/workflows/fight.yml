@@ -1,0 +1,49 @@
+# Renders the finished "Great White vs Orca" picture on free runners.
+# Starts when scripts/story3d/fight/render.txt changes on this branch.
+# No secrets, no Gemini, no Fish, no upload to YouTube.
+name: Fight render
+on:
+  push:
+    branches: [claude/shark-orca-rough]
+    paths: [scripts/story3d/fight/render.txt]
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      max-parallel: 14
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - name: Install Blender (bpy)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libgl1 libegl1 libxkbcommon0 libsm6 libice6 libxi6 libxxf86vm1 libxfixes3 libxrender1 >/dev/null
+          pip install -q bpy==5.3.1 numpy pillow
+      - run: python scripts/story3d/fight/hq.py frames --part ${{ matrix.part }} 14 --size 1080 --samples 24 > render.log || { tail -50 render.log; exit 1; }
+      - uses: actions/upload-artifact@v4
+        with: { name: "fight-${{ matrix.part }}", path: frames, retention-days: 7, if-no-files-found: error }
+  assemble:
+    needs: render
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { pattern: "fight-*", path: frames, merge-multiple: true }
+      - run: |
+          test "$(ls frames/*.png | wc -l)" = 590
+          ffmpeg -loglevel error -framerate 24 -i frames/%04d.png -vf "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p" \
+            -c:v libx264 -preset slow -crf 17 -color_primaries bt709 -color_trc bt709 -colorspace bt709 -movflags +faststart fight.mp4
+          ffmpeg -loglevel error -i fight.mp4 -c:v libx264 -preset slow -crf 23 -pix_fmt yuv420p -movflags +faststart small.mp4
+          ls -l fight.mp4 small.mp4
+      - uses: actions/upload-artifact@v4
+        with: { name: fight-video, path: fight.mp4, retention-days: 14 }
+      - name: A smaller copy in the log (base64 MP4, same picture size)
+        run: |
+          echo "MP4-BEGIN"; base64 -w 4000 small.mp4; echo "MP4-END"
