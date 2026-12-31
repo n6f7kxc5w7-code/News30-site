@@ -1,6 +1,8 @@
 # Renders the finished "Great White vs Orca" picture on free runners.
 # Starts when scripts/story3d/fight/render.txt changes on this branch.
 # No secrets, no Gemini, no Fish, no upload to YouTube.
+# render.txt: "render <anything>" renders; "assemble <run id>" only encodes the
+# frames of an earlier run again.
 name: Fight render
 on:
   push:
@@ -8,8 +10,18 @@ on:
     paths: [scripts/story3d/fight/render.txt]
 permissions:
   contents: read
+  actions: read
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs: { from: "${{ steps.p.outputs.from }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        run: echo "from=$(sed -n 's/^assemble \([0-9]*\)$/\1/p' scripts/story3d/fight/render.txt)" >> "$GITHUB_OUTPUT"
   render:
+    needs: plan
+    if: needs.plan.outputs.from == ''
     runs-on: ubuntu-latest
     timeout-minutes: 180
     strategy:
@@ -30,12 +42,14 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: "fight-${{ matrix.part }}", path: frames, retention-days: 7, if-no-files-found: error }
   assemble:
-    needs: render
+    needs: [plan, render]
+    if: ${{ !cancelled() && (needs.render.result == 'success' || needs.plan.outputs.from != '') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/download-artifact@v4
-        with: { pattern: "fight-*", path: frames, merge-multiple: true }
+        with: { pattern: "fight-?*", path: frames, merge-multiple: true, run-id: "${{ needs.plan.outputs.from || github.run_id }}", github-token: "${{ github.token }}" }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
       - run: |
           test "$(ls frames/*.png | wc -l)" = 590
           ffmpeg -loglevel error -framerate 24 -i frames/%04d.png -vf "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p" \
