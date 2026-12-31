@@ -1,0 +1,60 @@
+# Renders the "Your body vs ice water" picture on free runners.
+# Starts when scripts/story3d/plunge/render.txt changes on this branch.
+# No secrets, no Gemini, no Fish, no upload to YouTube.
+# render.txt: "rough <n>" or "full <n>" (n: anything, to start again).
+name: Plunge render
+on:
+  push:
+    branches: [claude/ice-plunge]
+    paths: [scripts/story3d/plunge/render.txt]
+permissions:
+  contents: read
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs: { size: "${{ steps.p.outputs.size }}", samples: "${{ steps.p.outputs.samples }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        run: |
+          if grep -q '^full' scripts/story3d/plunge/render.txt; then echo "size=1080"; echo "samples=20"; else echo "size=360"; echo "samples=6"; fi >> "$GITHUB_OUTPUT"
+  render:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      max-parallel: 14
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - name: Install Blender (bpy)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libgl1 libegl1 libxkbcommon0 libsm6 libice6 libxi6 libxxf86vm1 libxfixes3 libxrender1 >/dev/null
+          pip install -q bpy==5.3.1 numpy pillow
+      - run: python scripts/story3d/plunge/plunge.py frames --part ${{ matrix.part }} 14 --size ${{ needs.plan.outputs.size }} --samples ${{ needs.plan.outputs.samples }} > render.log || { tail -50 render.log; exit 1; }
+      - uses: actions/upload-artifact@v4
+        with: { name: "plunge-${{ matrix.part }}", path: frames, retention-days: 7, if-no-files-found: error }
+  assemble:
+    needs: render
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { pattern: "plunge-?*", path: frames, merge-multiple: true }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+      - run: |
+          test "$(ls frames/*.png | wc -l)" = 588
+          ffmpeg -loglevel error -framerate 24 -i frames/%04d.png -vf "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p" \
+            -c:v libx264 -preset slow -crf 17 -color_primaries bt709 -color_trc bt709 -colorspace bt709 -movflags +faststart plunge.mp4
+          ffmpeg -loglevel error -i plunge.mp4 -c:v libx264 -preset slow -crf 24 -pix_fmt yuv420p -movflags +faststart small.mp4
+          ls -l plunge.mp4 small.mp4
+      - uses: actions/upload-artifact@v4
+        with: { name: plunge-video, path: plunge.mp4, retention-days: 14 }
+      - name: A smaller copy in the log (base64 MP4, same picture size)
+        run: |
+          echo "MP4-BEGIN"; base64 -w 4000 small.mp4; echo "MP4-END"
